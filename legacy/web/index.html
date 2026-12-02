@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <script>document.documentElement.setAttribute('data-theme',localStorage.getItem('prestatir_theme')||'dark')</script>
+  <title>Prestatir — Gestion des cibles de tir</title>
+  <meta name="description" content="Gérez vos cibles de tir avec précision. Interface locale optimisée pour ESP32." />
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Style spécifique Voyant */
+    .hero-header { display: flex; align-items: center; justify-content: center; gap: 20px; }
+    @media (max-width: 600px) { .hero-header { flex-direction: column; } }
+  </style>
+  <script type="module" src="neon-bg.js"></script>
+  <script type="module" src="app-logo.js"></script>
+</head>
+<body>
+  <button id="themeToggle" class="theme-toggle" title="Changer de thème">🌙</button>
+  <div class="app">
+    <main class="container">
+      <section class="hero">
+        <div class="hero-header">
+          <app-logo size="90" class="hero-logo" aria-label="Prestatir"></app-logo>
+          <h2>Précision. Performance.<br><span style="color:var(--color-primary)">Prestatir.</span></h2>
+        </div>
+        <p>Prestatir vous aide à synchroniser et gérer vos cibles de tir avec précision.</p>
+        
+        <div style="margin-top: 10px;">
+          <button id="cta" class="btn btn-primary" style="padding: 16px 40px; font-size: 1.1rem; border-radius: 50px;">
+            Accéder au Dashboard
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <section class="features-grid">
+        <article class="feature-card">
+          <div class="icon-box">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="10"/></svg>
+          </div>
+          <h3>Sessions en direct</h3>
+          <p>Gestion du voyant directement à partir de n'importe quel navigateur internet.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="icon-box">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+          </div>
+          <h3>Disciplines</h3>
+          <p>Un large éventail de disciplines pour s'entraîner et améliorer vos compétences.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="icon-box">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
+          </div>
+          <h3>Multi-Dispositifs</h3>
+          <p>Gérez plusieurs voyants simultanément depuis une interface unique et fluide.</p>
+        </article>
+      </section>
+    </main>
+
+    <footer class="footer-sys">
+      <div class="container">
+        © 2026 Prestatir — Système de tir connecté (<span id="verNum">v0.0.0</span>)
+      </div>
+    </footer>
+    
+  </div>
+
+  <script src="NoSleep.js"></script>
+  <script src="InitNoSleep.js"></script>
+  <script src="WebSocketAPI.js"></script>
+  <script src="theme.js"></script>
+  <script>
+    // Mise à jour de la version depuis le heartbeat
+    wsAPI.on('web_hb', (data) => {
+      if (data.sysinfo && data.sysinfo.version) {
+        document.getElementById('verNum').textContent = data.sysinfo.version;
+      }
+    });
+
+    // Navigation vers le dashboard
+    document.getElementById('cta').addEventListener('click', function(){
+      window.location.href = 'Dashboard.html';
+    });
+
+    // Support de la touche Entrée pour le bouton principal
+    document.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter') document.getElementById('cta').click();
+    });
+
+    if (window.ThemeManager && typeof window.ThemeManager.initToggle === 'function') {
+      window.ThemeManager.initToggle();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+	<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+	<title>Paramètres — Prestatir</title>
+	<script>document.documentElement.setAttribute('data-theme',localStorage.getItem('prestatir_theme')||'dark')</script>
+	<link rel="stylesheet" href="style.css">
+	<script type="module" src="neon-bg.js"></script>
+	<script type="module" src="app-logo.js"></script>
+</head>
+
+<body>
+
+	<div class="app">
+
+		<header class="topbar container">
+			<div class="brand-area">
+				<a href="Dashboard.html">
+					<app-logo class="logo-img" aria-label="Prestatir"></app-logo>
+				</a>
+				<a class="back" href="Dashboard.html">← Retour</a>
+			</div>
+		</header>
+
+		<main class="container">
+			<h1>Paramètres</h1>
+			
+			<div id="statusMsg" class="status-message"></div>
+
+			<section class="settings-card">
+
+				<h2 class="text-primary">Système</h2>
+
+					<div class="system-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:15px; font-size:0.9rem">
+					<div>Mode: <strong id="sysMode">-</strong></div>
+					<div>SSID: <strong id="sysSSID">-</strong></div>
+					<div>Version: <strong id="sysVersion">-</strong></div>
+					<div>IP: <strong id="sysIP">-</strong></div>
+					<div>MAC: <strong id="sysMAC">-</strong></div>
+					<div>Signal: <strong id="sysRSSI">-</strong></div>
+
+				</div>
+
+				<button class="btn btn-danger" onclick="Settings.reboot()">Redémarrer le module</button>
+
+			</section>
+
+			<section class="settings-card">
+				<h2 class="text-primary">Identité</h2>
+				<div class="form-group">
+					<label>Nom du device</label>
+					<div class="input-with-button">
+						<input type="text" id="deviceName" placeholder="Nom du device">
+						<button id="nameActionBtn" class="btn btn-secondary" style="display:none;"></button>
+					</div>
+				</div>
+				<div style="display:flex; gap:10px">
+					<button id="saveNameBtn" class="btn btn-primary" onclick="Settings.saveName()" style="display:none;">Enregistrer</button>
+				</div>
+			</section>
+
+			<section class="settings-card">
+				<h2 class="text-primary">WiFi</h2>
+				<div class="form-group">
+					<label>SSID</label>
+					<div class="input-with-button">
+						<select id="ssidList"><option value="">Choisir un réseau...</option></select>
+						<button id="scanBtn" class="btn btn-secondary" onclick="Settings.startScan()">Scan</button>
+					</div>
+				</div>
+				<div class="form-group">
+					<label>Mot de passe</label>
+					<input type="password" id="wifiPass" placeholder="••••••••">
+				</div>
+				<button class="btn btn-primary" style="width:100%" onclick="Settings.saveWifi()">Se connecter</button>
+			</section>
+		</main>
+
+	</div>
+
+	<script src="NoSleep.js"></script>
+	<script src="InitNoSleep.js"></script>
+	<script src="WebSocketAPI.js"></script>
+	<script src="theme.js"></script>
+
+	<script src="Wifi.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+	<title>Disciplines — Prestatir</title>
+	<script>document.documentElement.setAttribute('data-theme',localStorage.getItem('prestatir_theme')||'dark')</script>
+	<link rel="stylesheet" href="style.css">
+	<script type="module" src="neon-bg.js"></script>
+	<script type="module" src="app-logo.js"></script>
+</head>
+
+<body>
+
+	<div id="devicesStatusBadge" class="status-badge-small color-muted">
+		📡 <span id="devicesCount">0</span> device(s)
+	</div>
+
+	<div class="app">
+
+		<header class="topbar container">
+			<div class="brand-area">
+				<a href="Dashboard.html">
+					<app-logo class="logo-img" aria-label="Prestatir"></app-logo>
+				</a>
+				<a class="back" href="Dashboard.html">← Retour</a>
+			</div>
+		</header>
+
+		<main class="container">
+			<section>
+				<h1>Disciplines</h1>
+				<p class="text-muted" style="margin-top:-10px">Sélectionnez votre mode d'exercice</p>
+			</section>
+
+			<div id="disciplines-list" class="disciplines-grid">
+				<div class="text-muted" style="padding:20px;">Chargement des disciplines...</div>
+			</div>
+
+			<div class="current-info-bar">
+				<div>
+					<span class="text-muted" style="font-size:0.8rem; text-transform:uppercase; display:block">Discipline active</span>
+					<strong id="currentDiscipline" style="font-size:1.1rem">Chargement...</strong>
+				</div>
+				<button id="launchButton" class="btn btn-primary">Lancer la séance</button>
+			</div>
+		</main>
+	</div>
+
+	<script src="NoSleep.js"></script>
+	<script src="InitNoSleep.js"></script>
+	<script src="WebSocketAPI.js"></script>
+	<script src="theme.js"></script>
+
+	<script type="module" src="disciplines_VL25m.js"></script>
+</body>
+</html>

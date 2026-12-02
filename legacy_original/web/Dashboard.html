@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <script>document.documentElement.setAttribute('data-theme',localStorage.getItem('prestatir_theme')||'dark')</script>
+  <title>Menu Principal — Prestatir</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="neon-bg.js"></script>
+  <script type="module" src="app-logo.js"></script>
+</head>
+<body>
+  <div class="app">
+
+
+    <header style="text-align: center; padding: 40px 20px 20px;">
+      <a href="index.html" style="display: block; text-decoration: none; color: inherit;">
+        <app-logo size="60" class="header-logo" aria-label="Prestatir"></app-logo>
+        <h1 style="margin:0; font-size: 1.4rem; letter-spacing: 1px;">DASHBOARD</h1>
+      </a>
+    </header>
+
+
+    <nav class="menu-container">
+      <a href="disciplines.html" class="menu-btn">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/></svg>
+        Jeu (Tirer)
+      </a>
+      <a href="Option.html" class="menu-btn">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        Options du voyant
+      </a>
+      <a href="Wifi.html" class="menu-btn">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83"/></svg>
+        Configuration Wifi
+      </a>
+    </nav>
+
+    <footer class="footer-sys">
+      <div>NAME: <strong id="serverName">Prestatir</strong></div>
+      <div>IP: <strong id="ipAddr">192.168.4.1</strong></div>
+      <div>MAC: <strong id="macAddr">AA:BB:CC:DD:EE:FF</strong></div>
+      <div>VER: <strong id="verNum">v2.4.1</strong></div>
+      <div>MODE: <strong id="wifiMode">AP</strong></div>
+      <div>UPTIME: <strong id="uptime">00h:00m:00s</strong></div>
+    </footer>
+  </div>
+
+  <script src="NoSleep.js"></script>
+  <script src="InitNoSleep.js"></script>
+  <script src="WebSocketAPI.js"></script>
+  <script src="theme.js"></script>
+  
+  <script src="dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+	<script>document.documentElement.setAttribute('data-theme',localStorage.getItem('prestatir_theme')||'dark')</script>
+	<title>Session de Tir — Prestatir</title>
+	<link rel="stylesheet" href="style.css">
+	<script type="module" src="neon-bg.js"></script>
+	<script type="module" src="app-logo.js"></script>
+</head>
+<body>
+	<div class="app">
+		<header class="topbar container">
+			<div class="brand-area">
+			<a href="disciplines.html">
+				<app-logo class="logo-img" aria-label="Prestatir"></app-logo>
+			</a>
+			<a class="back" href="disciplines.html">← Retour</a>
+			</div>
+		</header>
+
+	<main class="container game-display">
+		<h1 id="TitreDiscipline" style="margin: -20px 10px 0px 0px;">Discipline</h1>  
+
+		<div id="roundHeader" style="margin: 0px 10px 0px 0px; color: var(--color-text-muted); font-weight: 600; font-size: 1.1rem;">Rep 0/0</div>
+		
+		<div id="statusBox" class="status-indicator" style="margin: 15px 10px 0px 0px;" >En attente</div>
+
+		<div class="timer-display" id="timer">00:00</div>
+		
+		<p id="infoText" style="color: var(--color-text-muted);">Prêt pour le signal ?</p>
+
+		<div class="control-area">
+		<button id="mainButton" class="btn btn-primary btn-main">START</button>
+		</div>
+	</main>
+	</div>
+
+  <script src="NoSleep.js"></script>
+  <script src="InitNoSleep.js"></script>
+  <script src="WebSocketAPI.js"></script>
+  <script src="theme.js"></script>
+  
+  <script type="module" src="Game.js"></script>
+</body>
+</html>

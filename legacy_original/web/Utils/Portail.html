@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>document.documentElement.setAttribute('data-theme',localStorage.getItem('prestatir_theme')||'dark')</script>
+    <title>Bienvenue — Prestatir</title>
+    <link rel="stylesheet" href="../../style.css">
+    <script type="module" src="neon-bg.js"></script>
+    <script type="module" src="app-logo.js"></script>
+</head>
+
+<body>
+
+    <div class="app">
+        
+        <header class="topbar container">
+            <div class="brand-area">
+                <app-logo class="logo-img" aria-label="Prestatir"></app-logo>
+            </div>
+            <div id="connectionStatusBadge" class="status-online">Connecté</div>
+        </header>
+
+        <main class="container">
+            <!-- Hero Section -->
+            <section class="hero">
+                <app-logo class="hero-logo" aria-label="Prestatir"></app-logo>
+                <h2>🚪 Bienvenue</h2>
+                <p><strong>Voyant 25m</strong><br>Système de voyant par PrestaTir</p>
+            </section>
+
+            <!-- Alerte navigateur captif -->
+            <div class="device-card hidden" id="captiveWarning" style="border-color: var(--color-warning); background: var(--color-warning-bg);">
+                <h3>⚠️ Navigateur limité détecté</h3>
+                <p class="text-muted">
+                    Vous utilisez le navigateur système Android pour portail captif.
+                    Pour une meilleure expérience, ouvrez l'application dans votre navigateur habituel.
+                </p>
+            </div>
+
+            <!-- Accès à l'application -->
+            <div class="device-card">
+                <h3>🎯 Accès à l'application</h3>
+                
+                <div class="menu-container" style="padding: 0;">
+                    <button class="menu-btn" onclick="ContinueInThisBrowser()">
+                        ▶️ Continuer dans ce navigateur
+                    </button>
+                    
+                    <!-- Boutons pour navigateur captif -->
+                    <div id="browserOptions" class="hidden">
+                        <button class="btn btn-secondary" style="width:100%; margin-bottom:10px;" onclick="openInBrowser()">
+                            🌐 Ouvrir dans votre navigateur
+                        </button>
+                        
+                        <button class="btn btn-secondary" style="width:100%;" onclick="copyURL()">
+                            📋 Copier l'adresse IP
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Adresse IP -->
+                <div style="margin-top: 20px;">
+                    <div class="text-muted" style="font-size: 0.9rem; margin-bottom: 8px;">Adresse IP :</div>
+                    <div class="ip-display" id="deviceIP">192.168.4.1</div>
+                </div>
+            </div>
+
+            <!-- Informations système -->
+            <div class="device-card">
+                <h3>ℹ️ Informations</h3>
+                <div class="system-grid">
+                    <div style="display:flex; justify-content:space-between;">
+                        <span class="text-muted">Nom</span>
+                        <span class="text-bold" id="deviceName">-</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between;">
+                        <span class="text-muted">Version</span>
+                        <span class="text-bold" id="deviceVersion">-</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer-sys">
+            <div id="versionFooter">v1.0</div>
+        </footer>
+    </div>
+
+	<script src="NoSleep.js"></script>
+	<script src="InitNoSleep.js"></script>
+	<script src="WebSocketAPI.js"></script>
+	<script src="theme.js"></script>
+    
+    <script src="Portail.js"></script>
+
+</body>
+</html>

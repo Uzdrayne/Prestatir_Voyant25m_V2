@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <script>document.documentElement.setAttribute('data-theme',localStorage.getItem('prestatir_theme')||'dark')</script>
+  <title>Partie Personnalisée — Prestatir</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="neon-bg.js"></script>
+  <script type="module" src="app-logo.js"></script>
+</head>
+<body>
+  <div class="app">
+
+    <header class="topbar container">
+      <div class="brand-area">
+        <a href="disciplines.html">
+          <app-logo class="logo-img" aria-label="Prestatir"></app-logo>
+        </a>
+        <a class="back" href="disciplines.html">← Retour</a>
+      </div>
+    </header>
+
+    <main class="container">
+      <header style="margin-bottom: 25px;">
+        <h1 style="margin:0;">Partie personnalisée</h1>
+        <p style="color:var(--color-text-muted); margin:0;">Configurez vos paramètres de tir</p>
+      </header>
+
+      <!-- Temps Rouge -->
+      <div class="device-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+          <span style="font-weight: 700; font-size: 1.1rem;">Temps Rouge</span>
+          <span id="tempsRougeValue" style="color:var(--color-primary); font-family: monospace; font-weight: 800;">7s</span>
+        </div>
+        <div class="slider-container">
+          <button class="btn-step" onclick="stepSlider('tempsRouge', -1)">−</button>
+          <input id="tempsRouge" type="range" min="0" max="30" step="1" value="7">
+          <button class="btn-step" onclick="stepSlider('tempsRouge', 1)">+</button>
+        </div>
+      </div>
+
+      <!-- Temps Vert -->
+      <div class="device-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+          <span style="font-weight: 700; font-size: 1.1rem;">Temps Vert</span>
+          <span id="tempsVertValue" style="color:var(--color-primary); font-family: monospace; font-weight: 800;">3s</span>
+        </div>
+        <div class="slider-container">
+          <button class="btn-step" onclick="stepSlider('tempsVert', -1)">−</button>
+          <input id="tempsVert" type="range" min="1" max="90" step="1" value="3">
+          <button class="btn-step" onclick="stepSlider('tempsVert', 1)">+</button>
+        </div>
+      </div>
+
+      <!-- Répétitions -->
+      <div class="device-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+          <span style="font-weight: 700; font-size: 1.1rem;">Nombre de répétitions</span>
+          <span id="repetitionsValue" style="color:var(--color-primary); font-family: monospace; font-weight: 800;">3</span>
+        </div>
+        <div class="slider-container">
+          <button class="btn-step" onclick="stepSlider('repetitions', -1)">−</button>
+          <input id="repetitions" type="range" min="1" max="20" step="1" value="3">
+          <button class="btn-step" onclick="stepSlider('repetitions', 1)">+</button>
+        </div>
+      </div>
+
+      <button id="perso-validate" class="btn btn-primary" style="width:100%; padding: 18px; margin-top: 20px; font-size: 1.1rem;">
+        Sauvegarder
+      </button>
+    </main>
+  </div>
+
+
+  <script src="NoSleep.js"></script>
+  <script src="InitNoSleep.js"></script>
+  <script src="WebSocketAPI.js"></script>
+  <script src="theme.js"></script>
+  
+  <script src="ConfigPersoGame.js"></script>
+</body>
+</html>
