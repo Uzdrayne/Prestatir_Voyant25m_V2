@@ -72,7 +72,7 @@
         const card = template.content.cloneNode(true);
         card.querySelector('.device-name').textContent = name;
         card.querySelector('.device-mac').textContent = device.mac;
-        card.querySelector('.device-age').textContent = 'Annonce re\u00e7ue il y a ' + (device.ageMs / 1000).toFixed(1) + ' s';
+        card.querySelector('.device-age').textContent = '\u00c2ge de l\u2019annonce au dernier \u00e9tat : ' + (device.ageMs / 1000).toFixed(1) + ' s';
         card.querySelector('.detected').textContent = !device.compatible ? 'Mise \u00e0 jour requise'
           : member ? 'Dans ce groupe' : device.role === 'free' ? 'Libre' : 'Occup\u00e9';
         const identify = card.querySelector('.identify-button');

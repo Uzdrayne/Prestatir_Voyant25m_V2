@@ -1,0 +1,332 @@
+# Suivi d'avancement et reprise du projet
+
+Dernière mise à jour : **3 décembre 2026**. Cette synthèse couvre les travaux et essais des 2 et 3 décembre.
+
+Ce fichier est le point d'entrée pour reprendre le développement, notamment sur un autre PC. Le [cahier des charges](Cahier_des_charges_refonte.md) décrit la cible ; le présent document distingue ce qui fonctionne déjà de ce qui reste à construire. Le [README](../README.md) détaille l'utilisation et le protocole WebSocket.
+
+## 1. Où en est-on ?
+
+**Le projet est un prototype de découverte, d'appairage et de commande manuelle. Ce n'est pas encore un voyant utilisable pour le tir.**
+
+- Le téléphone se connecte au Wi-Fi d'un voyant, sans centralisateur, routeur ni Internet.
+- Ce voyant présente les autres voyants découverts par ESP-NOW et peut devenir maître d'un groupe temporaire.
+- L'identification, l'appairage, le test du vert et la libération fonctionnent sur deux ESP32-C3.
+- La communication navigateur utilise maintenant WebSocket : états poussés, heartbeat, confirmations et reconnexion, sans polling HTTP.
+- Les tests logiciels et les essais d'incidents décrits ci-dessous sont terminés avec succès.
+- Les deux cartes d'essai ont reçu le dernier firmware compilé.
+- Fin des essais : maître et membre libres, sans groupe ni consigne de test verte active. Retour à l'attente, qui allume faiblement rouge et vert : ce n'est pas une extinction physique complète.
+- **Les séries synchronisées sont volontairement reportées à une autre séance, à la demande de l'utilisateur. Aucune commande de série n'est exposée.**
+
+### Attention avant de changer de PC
+
+Le seul dépôt distant configuré est [Uzdrayne/Prestatir_Voyant25m_V2](https://github.com/Uzdrayne/Prestatir_Voyant25m_V2), branche `main`. Son historique a été créé indépendamment de celui de l'ancien projet.
+
+**À la rédaction, le lot WebSocket et ce suivi sont des modifications locales non commitées. Aucun commit ni push de ce lot n'a été effectué par l'assistant.** Le dernier commit local observé est `75ee290` (`appairage, groupe, protocole, tests`) ; la référence locale de suivi signale un commit d'avance sur `origin/main`, sans vérification distante récente.
+
+Pour retrouver le travail ailleurs, il faut d'abord vérifier le diff, commiter et pousser les modifications vers ce nouveau dépôt. Une compilation ou un flash ne sauvegarde pas les sources sur GitHub.
+
+## 2. Décisions et règles à préserver
+
+| Sujet | Décision actuelle |
+| --- | --- |
+| Architecture | Modules séparés ; ne pas remettre toute la logique dans `main`. |
+| Téléphone | Wi-Fi + navigateur ; choix du premier voyant dans les réglages Wi-Fi, pas un scan des réseaux par JavaScript. |
+| Entre voyants | ESP-NOW retenu ; TCP conservé seulement dans les prototypes comparatifs. |
+| Navigateur ↔ voyant | HTTP pour les ressources et le diagnostic ; WebSocket `/ws` pour commandes et états. |
+| Groupe | Temporaire, exclusif, au plus cinq voyants, maître inclus. Même firmware pour tous. |
+| Commandes | Une admission ou un succès d'envoi radio ne prouve pas l'exécution distante. Afficher les confirmations par voyant. |
+| Coupure | Ne pas renvoyer automatiquement une commande dont le résultat est inconnu. Interroger le journal après reconnexion. |
+| Téléphone absent | Sa déconnexion, la fermeture ou la mise en arrière-plan de la page ne doivent pas réinitialiser le groupe ou une future série. |
+| Redémarrage | Identifiant de démarrage renouvelé ; aucune reprise automatique d'un groupe ou d'une série. |
+| Synchronisation future | Objectif physique : 100 ms maximum entre transitions. Aucun essai actuel ne démontre cet objectif. |
+| Sécurité et alimentation | Wi-Fi ouvert, radio non authentifiée, aucune surveillance batterie dans le nouveau prototype. Essais seulement. |
+
+Un voyant isolé ne peut pas recevoir un arrêt. Une extinction ou un futur Stop non confirmé doit rester explicitement inconnu ; ne jamais présenter tous les voyants comme arrêtés sans confirmations individuelles.
+
+## 3. Ce qui est implémenté
+
+### 3.1 Conservation de l'existant et organisation
+
+- [legacy](../legacy/) : firmware de référence le plus récent, récupéré de `Prestatir_Voyant25m`, avec ses pages et outils.
+- [legacy_original](../legacy_original/) : copie historique plus ancienne, conservée séparément.
+- Ces dossiers sont des références, pas les sources actives de la refonte. Les caches, environnements virtuels et anciens dépôts Git ne font pas partie de la copie de référence.
+- Le principe des cartes de l'ancien `Prestatir_Server` a été repris sans conserver la dépendance au centralisateur. Ce projet externe n'est pas nécessaire pour compiler le nouveau firmware.
+
+### 3.2 Cœur portable et matériel
+
+| Module | Réalisé | Limite actuelle |
+| --- | --- | --- |
+| [App](../src/App/) et [main](../src/main.cpp) | Initialisation et orchestration des modules. | Pas de coordination d'une série réseau. |
+| [Game](../src/Game/) | Moteur à échéances absolues : départ programmé, rechargement, rouge/vert, répétitions, fin persistante, passage du rechargement, arrêt et reset locaux. | Fonctions du cœur, non accessibles depuis l'interface ni la radio. |
+| [Disciplines](../src/Game/Disciplines.cpp) | Huit préréglages : Standard 10/20/150 s, Précision 300 s, Duel 3/7, VO 4/6/8 s. Paramètres du moteur configurables. | Pas encore de page de choix/configuration personnalisée. |
+| [Sync](../src/Sync/) | Calcul du décalage d'horloge à quatre timestamps, estimation du RTT et rejet de mesures invalides/trop lentes. | Pas encore d'échanges d'horloge ESP-NOW ni de suivi de dérive. |
+| [Hardware](../src/Hardware/) | Sorties LED PWM : GPIO 5 rouge, GPIO 6 vert. Attente provisoire : 5/255 sur les deux sorties ; test vert ON : rouge 0, vert 255. | Pas de réglage utilisateur des luminosités ni de validation optique. |
+
+Le moteur est appelé par la boucle, mais aucune série n'est programmée par les commandes actuelles. L'affichage est pour l'instant principalement celui de l'attente et des tests de groupe. Attention à l'arbitrage des overrides LED lors de la future intégration du moteur.
+
+### 3.3 Wi-Fi et serveur embarqué
+
+Les modules [Radio](../src/Radio/) et [Web](../src/Web/) assurent :
+
+- Un point d'accès ouvert `Prestatir-test-<suffixe MAC>` sur le canal 1.
+- L'accès manuel `http://192.168.4.1/`.
+- Un DNS captif wildcard et les redirections des sondes Android, iOS et Windows. L'ouverture automatique a fonctionné sur un téléphone, mais n'est pas garantie sur tous les appareils.
+- Un serveur asynchrone ESPAsyncWebServer ; le diagnostic lit une copie protégée des données, pas le contrôleur en mutation.
+- `GET /api/status` pour le diagnostic manuel. L'ancienne commande HTTP `POST /api/action` répond maintenant 405 `use-websocket`.
+- Des événements radio et WebSocket mis en file ; la logique applicative et les consignes LED sont modifiées dans la boucle principale, pas dans les callbacks réseau.
+
+### 3.4 Découverte, groupes et identification
+
+Le [contrôleur de groupe](../src/Group/) et le [transport ESP-NOW](../src/Radio/Discovery.cpp) implémentent :
+
+- Rôles libre / maître / membre ; découverte, disponibilité indicative, anciennes annonces reconnues comme incompatibles.
+- Création de groupe, appairage exclusif, libération individuelle et dissolution.
+- Identification : clignotement vert de deux secondes, puis restauration de la consigne précédente. Un doublon ne prolonge pas l'identification.
+- Test du vert sur le maître et tous les membres retenus. ON est bloqué si une appartenance ou une liaison est incertaine ; OFF reste tentable.
+- Confirmations applicatives individuelles, réessais toutes les 300 ms et délai limite de trois secondes.
+- Conservation des appairages incertains après timeout, refus des commandes périmées, protection contre les anciennes incarnations après redémarrage.
+- Annonces chaque seconde, expiration de découverte après dix secondes.
+- Bail du **mode test** : un membre sans maître valide se libère après deux minutes et retrouve l'attente. La règle définitive « après la fin de la série + rouge cinq secondes » n'est pas encore implémentée.
+- Paquets radio explicites de 30 octets, version 2 ; aucune dépendance au format mémoire d'une structure C++.
+
+### 3.5 Interface et génération des pages
+
+- [index.html](../web/index.html) : voyant local, liste/recherche des autres voyants, création et gestion du groupe.
+- [test.html](../web/test.html) : commandes manuelles ON/OFF et affichage des confirmations.
+- [styles.css](../web/styles.css), [devices.js](../web/devices.js), [test.js](../web/test.js) : présentation et logique propres aux pages.
+- [common.js](../web/common.js) : validation des états, affichage commun et résultats par voyant.
+- [embed_web.py](../tools/embed_web.py) et [platformio_web.py](../tools/platformio_web.py) : génération déterministe à chaque compilation, sans paquet Python tiers ni commande manuelle de conversion.
+
+**Les sources à modifier sont dans [web](../web/), pas dans le fichier généré.** Les ressources deviennent `.pio\build\esp32-c3-devkitc-02\web-generated-src\web_assets.cpp`, puis sont compilées dans le firmware. Aucun serveur externe ni système de fichiers web à téléverser séparément.
+
+### 3.6 Fiabilité WebSocket
+
+- [WebSocketControl.cpp](../src/Web/WebSocketControl.cpp) : protocole JSON versionné `v:1`, hello/welcome, état complet, commandes et reçus.
+- [CommandJournal](../src/Web/CommandJournal.h) : huit identités client, un reçu par identité, aucun reçu actif évincé ; déduplication et barrière contre le rejeu d'une ancienne demande oubliée.
+- [connection.js](../web/connection.js) : identité d'onglet, séquences monotones, demande en attente et reçu terminal conservés dans `sessionStorage`.
+- Phases distinctes : `accepted`, `completed`, `rejected`. Un résultat `completed` peut contenir un échec ou une cible non confirmée.
+- Après reconnexion : récupération du reçu connu ; `unknown` si oublié, `restarted` si le voyant a changé/redémarré. Aucun rejeu automatique de l'ordre.
+- Le résultat d'un autre navigateur ne remplace pas celui de l'onglet, même après navigation entre pages.
+- Ping applicatif toutes les trois secondes ; invalidation côté navigateur après neuf secondes sans pong. Fermeture serveur après cinq secondes sans hello ou dix secondes sans message applicatif valide.
+- Reconnexion progressive de 0,5 à 8 secondes ; commandes réactivées seulement après réception d'un état complet. Le retour d'un onglet suspendu provoque une resynchronisation.
+- Quatre connexions maximum ; messages entrants limités à 384 octets, fragmentation comprise ; file d'événements de 16 entrées et au plus huit messages applicatifs en attente d'envoi par connexion.
+- États poussés sur changement, vérifiés toutes les 50 ms, et au moins toutes les cinq secondes. L'âge d'annonce affiché est celui du dernier état reçu.
+- Un onglet remplacé par un duplicata de même identité cesse de se reconnecter plutôt que de reprendre la main en boucle.
+
+## 4. Tests effectués et résultats
+
+Les tests logiciels ci-dessous ont tous été réexécutés avec succès le 3 décembre. Les essais matériels se sont déroulés sur deux ESP32-C3 ; leurs confirmations ne constituent pas une mesure lumineuse.
+
+### 4.1 Tests automatisés sans carte
+
+| Suite | Résultat et couverture |
+| --- | --- |
+| [Moteur et horloges](../test/series/test_series.cpp), 8 scénarios | Réussis : phases et échéances absolues, répétitions, passage seulement pendant le rechargement, arrêt/reset, configurations invalides, traitement tardif, bouclage de l'horloge, cinq origines d'horloge simulées, discipline et calcul/rejet des mesures d'horloge. Les cinq moteurs sont simulés, pas cinq cartes. |
+| [Protocole de groupe](../test/group/test_group.cpp), 11 scénarios | Réussis : encodage, exclusivité/concurrence, identification restaurée sans redémarrage sur doublon, vert/libération, accusés perdus ou tardifs, commandes périmées, appairage incertain, OFF non confirmé, bail, capacité, redémarrage, bouclage et protection de la barrière de séquence face à un maître redémarré. |
+| [Journal et réassemblage WebSocket](../test/web/test_web_protocol.cpp), 4 scénarios | Réussis : récupération/déduplication, conflit, rejet non transformé en acceptation par un réessai, reçu actif non évincé, journal borné, demande oubliée non rejouable, fragments/chunks et tailles/métadonnées invalides. |
+| [Connexion navigateur](../test/web/test_connection.cjs), 10 scénarios | Réussis avec faux sockets/horloges/stockage : attente de l'état complet, heartbeat absent/valide, aucune répétition d'ordre, récupération après coupure/navigation, reçu oublié, redémarrage, anciens événements ignorés, reçu d'une autre demande ignoré, timeout de confirmation, message invalide, onglet remplacé, erreur d'envoi et reçu terminal conservé après navigation. |
+| [Générateur web](../test/web/test_embed_web.py), 2 tests | Réussis : données binaires et régénération après modification ; refus explicite des ressources invalides. |
+
+Les tests C++ ont été compilés avec MSVC 2019, options `/EHsc /std:c++14 /W4 /WX`, sans avertissement accepté. Le cœur est conçu pour C++11 ; les commandes GNU figurent aussi dans le README. Les vérifications de syntaxe JavaScript et `git diff --check` ont réussi.
+
+### 4.2 Compilation et déploiement
+
+- Firmware principal ESP32-C3 compilé avec succès, puis flashé et vérifié par esptool sur COM14 et COM15.
+- Dernier relevé de compilation : RAM statique 45 148 / 327 680 octets (13,8 %) ; programme 912 526 / 1 310 720 octets (69,6 %). Ce n'est pas une mesure du pic de mémoire dynamique.
+- Prototypes séparés ESP-NOW/TCP compilés et exécutés lors de la comparaison initiale.
+- L'environnement ESP32-S3 présent dans la configuration **n'a pas été validé** avec ce firmware.
+
+### 4.3 Comparaison initiale TCP / ESP-NOW
+
+Après remplacement des antennes, les deux transports ont communiqué. La cause exacte des échecs initiaux n'a pas été établie.
+
+| Conditions | Transport | Intervalle observé | Pings confirmés | Timeouts | RTT maximal cumulé indiqué |
+| --- | --- | --- | --- | --- | --- |
+| Environ 30–50 cm | TCP brut | 50 s | 200/200 | 0 | 30 ms |
+| Environ 30–50 cm | ESP-NOW | 60 s | 240/240 | 0 | 24 ms |
+| Environ 2 m, sans téléphone | TCP brut | 60 s | 240/240 | 0 | 107 ms |
+| Environ 2 m, sans téléphone | ESP-NOW | 50 s | 200/200 | 0 | 31 ms |
+| Environ 2 m, téléphone connecté | TCP brut | 50 s | 200/200 | 0 | 101 ms |
+| Environ 2 m, téléphone connecté | ESP-NOW | 60 s | 240/240 | 0 | 39 ms |
+
+Les maxima étaient cumulés depuis le démarrage ou la connexion, pas nécessairement produits pendant l'intervalle de comptage. Une interruption TCP a précédé l'intervalle avec téléphone ; le nœud a été redémarré, sans cause établie. Ces programmes ne servaient pas l'interface web et ne simulaient pas son trafic. Aucun débordement de file ESP-NOW n'avait été observé sur ces relevés. Voir le [rapport des prototypes](../experiments/transport_probe/README.md).
+
+**Ne pas comparer ces RTT à l'écart physique de 100 ms entre LED comme s'il s'agissait de la même grandeur.**
+
+### 4.4 Serveur HTTP, portail et interface
+
+- Ouverture automatique du portail réussie sur un téléphone, avec affichage du second voyant.
+- Depuis le PC connecté au voyant : DNS captif, ressources embarquées, redirections des sondes et réponses 404 vérifiés.
+- Essai HTTP historique : treize diagnostics sur au moins douze secondes, autre voyant toujours visible, aucun débordement local ; durée HTTP maximale observée 1,443 s. Ce n'est pas un RTT WebSocket.
+- Découverte/retrait/retour d'un second voyant vérifiés avec le premier serveur de diagnostic.
+- Parcours navigateur réel, d'abord HTTP puis WebSocket : identification, création, appairage, test vert ON/OFF et libération.
+- Avec WebSocket : confirmations obtenues pour les deux cartes, et **aucune requête de polling HTTP** pendant le parcours.
+- Dernier test de navigation : un second client crée un groupe ; l'onglet initial conserve son propre reçu d'identification, y compris en passant sur la page de test.
+
+### 4.5 Incidents WebSocket réellement provoqués
+
+| Incident | Résultat observé |
+| --- | --- |
+| Pings applicatifs supprimés dans le navigateur | État invalidé et boutons désactivés ; consigne du groupe inchangée ; reconnexion et resynchronisation réussies après restauration. |
+| Commande identique envoyée deux fois | Même reçu et même `requestId`, pas de nouvelle exécution admise. |
+| Même séquence, autre action | Refus `conflict`. |
+| Autre client commande entre-temps | Le premier retrouve son propre reçu terminal, pas le dernier ordre global. |
+| Déconnexion après admission d'un appairage | Reçu final récupéré après reconnexion, sans répétition de l'ordre par le client. |
+| Plus de huit identités successives | Ancien reçu évincé : `unknown` ; renvoi de l'ancien numéro refusé `stale`. |
+| JSON malformé / 385 octets / message binaire | Fermetures respectives 1008 / 1009 / 1003. |
+| Client connecté sans heartbeat applicatif | Fermé vers dix secondes ; dernier relevé environ 9,99 s. |
+| Connexion sans hello | Fermée au délai prévu de cinq secondes. |
+| Quatre clients actifs, puis un cinquième | Les quatre reçoivent leur état ; le cinquième est fermé avec 1013. |
+| Rafale de 500 pings d'un client | Client fermé avec 1013 ; un autre client et le diagnostic HTTP répondent encore ; aucun débordement de file radio observé. |
+
+Le scénario reproductible [check_device.cjs](../test/web/check_device.cjs) couvre une partie de ces essais. La suppression des pings dans le navigateur, les limites/surcharges et les manipulations série ci-dessous ont été exécutées séparément.
+
+### 4.6 Disparition et redémarrages des cartes
+
+1. **Membre indisponible** : maintenu dans le bootloader via esptool, sans effacement ni écriture du firmware. Une commande OFF confirme le maître, puis expire après trois secondes pour le membre : résultat `timeout`, cible distante `unconfirmed`.
+2. **Commande concurrente pendant cette attente** : refus `busy`, `requestId: 0`. Après la fin de l'attente, le doublon de cette demande reste refusé : il n'est pas devenu une nouvelle commande.
+3. **Membre redémarré** : retour libre, ancienne appartenance non joignable côté maître, ON bloqué. Libération de l'ancienne entrée puis appairage explicite : ON/OFF et libération du groupe réussissent de nouveau.
+4. **Maître redémarré** : nouveau `bootId`, groupe vide et consigne de test verte inactive. Récupération d'un ancien reçu : `restarted`. Nouvelle commande portant l'ancien démarrage : refusée. Aucun groupe recréé automatiquement.
+5. **Bail réel du membre** : après le redémarrage du maître, le membre reste provisoirement dans l'ancien groupe, puis redevient libre à expiration des deux minutes. Les annonces de la nouvelle incarnation du maître ne prolongent pas l'ancien bail. Observation finale environ 113 s après reconnexion du PC, le redémarrage ayant eu lieu plus tôt.
+6. Fin : les deux cartes libres, sans consigne de test verte active ; zéro débordement de file radio au diagnostic.
+
+### 4.7 Ce que ces tests ne valident pas
+
+- Aucune mesure optique ni mesure simultanée des sorties LED ; aucune synchronisation physique démontrée.
+- Pas d'essai de portée à 25 m ou 50 m, ni de campagne avec obstacles/interférences du stand.
+- Pas de groupe physique de cinq voyants, ni de deux groupes physiques concurrents. Les limites/concurrences du contrôleur ont été simulées.
+- Pas de recette complète Android et iPhone, ni de test prolongé d'onglet mobile suspendu.
+- Pas d'essai d'endurance avec clients à lecture lente, ni de profilage du pic mémoire.
+- Pas de mesure de dérive sur une longue série, d'autonomie, de batterie ou de comportement en décharge.
+- Pas d'audit de sécurité ni d'authentification ; l'identifiant de groupe n'empêche pas un attaquant.
+
+## 5. Reprendre sur un autre PC
+
+### 5.1 Récupérer et compiler
+
+Après publication du lot local, cloner le dépôt depuis un dossier parent, puis ouvrir sa racine dans VS Code :
+
+```powershell
+git clone https://github.com/Uzdrayne/Prestatir_Voyant25m_V2.git
+Set-Location .\Prestatir_Voyant25m_V2
+git status --short --branch
+pio run -e esp32-c3-devkitc-02
+```
+
+Prérequis : Git, PlatformIO (extension VS Code ou CLI), Python pour les tests du générateur, Node.js pour les tests navigateur, compilateur C++ pour les tests natifs. Aucun `npm install` n'est nécessaire.
+
+Si `pio` n'est pas reconnu sous Windows, utiliser le terminal PlatformIO de VS Code ou remplacer `pio` par `& "$env:USERPROFILE\.platformio\penv\Scripts\platformio.exe"`. Le Python de cet environnement est accessible de la même façon dans `penv\Scripts\python.exe`.
+
+Environnement ayant effectivement réussi les essais :
+
+- Windows, PlatformIO Core 6.2.0 ; plateforme Espressif32 6.12.0, Arduino ESP32 2.0.17.
+- ESPAsyncWebServer 3.12.1, AsyncTCP 3.6.1, ArduinoJson 7.4.2, déclarés dans [platformio.ini](../platformio.ini).
+- Python 3.11.7, Node.js 24.15.0, MSVC 2019 Build Tools.
+
+La plateforme est déclarée `platform = espressif32` sans version figée : un autre PC peut résoudre une version différente. Comparer les journaux de build avant de conclure à une régression du code. Les chemins `.pio` sont reconstruits ; ne pas copier le cache du PC précédent.
+
+### 5.2 Relancer les tests logiciels
+
+Depuis la racine :
+
+```powershell
+python -m unittest discover -s test\web -p "test_*.py" -v
+node --test test\web\test_connection.cjs
+```
+
+Pour reproduire les tests C++ avec MSVC, ouvrir un **Developer PowerShell** où `cl` est disponible. Ne pas définir `NDEBUG`, qui désactiverait les assertions :
+
+```powershell
+New-Item -ItemType Directory -Force .pio\native-tests | Out-Null
+
+cl /nologo /EHsc /std:c++14 /W4 /WX /Fe:.pio\native-tests\test_series.exe /Fo:.pio\native-tests\ test\series\test_series.cpp src\Game\SeriesEngine.cpp src\Game\Disciplines.cpp src\Sync\ClockSync.cpp
+if ($LASTEXITCODE -ne 0) { throw "Compilation moteur échouée" }
+& .\.pio\native-tests\test_series.exe
+if ($LASTEXITCODE -ne 0) { throw "Tests moteur échoués" }
+
+cl /nologo /EHsc /std:c++14 /W4 /WX /Fe:.pio\native-tests\test_group.exe /Fo:.pio\native-tests\ test\group\test_group.cpp src\Group\GroupController.cpp src\Group\GroupProtocol.cpp
+if ($LASTEXITCODE -ne 0) { throw "Compilation groupe échouée" }
+& .\.pio\native-tests\test_group.exe
+if ($LASTEXITCODE -ne 0) { throw "Tests groupe échoués" }
+
+cl /nologo /EHsc /std:c++14 /W4 /WX /Fe:.pio\native-tests\test_web.exe /Fo:.pio\native-tests\ test\web\test_web_protocol.cpp src\Web\CommandJournal.cpp src\Group\GroupProtocol.cpp
+if ($LASTEXITCODE -ne 0) { throw "Compilation WebSocket échouée" }
+& .\.pio\native-tests\test_web.exe
+if ($LASTEXITCODE -ne 0) { throw "Tests WebSocket échoués" }
+```
+
+À défaut de MSVC, les commandes `g++` sont dans le [README](../README.md). Il s'agit de tests sur ordinateur, pas de tests à flasher avec `pio test`.
+
+### 5.3 Retrouver les cartes et refaire le parcours matériel
+
+Dernières identités observées :
+
+| Carte | Port sur le PC d'essai | MAC | Réseau |
+| --- | --- | --- | --- |
+| Maître utilisé pour les essais | COM14 | `AC:A7:04:96:16:8C` | `Prestatir-test-96168C` |
+| Membre utilisé pour les essais | COM15 | `AC:A7:04:96:16:C0` | `Prestatir-test-9616C0` |
+
+**Les ports COM ne sont pas portables.** Les valeurs COM14 de la configuration sont locales à la machine précédente. Vérifier les identités avant tout flash et remplacer le port :
+
+```powershell
+pio device list
+pio run -e esp32-c3-devkitc-02 -t upload --upload-port COM14
+```
+
+Flasher tous les voyants avec la même version. Ne pas lancer un environnement de [transport_probe](../experiments/transport_probe/) ou le firmware [legacy](../legacy/) par inadvertance. Le prototype ne surveille pas la LiPo ; utiliser une alimentation surveillée.
+
+1. Rejoindre le Wi-Fi du voyant choisi comme maître ; ouvrir `http://192.168.4.1/` si le portail ne s'ouvre pas.
+2. Vérifier l'autre voyant, identifier, créer le groupe et appairer.
+3. Attendre une appartenance et une liaison confirmées ; tester ON puis OFF depuis la page de test.
+4. Vérifier les résultats par voyant et les LED physiquement.
+5. Libérer le groupe ; vérifier le retour à l'attente.
+
+Pour le scénario automatisé sur deux cartes initialement libres :
+
+```powershell
+node test\web\check_device.cjs ws://192.168.4.1/ws AC:A7:04:96:16:C0
+```
+
+**Ce script commande réellement le vert.** Adapter la MAC ; ne pas manipuler le groupe depuis un autre navigateur pendant l'essai. En cas d'échec, il ferme ses sockets mais ne garantit ni OFF ni libération : relire le diagnostic et reprendre explicitement les commandes nécessaires.
+
+Les incidents série ont utilisé esptool 4.9.0. Exemple de manipulation du **membre d'essai identifié**, à adapter aux ports et aux chemins du nouveau PC :
+
+```powershell
+$python = Join-Path $env:USERPROFILE '.platformio\penv\Scripts\python.exe'
+$esptool = Join-Path $env:USERPROFILE '.platformio\packages\tool-esptoolpy\esptool.py'
+
+# Suspend le firmware en restant dans le bootloader, sans le réécrire.
+& $python $esptool --chip esp32c3 --port COM15 --before default_reset --after no_reset --no-stub read_mac
+
+# Après l'essai d'indisponibilité, redémarrer impérativement la carte.
+& $python $esptool --chip esp32c3 --port COM15 --before no_reset --after hard_reset --no-stub read_mac
+```
+
+Ne pas déduire une extinction physique de l'entrée dans le bootloader. Vérifier le retour du firmware, le nouveau démarrage et l'état d'association après cette manipulation.
+
+## 6. Ce qui reste à faire, dans l'ordre conseillé
+
+Les étapes WebSocket et tests d'incidents sont achevées pour ce prototype. **Ne pas démarrer la suite automatiquement : les séries sont reportées à une autre séance.**
+
+1. **Au prochain démarrage** : lire ce suivi et le cahier des charges, vérifier le commit récupéré, compiler, relancer les tests, puis confirmer l'état réel et la version des cartes.
+2. **Préparer le protocole de série** : identifiant de séance, paramètres, états de préparation, confirmations individuelles, annulation et cas de départ partiel. Définir l'arbitrage entre moteur, identification et commandes manuelles.
+3. **Intégrer les horloges** : échanges réels, qualité/incertitude des estimations, ancienneté, dérive et bouclage. Un petit RTT n'est pas une preuve suffisante.
+4. **Préparer puis programmer un départ futur** : lancement bloqué si un voyant n'est pas prêt ; calendrier exécuté localement, indépendant du téléphone et des pertes radio.
+5. **Réaliser les commandes de jeu** : choix de discipline/personnalisé, rechargement, Passer, Stop, reset, phases et répétitions visibles. Stop confirmé par cible et renvoyé au retour d'un membre pour la séance concernée ; pas de reprise implicite après redémarrage.
+6. **Compléter la libération définitive** : demande à un autre utilisateur, acceptation/refus, protection du maître, rouge cinq secondes, bail compatible avec une série en cours.
+7. **Valider physiquement** : sorties/LED mesurées simultanément, objectif 100 ms sur les durées retenues, cinq voyants, deux groupes, portée 25 m puis étude 50 m, téléphones Android/iPhone, coupures et charge prolongée.
+8. **Rétablir les fonctions matérielles nécessaires** : surveillance batterie, luminosités et validation sur les PCB réels avant tout usage de tir.
+
+L'interface pourra être améliorée, mais ne doit pas masquer les états inconnus. Le cahier des charges reste la référence pour les garanties de tir non encore réalisées.
+
+## 7. Tenir ce suivi à jour
+
+À la fin de chaque prochaine séance, actualiser :
+
+- date, point d'arrêt précis, fonctions réellement intégrées et non seulement préparées ;
+- commit/version testés et état de publication Git ;
+- tests exécutés, conditions, résultats et ce qui n'a pas été mesuré ;
+- firmware/identités des cartes et état laissé après les essais ;
+- prochaine tâche concrète et éventuelles décisions encore nécessaires.
+
+Conserver la distinction entre **simulation**, **confirmation logicielle sur carte** et **mesure physique**. Ne pas transformer un objectif du cahier des charges en fonctionnalité supposée acquise.

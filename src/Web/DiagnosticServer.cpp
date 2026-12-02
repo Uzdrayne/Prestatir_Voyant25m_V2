@@ -13,29 +13,6 @@ String macText(const MacAddress& mac) {
     return String(text);
 }
 
-bool parseMac(const String& text, MacAddress& mac) {
-    if (text.length() != 17) {
-        return false;
-    }
-    for (size_t i = 0; i < 6; ++i) {
-        uint8_t value = 0;
-        for (size_t digit = 0; digit < 2; ++digit) {
-            const char c = text[i * 3 + digit];
-            const int hex = c >= '0' && c <= '9' ? c - '0'
-                : c >= 'A' && c <= 'F' ? c - 'A' + 10
-                : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
-            if (hex < 0) {
-                return false;
-            }
-            value = static_cast<uint8_t>(value * 16 + hex);
-        }
-        mac.bytes[i] = value;
-        if (i < 5 && text[i * 3 + 2] != ':') {
-            return false;
-        }
-    }
-    return true;
-}
 }
 
 bool DiagnosticServer::begin(const IPAddress& address, const char* ssid, bool discoveryReady) {
@@ -43,22 +20,40 @@ bool DiagnosticServer::begin(const IPAddress& address, const char* ssid, bool di
     portalUrl_ = "http://" + address.toString() + "/";
     discoveryReady_ = discoveryReady;
     commands_ = xQueueCreate(1, sizeof(Command));
-    if (!commands_) {
-        Serial.println("ERROR: web command queue allocation failed");
+    events_ = xQueueCreate(16, sizeof(SocketEvent));
+    if (!commands_ || !events_) {
+        Serial.println("ERROR: web queue allocation failed");
+        if (commands_) vQueueDelete(commands_);
+        if (events_) vQueueDelete(events_);
+        commands_ = nullptr;
+        events_ = nullptr;
         return false;
     }
     if (!dns_.start(53, "*", address)) {
         Serial.println("ERROR: captive DNS server failed");
         vQueueDelete(commands_);
+        vQueueDelete(events_);
         commands_ = nullptr;
+        events_ = nullptr;
         return false;
     }
     server_.on("/api/status", HTTP_GET, [this](AsyncWebServerRequest* request) {
         sendStatus(request);
     });
-    server_.on("/api/action", HTTP_POST, [this](AsyncWebServerRequest* request) {
-        acceptCommand(request);
+    server_.on("/api/action", HTTP_POST, [](AsyncWebServerRequest* request) {
+        request->send(405, "application/json", "{\"error\":\"use-websocket\"}");
     });
+    socket_.setFilter([](AsyncWebServerRequest* request) {
+        return (!request->hasHeader("Origin")
+                || request->getHeader("Origin")->value() == "http://" + request->host())
+            && (!request->hasHeader("Sec-Fetch-Site")
+                || request->getHeader("Sec-Fetch-Site")->value() != "cross-site");
+    });
+    socket_.onEvent([this](AsyncWebSocket*, AsyncWebSocketClient* client, AwsEventType type,
+                          void* arg, uint8_t* data, size_t length) {
+        socketEvent(client, type, arg, data, length);
+    });
+    server_.addHandler(&socket_);
     server_.onNotFound([this](AsyncWebServerRequest* request) {
         handleOtherRequest(request);
     });
@@ -81,19 +76,37 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
     next.green = group.greenOn();
     next.operation = group.operation();
     next.droppedEvents = droppedEvents;
+    const WebReceipt* completed = nullptr;
+    if (commandInFlight_ && next.operation.requestId == pendingRequestId_ && !next.operation.running) {
+        commandInFlight_ = false;
+        completed = journal_.complete(next.operation);
+    }
+    next.busy = commandInFlight_;
     portENTER_CRITICAL(&snapshotLock_);
     snapshot_ = next;
-    if (next.operation.requestId == pendingRequestId_ && !next.operation.running) {
-        commandInFlight_ = false;
-    }
     portEXIT_CRITICAL(&snapshotLock_);
+    if (completed) {
+        for (const auto& session : sessions_) {
+            if (session.active && session.journal >= 0
+                && strcmp(journal_.receipt(session.journal).client, completed->client) == 0) {
+                sendReceipt(session.client, *completed);
+            }
+        }
+    }
+    if (nowMs - lastCheckMs_ >= 50) {
+        lastCheckMs_ = nowMs;
+        if (changed(next, lastPublished_) || nowMs - lastPushMs_ >= 5000) {
+            lastPublished_ = next;
+            lastPushMs_ = nowMs;
+            sendState();
+        }
+    }
 }
 
-void DiagnosticServer::sendStatus(AsyncWebServerRequest* request) {
+String DiagnosticServer::statusJson() {
     Snapshot snapshot;
     portENTER_CRITICAL(&snapshotLock_);
     snapshot = snapshot_;
-    const bool busy = commandInFlight_;
     portEXIT_CRITICAL(&snapshotLock_);
 
     String json = "{\"ap\":\"" + ssid_ + "\",\"discoveryReady\":";
@@ -107,7 +120,7 @@ void DiagnosticServer::sendStatus(AsyncWebServerRequest* request) {
     json += ",\"green\":";
     json += snapshot.green ? "true" : "false";
     json += ",\"busy\":";
-    json += busy ? "true" : "false";
+    json += snapshot.busy ? "true" : "false";
     json += ",\"members\":[";
     bool first = true;
     for (size_t i = 0; i < GroupController::maxMembers - 1; ++i) {
@@ -146,18 +159,25 @@ void DiagnosticServer::sendStatus(AsyncWebServerRequest* request) {
     }
     json += "],\"droppedEvents\":";
     json += String(snapshot.droppedEvents);
-    json += ",\"operation\":{\"requestId\":";
-    json += String(snapshot.operation.requestId);
+    json += ",\"operation\":";
+    appendOperation(json, snapshot.operation);
+    json += '}';
+    return json;
+}
+
+void DiagnosticServer::appendOperation(String& json, const GroupOperation& operation) {
+    json += "{\"requestId\":";
+    json += String(operation.requestId);
     json += ",\"action\":\"";
-    json += actionName(snapshot.operation.action);
+    json += actionName(operation.action);
     json += "\",\"running\":";
-    json += snapshot.operation.running ? "true" : "false";
+    json += operation.running ? "true" : "false";
     json += ",\"result\":\"";
-    json += resultName(snapshot.operation.result);
+    json += resultName(operation.result);
     json += "\",\"targets\":[";
-    for (size_t i = 0; i < snapshot.operation.count; ++i) {
+    for (size_t i = 0; i < operation.count; ++i) {
         if (i) json += ',';
-        const auto& target = snapshot.operation.targets[i];
+        const auto& target = operation.targets[i];
         json += "{\"mac\":\"" + macText(target.mac) + "\",\"confirmation\":\"";
         json += confirmationName(target.confirmation);
         json += "\",\"result\":\"";
@@ -165,68 +185,12 @@ void DiagnosticServer::sendStatus(AsyncWebServerRequest* request) {
         json += "\"}";
     }
     json += "]}";
-    json += '}';
-    AsyncWebServerResponse* response = request->beginResponse(200, "application/json; charset=utf-8", json);
-    response->addHeader("Cache-Control", "no-store");
-    request->send(response);
 }
 
-void DiagnosticServer::acceptCommand(AsyncWebServerRequest* request) {
-    if (!discoveryReady_) {
-        request->send(503, "application/json", "{\"error\":\"radio-unavailable\"}");
-        return;
-    }
-    if ((request->hasHeader("Origin")
-            && request->getHeader("Origin")->value() != "http://" + request->host())
-        || (request->hasHeader("Sec-Fetch-Site")
-            && request->getHeader("Sec-Fetch-Site")->value() == "cross-site")) {
-        request->send(403, "application/json", "{\"error\":\"origin\"}");
-        return;
-    }
-    if (!request->hasParam("action", true)) {
-        request->send(400, "application/json", "{\"error\":\"missing-action\"}");
-        return;
-    }
-    const String name = request->getParam("action", true)->value();
-    Command command;
-    bool known = false;
-    for (Action action : {Action::Create, Action::Pair, Action::Unpair, Action::Identify,
-                          Action::GreenOn, Action::GreenOff, Action::Dissolve}) {
-        if (name == actionName(action)) {
-            command.action = action;
-            known = true;
-            break;
-        }
-    }
-    if (!known || ((command.action == Action::Pair || command.action == Action::Unpair
-            || command.action == Action::Identify)
-        && (!request->hasParam("mac", true)
-            || !parseMac(request->getParam("mac", true)->value(), command.target)))) {
-        request->send(400, "application/json", "{\"error\":\"invalid-command\"}");
-        return;
-    }
-    portENTER_CRITICAL(&snapshotLock_);
-    const bool busy = commandInFlight_;
-    if (!busy) {
-        commandInFlight_ = true;
-        if (++nextRequestId_ == 0) ++nextRequestId_;
-        command.requestId = nextRequestId_;
-        pendingRequestId_ = command.requestId;
-    }
-    portEXIT_CRITICAL(&snapshotLock_);
-    if (busy) {
-        request->send(409, "application/json", "{\"error\":\"command-in-progress\"}");
-        return;
-    }
-    if (xQueueSend(commands_, &command, 0) != pdTRUE) {
-        portENTER_CRITICAL(&snapshotLock_);
-        commandInFlight_ = false;
-        portEXIT_CRITICAL(&snapshotLock_);
-        Serial.println("ERROR: web command queue full");
-        request->send(503, "application/json", "{\"error\":\"queue-full\"}");
-        return;
-    }
-    request->send(202, "application/json", "{\"requestId\":" + String(command.requestId) + "}");
+void DiagnosticServer::sendStatus(AsyncWebServerRequest* request) {
+    AsyncWebServerResponse* response = request->beginResponse(200, "application/json; charset=utf-8", statusJson());
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
 }
 
 void DiagnosticServer::handleOtherRequest(AsyncWebServerRequest* request) {

@@ -2,6 +2,8 @@
 
 Ce projet est en cours de refonte. Les besoins et le plan de travail sont décrits dans le [cahier des charges](Docs/Cahier_des_charges_refonte.md).
 
+**Pour reprendre le projet : consulter le [suivi d'avancement et des tests](Docs/SUIVI_AVANCEMENT.md)** (état implémenté, résultats, limites et prochaines étapes).
+
 ## Organisation
 
 - `legacy/` : copie du firmware de référence le plus récent, avec ses pages web et ses outils.
@@ -10,10 +12,10 @@ Ce projet est en cours de refonte. Les besoins et le plan de travail sont décri
 - `src/Game/`, `src/Sync/`, `src/Hardware/` : moteur de série, calcul d'horloge et commande des LED.
 - `src/Radio/` : point d'accès Wi-Fi et découverte ESP-NOW.
 - `src/Group/` : protocole portable d'appairage temporaire, confirmations et commandes de test.
-- `src/Web/` : serveur HTTP de diagnostic et portail DNS captif.
+- `src/Web/` : ressources HTTP, diagnostic, portail DNS captif et commandes WebSocket.
 - `test/series/` : tests du moteur de série exécutables sur ordinateur.
 - `test/group/` : tests du protocole avec radio simulée, pertes et redémarrages.
-- `test/web/` : tests de génération des ressources web.
+- `test/web/` : tests du générateur, du journal de commandes et de la liaison navigateur.
 - `experiments/transport_probe/` : firmwares de diagnostic pour comparer ESP-NOW et TCP.
 - `web/` : ressources web intégrées automatiquement au firmware par PlatformIO.
 - `tools/` : générateur des ressources et intégration à PlatformIO.
@@ -23,7 +25,8 @@ Ce projet est en cours de refonte. Les besoins et le plan de travail sont décri
 
 - `web/index.html` : structure de la page des voyants.
 - `web/styles.css` : couleurs, composants et mise en page responsive, réutilisables par les futures pages.
-- `web/common.js` : accès HTTP, validation des réponses et suivi des confirmations, communs aux deux pages.
+- `web/connection.js` : transport WebSocket, heartbeat, reconnexion et récupération des reçus.
+- `web/common.js` : validation des états et affichage des confirmations, communs aux deux pages.
 - `web/devices.js` : recherche, affichage des cartes et gestion du groupe.
 - `web/test.html` et `web/test.js` : test manuel du vert sur le groupe.
 
@@ -31,7 +34,7 @@ L'interface reprend le principe des cartes de `Prestatir_Server`, sans ses dépe
 
 Le nouveau firmware est un **prototype incomplet** : il propose la découverte, un premier appairage et des commandes manuelles de test, mais pas de commandes de tir, de synchronisation ou de surveillance de batterie. Ne pas l'utiliser pour une séance de tir ni compter sur lui pour empêcher une décharge excessive. La luminosité d'attente (rouge et vert) est provisoirement fixée à 5 sur 255 et doit être validée sur le matériel.
 
-Chaque voyant crée un réseau Wi-Fi ouvert `Prestatir-test-...` sur le canal 1. S'y connecter puis ouvrir `http://192.168.4.1/`. Les annonces et commandes ne sont pas authentifiées ; le réseau ouvert et ce prototype sont réservés aux essais. Ne pas y utiliser de services sensibles. L'interface utilise HTTP, pas WebSocket.
+Chaque voyant crée un réseau Wi-Fi ouvert `Prestatir-test-...` sur le canal 1. S'y connecter puis ouvrir `http://192.168.4.1/`. Les annonces et commandes ne sont pas authentifiées ; le réseau ouvert et ce prototype sont réservés aux essais. Ne pas y utiliser de services sensibles. HTTP sert les ressources et le diagnostic ; WebSocket transporte les commandes et les états, sans polling.
 
 ### Identification, groupe et test
 
@@ -46,7 +49,23 @@ Le maître réessaie les ordres toutes les 300 ms pendant trois secondes. Chaque
 
 Ce premier groupe est limité aux essais : pas encore de demande de libération à un autre utilisateur, de phase rouge de cinq secondes à la libération, de gestion d'une série en cours ou de renvoi automatique d'un Stop au retour d'un membre. Une extinction non confirmée peut avoir échoué : réessayer et vérifier le voyant, voire intervenir physiquement. Les règles définitives de tir du cahier des charges restent à implémenter.
 
-Les callbacks HTTP placent les commandes dans une file ; seule la boucle applicative modifie le groupe et les consignes LED. `POST /api/action` accepte un formulaire `action` et, pour identifier/appairer/libérer un voyant, `mac`. La réponse 202 fournit un `requestId` : elle indique uniquement la mise en file, pas l'exécution ni la réception radio. `GET /api/status` expose le résultat et les confirmations. Une seule commande est admise à la fois (409 sinon) ; format invalide : 400, radio indisponible : 503. Le navigateur n'effectue pas de réessai automatique d'un POST dont la réponse est perdue.
+Les callbacks WebSocket placent les événements dans une file bornée ; seule la boucle applicative interprète les commandes et modifie le groupe et les consignes LED. `GET /api/status` reste disponible pour le diagnostic manuel. L'ancienne route `POST /api/action` répond 405 `use-websocket`.
+
+### Liaison WebSocket
+
+Le point d'entrée est `/ws`, avec des messages JSON versionnés `v: 1` :
+
+- Le navigateur envoie `hello` avec `client` (16 chiffres hexadécimaux), `seq` (dernier numéro émis), et `pending: null` ou `{bootId, seq}`. Le serveur répond par `welcome` avec `bootId`, puis un état complet `state` contenant `revision` et `status` (même structure que le diagnostic HTTP).
+- Une commande est `{v:1,type:"command",bootId,seq,action,mac?}`. Les actions restent `create`, `pair`, `unpair`, `identify`, `green-on`, `green-off`, `dissolve`. La MAC est requise pour identifier, appairer ou libérer un voyant.
+- Un reçu `command` contient `bootId`, `seq`, `requestId`, `phase` et `error`. `accepted` signifie seulement admis dans la file. `completed` inclut `operation` avec le résultat et les confirmations individuelles ; il ne signifie pas nécessairement réussite. `rejected` signale notamment `busy` ou `radio-unavailable`, avec `requestId: 0`.
+- Un doublon identique retrouve son reçu, sans réexécution. Réutiliser un numéro avec un autre contenu produit `conflict`. Un ancien numéro produit `stale`. Une seule commande peut être en cours sur le voyant.
+- Après reconnexion, `hello.pending` interroge le journal, **sans renvoyer l'ordre**. Un journal oublié répond `unknown` ; un démarrage différent répond `restarted`. Aucun de ces résultats ne prouve que l'ordre avait échoué. Les commandes d'un ancien démarrage sont refusées.
+
+Le journal RAM conserve le dernier reçu de huit identités ; un reçu en cours n'est pas évincé. Quatre connexions simultanées sont admises. Les messages entrants sont limités à 384 octets, fragmentation comprise ; les clients invalides, silencieux ou dont les files saturent sont fermés explicitement. La file d'événements contient au plus 16 entrées et chaque connexion conserve au plus huit messages applicatifs en attente d'envoi. Les états sont poussés sur changement (vérification toutes les 50 ms), et au moins toutes les cinq secondes ; les âges d'annonces affichés correspondent au dernier état reçu.
+
+Le navigateur envoie un `ping` applicatif toutes les trois secondes et attend un `pong` portant le même identifiant et le même démarrage. Après neuf secondes sans pong, les états sont invalidés et les commandes désactivées. Le serveur ferme une session sans hello après cinq secondes, ou sans message applicatif valide après dix secondes. Les pings WebSocket natifs sont complémentaires, pas une preuve de disponibilité applicative. La reconnexion utilise un délai progressif de 0,5 à 8 secondes ; l'interface attend un état complet avant de réactiver les commandes. Une confirmation trop lente provoque aussi une interrogation du journal après reconnexion.
+
+L'identité, le compteur, la demande en attente et le dernier reçu terminal sont conservés dans `sessionStorage` pour les navigations entre pages. Un reçu d'un autre navigateur ne remplace pas celui de l'onglet. Le stockage de session et WebSocket doivent être disponibles ; sinon une erreur est affichée et les commandes restent désactivées. Si un onglet dupliqué reprend la même identité, l'ancien cesse de se reconnecter plutôt que de reprendre la main en boucle. Le retour d'un onglet suspendu provoque une resynchronisation, jamais une commande matérielle. Une déconnexion du navigateur ne modifie pas la consigne des voyants.
 
 Le serveur DNS répond avec l'adresse du voyant et des routes HTTP répondent aux sondes captives Android, iOS et Windows. L'ouverture automatique dépend du téléphone et de ses réglages ; si elle échoue ou si la fenêtre captive est limitée, saisir l'adresse ci-dessus dans un navigateur. Le portail ne fournit pas Internet et ne peut pas intercepter HTTPS. Les chemins inconnus, y compris les API inconnues, répondent 404. Si le DNS ne démarre pas, une erreur est affichée sur le port série et le serveur web n'est pas lancé.
 
@@ -70,6 +89,27 @@ Tests du générateur :
 python -m unittest discover -s test\web -p "test_*.py" -v
 ```
 
+Tests de la connexion navigateur, sans paquet Node externe ni matériel :
+
+```powershell
+node --test test\web\test_connection.cjs
+```
+
+Tests du journal et du réassemblage, avec un compilateur C++11 :
+
+```powershell
+g++ -std=c++11 -Wall -Wextra -Werror src\Web\CommandJournal.cpp src\Group\GroupProtocol.cpp test\web\test_web_protocol.cpp -o test_web.exe
+.\test_web.exe
+```
+
+Essai WebSocket **sur deux voyants de test**, depuis le PC connecté au Wi-Fi du maître, initialement sans groupe :
+
+```powershell
+node test\web\check_device.cjs ws://192.168.4.1/ws AC:A7:04:96:16:C0
+```
+
+Cet essai commande réellement le vert des deux cartes ; remplacer la MAC par celle du membre. Il vérifie les doublons, les conflits, les résultats propres à deux clients, la récupération après coupure, l'éviction du journal, les trames invalides et les délais de heartbeat. Il termine normalement par OFF et libération avant les tests de protocole. En cas d'échec, il ferme ses connexions, **sans garantir l'extinction ou la libération** : vérifier l'état et les confirmations avant de reprendre.
+
 Le moteur calcule les phases à partir d'une heure de départ et d'échéances absolues. Le calcul d'horloge estime le décalage entre deux voyants à partir d'un échange de quatre timestamps ; un faible temps aller-retour ne garantit pas à lui seul la précision de l'estimation. Les tests simulent notamment des retards de traitement et le bouclage de l'horloge ; ils ne démontrent pas la précision radio ou physique des LED.
 
 Les [prototypes de transport](experiments/transport_probe/README.md) compilent séparément et ont communiqué lors d'un premier essai à courte distance. Des essais plus complets restent nécessaires ; ils ne remplacent pas le firmware fonctionnel historique.
@@ -90,7 +130,15 @@ g++ -std=c++11 -Wall -Wextra -Werror src\Group\GroupController.cpp src\Group\Gro
 
 Les tests simulent notamment une concurrence entre maîtres, la perte d'accusés, une extinction non confirmée, les limites du groupe, un redémarrage et le bouclage de l'horloge. Ils ne remplacent pas un essai sur les cartes.
 
-Sur les deux ESP32-C3 COM14/COM15, l'identification distante, la création du groupe, l'appairage, le vert allumé/éteint et la libération ont obtenu leurs confirmations applicatives, sans débordement de file locale observé. Le parcours création/appairage/test/libération a aussi été effectué dans le navigateur directement sur le voyant. Les scénarios de perte et de concurrence restent simulés ; les LED n'ont pas fait l'objet d'une mesure optique. Les essais ont été terminés par l'extinction du vert et la libération du groupe pour retrouver l'attente.
+Sur les deux ESP32-C3 COM14/COM15, l'identification distante, la création du groupe, l'appairage, le vert allumé/éteint et la libération ont obtenu leurs confirmations applicatives, sans débordement de file locale observé. Le parcours WebSocket création/appairage/test/libération a aussi été effectué dans le navigateur directement sur le voyant, sans requête de polling. Une suppression des pings applicatifs a désactivé les commandes et déclenché la reconnexion, sans modifier la consigne du groupe.
+
+Les essais matériels WebSocket ont aussi vérifié un doublon avec le même `requestId`, un conflit refusé, la conservation du reçu malgré un autre client et une navigation, la coupure pendant un appairage, l'éviction d'un reçu sans rejeu et les fermetures 1008/1009/1003 pour message malformé/trop grand/binaire. Une session sans heartbeat applicatif a été fermée après environ dix secondes. Quatre clients ont reçu un état complet ; le cinquième a été fermé avec 1013. Un client envoyant une rafale de 500 pings a été fermé avec 1013, tandis qu'un autre client et le diagnostic HTTP répondaient encore, sans débordement de la file radio observé. Cela ne constitue pas un essai d'endurance avec des clients à lecture lente.
+
+Le membre a été maintenu dans le bootloader, sans modifier sa flash : OFF a confirmé uniquement le maître, avec le membre explicitement NON CONFIRMÉ après trois secondes ; une commande concurrente a été refusée et son réessai identique est resté refusé. Au redémarrage du membre, l'ancienne appartenance n'était plus joignable, ON était bloqué, et une libération/réassociation explicite a permis de reprendre les tests. Un redémarrage réel du maître a invalidé les anciens reçus et ordres, sans recréer de groupe. Le membre a quitté l'ancien groupe après le bail de deux minutes, malgré les nouvelles annonces du maître redémarré. Ces essais ne mesurent ni la portée à 25 m ni les LED optiquement. Ils se sont terminés avec les deux voyants libres, sans consigne verte active.
+
+### Suite : séries synchronisées
+
+La liaison WebSocket et les essais d'incidents ne constituent pas encore un protocole de départ synchronisé. Le moteur et le calcul d'horloge restent isolés du réseau : aucune commande de série n'est exposée. L'étape suivante doit intégrer estimation et contrôle de qualité des horloges, préparation/configuration avec confirmations individuelles, puis départ futur et exécution locale indépendante du téléphone. Un simple `start` diffusé au groupe ne remplace pas ces garanties ; les règles de Stop et de libération du cahier des charges restent nécessaires.
 
 ## Ancien firmware
 

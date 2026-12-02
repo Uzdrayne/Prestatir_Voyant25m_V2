@@ -14,14 +14,24 @@
     dissolve: 'Lib\u00e9ration du groupe'
   };
   let status = null;
-  let sending = false;
-  let pending = null;
-  let lastBoot = null;
+  let link = null;
+  let connectionState = 'connecting';
+  let connectionReason = '';
+  let lastReport = null;
   const errorElement = document.getElementById('action-error');
 
   function showError(text) {
     errorElement.hidden = !text;
     errorElement.textContent = text;
+  }
+
+  function validOperation(operation) {
+    return operation && Number.isInteger(operation.requestId) && operation.requestId >= 0 && operation.requestId <= 0xffffffff
+      && Object.hasOwn(actions, operation.action) && typeof operation.running === 'boolean'
+      && Object.hasOwn(results, operation.result) && Array.isArray(operation.targets) && operation.targets.length <= 5
+      && operation.targets.every(target => target && typeof target.mac === 'string' && macPattern.test(target.mac)
+        && ['pending', 'confirmed', 'rejected', 'unconfirmed'].includes(target.confirmation)
+        && Object.hasOwn(results, target.result));
   }
 
   function validate(value) {
@@ -37,13 +47,7 @@
         || !Array.isArray(value.members) || value.members.length > 4
         || !value.members.every(member => member && mac(member.mac)
           && typeof member.paired === 'boolean' && typeof member.reachable === 'boolean')
-        || !value.operation || !unsigned(value.operation.requestId)
-        || !Object.hasOwn(actions, value.operation.action)
-        || typeof value.operation.running !== 'boolean' || !Object.hasOwn(results, value.operation.result)
-        || !Array.isArray(value.operation.targets) || value.operation.targets.length > 5
-        || !value.operation.targets.every(target => target && mac(target.mac)
-          && ['pending', 'confirmed', 'rejected', 'unconfirmed'].includes(target.confirmation)
-          && Object.hasOwn(results, target.result))) {
+        || !validOperation(value.operation)) {
       throw new Error('R\u00e9ponse de diagnostic invalide');
     }
     return value;
@@ -54,23 +58,29 @@
     const operationState = document.getElementById('operation-state');
     const targets = document.getElementById('operation-targets');
     document.getElementById('access-point').textContent = status ? status.ap : 'Identification non confirm\u00e9e';
-    connection.dataset.state = status && status.discoveryReady ? 'connected' : 'error';
-    if (status) {
-      connection.textContent = status.discoveryReady ? 'Connexion au voyant \u00e9tablie'
-        : 'Connexion \u00e9tablie, radio indisponible';
-    }
+    connection.dataset.state = status && connectionState === 'online' && status.discoveryReady ? 'connected' : 'error';
+    connection.textContent = connectionState === 'online' && status
+      ? status.discoveryReady ? 'WebSocket connect\u00e9 \u2014 \u00e9tat du voyant re\u00e7u' : 'WebSocket connect\u00e9, radio indisponible'
+      : connectionState === 'unavailable' ? 'Communication indisponible. Voir le diagnostic ci-dessous.'
+      : connectionState === 'connecting' ? 'Connexion WebSocket et synchronisation de l\u2019interface...'
+      : 'Liaison interrompue, reconnexion automatique...' + (connectionReason === 'heartbeat-timeout' ? ' (heartbeat absent)' : '');
     targets.replaceChildren();
     if (!status) {
       operationState.textContent = 'R\u00e9sultat inconnu : connexion interrompue.';
     } else {
-      const operation = status.operation;
-      operationState.textContent = sending ? 'Envoi en cours...'
-        : pending && pending.id !== operation.requestId ? 'Commande en attente de traitement...'
+      const operation = lastReport && lastReport.operation ? lastReport.operation : status.operation;
+      document.getElementById('report-title').textContent = lastReport
+        ? 'R\u00e9sultat de votre derni\u00e8re demande' : 'Derni\u00e8re commande sur ce voyant';
+      operationState.textContent = lastReport && lastReport.phase === 'unknown' ? 'R\u00e9sultat inconnu. Ne pas supposer que la commande a \u00e9chou\u00e9.'
+        : lastReport && lastReport.phase === 'rejected' ? 'Demande refus\u00e9e : ' + errorText(lastReport.error)
+        : link && link.pending ? 'Demande envoy\u00e9e, confirmation en attente...'
         : !operation.requestId ? 'Aucune commande connue.'
         : actions[operation.action] + ' : ' + (operation.running ? 'confirmations en cours...'
           : operation.result === 'ok' ? 'termin\u00e9e' : results[operation.result]);
-      operationState.dataset.state = operation.result === 'ok' ? '' : 'error';
-      for (const target of operation.targets) {
+      operationState.dataset.state = lastReport && ['unknown', 'rejected'].includes(lastReport.phase)
+        || operation.result !== 'ok' ? 'error' : '';
+      const targetsToShow = lastReport && ['unknown', 'rejected', 'accepted'].includes(lastReport.phase) ? [] : operation.targets;
+      for (const target of targetsToShow) {
         const item = document.createElement('li');
         const label = {pending: 'En attente', confirmed: 'Confirm\u00e9', rejected: 'Refus\u00e9', unconfirmed: 'NON CONFIRM\u00c9'};
         item.textContent = (target.mac === status.self ? 'Ce voyant' : window.prestatir.name(target.mac))
@@ -83,67 +93,65 @@
     document.dispatchEvent(new CustomEvent('prestatir-update'));
   }
 
-  async function refresh() {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3000);
-    try {
-      const response = await fetch('/api/status', {cache: 'no-store', signal: controller.signal});
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const next = validate(await response.json());
-      if (lastBoot !== null && next.bootId !== lastBoot) {
-        pending = null;
-        showError('Le voyant a red\u00e9marr\u00e9. Les commandes pr\u00e9c\u00e9dentes ne sont plus confirm\u00e9es.');
-      }
-      lastBoot = next.bootId;
-      status = next;
-      if (pending && status.operation.requestId === pending.id && !status.operation.running && !status.busy) {
-        pending = null;
-      } else if (pending && Date.now() - pending.since > 10000) {
-        pending = null;
-        showError('R\u00e9sultat de la demande inconnu. Consulter le groupe et la derni\u00e8re commande avant de r\u00e9essayer.');
-      }
-    } catch (error) {
-      status = null;
-      document.getElementById('connection').textContent = 'Connexion interrompue : ' + error.message;
-    } finally {
-      clearTimeout(timeout);
-      renderCommon();
-      setTimeout(refresh, 1000);
-    }
+  function errorText(code) {
+    return ({
+      busy: 'une commande est d\u00e9j\u00e0 en cours', 'radio-unavailable': 'radio indisponible',
+      unknown: 'r\u00e9sultat oubli\u00e9 par le serveur', stale: 'num\u00e9ro de commande p\u00e9rim\u00e9',
+      conflict: 'num\u00e9ro d\u00e9j\u00e0 utilis\u00e9 pour une autre commande',
+      restarted: 'le voyant a chang\u00e9 ou red\u00e9marr\u00e9 ; les anciennes commandes ne sont plus confirm\u00e9es',
+      'confirmation-timeout': 'confirmation trop lente, interrogation du journal apr\u00e8s reconnexion',
+      'invalid-message': 'message WebSocket invalide', 'invalid-command': 'commande invalide',
+      'session-replaced': 'session ouverte dans un autre onglet. Fermer cet onglet ou recharger pour reprendre la main',
+      'queue-full': 'file de commandes satur\u00e9e', 'journal-full': 'trop de sessions actives'
+    })[code] || code;
   }
 
-  async function command(action, mac) {
+  function command(action, mac) {
     if (!window.prestatir.canCommand()) return;
-    sending = true;
     showError('');
-    renderCommon();
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    lastReport = null;
     try {
-      const body = new URLSearchParams({action});
-      if (mac) body.set('mac', mac);
-      const response = await fetch('/api/action', {method: 'POST', body, signal: controller.signal});
-      if (response.status !== 202) throw new Error('HTTP ' + response.status);
-      const report = await response.json();
-      if (!Number.isInteger(report.requestId) || report.requestId <= 0) throw new Error('R\u00e9ponse invalide');
-      pending = {id: report.requestId, since: Date.now()};
+      link.command(action, mac);
     } catch (error) {
       showError('Envoi non confirm\u00e9 (' + error.message + '). L\u2019ordre a pu \u00eatre appliqu\u00e9 : v\u00e9rifier la derni\u00e8re commande.');
-    } finally {
-      clearTimeout(timeout);
-      sending = false;
-      renderCommon();
     }
+    renderCommon();
   }
 
   window.prestatir = {
     get status() { return status; },
-    canCommand: () => Boolean(status && status.discoveryReady && !status.busy && !sending && !pending),
+    canCommand: () => Boolean(status && status.discoveryReady && !status.busy && link && link.ready && !link.pending),
     name: mac => 'Voyant ' + mac.replaceAll(':', '').slice(-6)
   };
   document.addEventListener('click', event => {
     const button = event.target.closest('button[data-action]');
     if (button && !button.disabled) command(button.dataset.action, button.dataset.mac);
   });
-  refresh();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && link) link.reconnect();
+  });
+  try {
+    link = new window.ControlConnection(
+      (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws',
+      {
+        onState: value => { status = value ? validate(value) : null; renderCommon(); },
+        onConnection: (state, reason = '') => { connectionState = state; connectionReason = reason; renderCommon(); },
+        onWarning: code => {
+          if (code === 'restarted') lastReport = null;
+          showError(errorText(code));
+        },
+        onReport: report => {
+          if (report.operation && !validOperation(report.operation)) throw new Error('invalid-command-report');
+          lastReport = report;
+          if (report.phase === 'unknown') showError(errorText(report.error) + '. Aucun ordre ne sera r\u00e9p\u00e9t\u00e9 automatiquement.');
+          renderCommon();
+        }
+      }
+    );
+    link.start();
+  } catch (error) {
+    connectionState = 'unavailable';
+    showError('Communication indisponible : ' + error.message + '. V\u00e9rifier WebSocket et le stockage de session du navigateur.');
+    renderCommon();
+  }
 })();

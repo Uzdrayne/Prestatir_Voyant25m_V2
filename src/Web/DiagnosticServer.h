@@ -6,6 +6,7 @@
 #include <freertos/queue.h>
 
 #include "../Group/GroupController.h"
+#include "CommandJournal.h"
 
 namespace prestatir {
 
@@ -20,7 +21,7 @@ public:
     bool begin(const IPAddress& address, const char* ssid, bool discoveryReady);
     void publish(const GroupController& group, uint32_t droppedEvents, uint32_t nowMs);
     bool takeCommand(Command& command) { return xQueueReceive(commands_, &command, 0) == pdTRUE; }
-    void update() { dns_.processNextRequest(); }
+    void update();
 
 private:
     struct Snapshot {
@@ -35,23 +36,62 @@ private:
         uint32_t boot = 0;
         uint32_t droppedEvents = 0;
         bool green = false;
+        bool busy = false;
+    };
+
+    static constexpr size_t maxClients = 4;
+    static constexpr size_t maxQueuedFrames = 8;
+    enum class EventType : uint8_t { Connect, Disconnect, Data };
+    struct SocketEvent {
+        EventType type = EventType::Connect;
+        uint32_t client = 0;
+        uint32_t frame = 0;
+        uint32_t index = 0;
+        uint32_t frameLength = 0;
+        uint16_t length = 0;
+        bool final = false;
+        uint8_t data[TextFrame::maxBytes]{};
+    };
+    struct Session {
+        uint32_t client = 0;
+        uint32_t lastHeardMs = 0;
+        int journal = -1;
+        TextFrame frame;
+        bool active = false;
     };
 
     void sendStatus(AsyncWebServerRequest* request);
-    void acceptCommand(AsyncWebServerRequest* request);
     void handleOtherRequest(AsyncWebServerRequest* request);
+    String statusJson();
+    void appendOperation(String& json, const GroupOperation& operation);
+    bool changed(const Snapshot& left, const Snapshot& right) const;
+    void socketEvent(AsyncWebSocketClient* client, AwsEventType type, void* arg, uint8_t* data, size_t length);
+    void handleMessage(Session& session);
+    void detach(Session& session);
+    void sendFrame(uint32_t client, const String& frame);
+    void sendState(uint32_t client = 0);
+    void sendReceipt(uint32_t client, const WebReceipt& receipt);
+    void sendError(uint32_t client, const char* error, uint32_t sequence = 0);
 
     DNSServer dns_;
     AsyncWebServer server_{80};
+    AsyncWebSocket socket_{"/ws"};
     portMUX_TYPE snapshotLock_ = portMUX_INITIALIZER_UNLOCKED;
     Snapshot snapshot_;
+    Snapshot lastPublished_;
+    CommandJournal journal_;
+    Session sessions_[maxClients]{};
     String ssid_;
     String portalUrl_;
     bool discoveryReady_ = false;
     QueueHandle_t commands_ = nullptr;
+    QueueHandle_t events_ = nullptr;
     uint32_t nextRequestId_ = 0;
     uint32_t pendingRequestId_ = 0;
     bool commandInFlight_ = false;
+    uint32_t lastPushMs_ = 0;
+    uint32_t lastCheckMs_ = 0;
+    uint32_t revision_ = 0;
 };
 
 } // namespace prestatir

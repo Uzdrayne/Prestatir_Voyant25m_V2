@@ -144,7 +144,7 @@ bool GroupController::memberReachable(const GroupMember& member, uint32_t nowMs)
 }
 
 void GroupController::execute(Action action, const MacAddress& target, uint32_t requestId, uint32_t nowMs) {
-    // The application admits one HTTP command until its report is complete.
+    // The application admits one web command until its report is complete.
     operation_ = GroupOperation{};
     operation_.requestId = requestId;
     operation_.action = action;
