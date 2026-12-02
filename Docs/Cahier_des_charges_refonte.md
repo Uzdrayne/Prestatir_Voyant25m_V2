@@ -127,6 +127,8 @@ Téléphone -- Wi-Fi et navigateur --> voyant maître
 - Éviter la dérive cumulative des phases : calculer et vérifier les échéances sur la durée totale de la série, plutôt que supposer qu'un départ synchronisé suffit.
 - Séparer les responsabilités : matériel LED, moteur de série, gestion du groupe et de la synchronisation, transport radio, interface web et stockage des réglages.
 
+Un premier contrôleur portable dans `src/Group/` propose un groupe temporaire de cinq voyants, l'identification et un test manuel du vert avec confirmations applicatives. Il ne lance aucune série et ne garantit aucune simultanéité. Les demandes de libération, la phase rouge de libération, le Stop de séance et la synchronisation restent à réaliser ; les commandes de test ne constituent pas leur implémentation.
+
 Les points d'accès et le transport retenu doivent être compatibles en pratique, notamment sur le canal radio. La disponibilité d'un voyant occupé via son propre point d'accès, la portée, la charge de deux groupes, les limites de pairs et les accusés de réception doivent être vérifiés sur la version réellement utilisée par PlatformIO et sur les PCB existants. Un premier [outil de mesure](../experiments/transport_probe/README.md) compare ESP-NOW et TCP brut ; il ne valide pas encore l'interface web, l'association ou la synchronisation physique.
 
 Une identification de groupe empêche les erreurs de routage ordinaires mais n'est pas une authentification. Les codes ou mots de passe individuels ne sont pas requis pour le moment : une personne cherchant volontairement à interférer n'est donc pas nécessairement empêchée de le faire. Prévoir la possibilité d'ajouter une protection ultérieurement sans promettre qu'elle se résumera à générer un mot de passe.

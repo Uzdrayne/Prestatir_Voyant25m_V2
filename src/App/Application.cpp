@@ -16,11 +16,11 @@ void Application::begin() {
     if (!accessPoint_.begin()) {
         return;
     }
-    discoveryReady_ = discovery_.begin();
+    discoveryReady_ = discovery_.begin(group_);
     if (!discoveryReady_) {
         Serial.println("ERROR: discovery unavailable");
     }
-    web_.publish(discovery_);
+    web_.publish(group_, discovery_.droppedEvents(), millis());
     webReady_ = web_.begin(accessPoint_.address(), accessPoint_.ssid(), discoveryReady_);
     if (webReady_) {
         Serial.printf("TEST ONLY: open AP %s; page http://%s/\n",
@@ -30,12 +30,18 @@ void Application::begin() {
 
 void Application::update() {
     series_.update(millis());
-    updateLeds();
     if (discoveryReady_) {
-        discovery_.update(millis());
+        discovery_.update();
     }
     if (webReady_) {
-        web_.publish(discovery_);
+        DiagnosticServer::Command command;
+        if (web_.takeCommand(command)) {
+            group_.execute(command.action, command.target, command.requestId, millis());
+        }
+    }
+    updateLeds();
+    if (webReady_) {
+        web_.publish(group_, discovery_.droppedEvents(), millis());
         web_.update();
     }
 }
@@ -44,26 +50,28 @@ void Application::updateLeds() {
     if (!ledsReady_) {
         return;
     }
-    const auto state = series_.state();
-    if (state == displayedState_) {
-        return;
-    }
-    displayedState_ = state;
-    switch (state) {
+    uint8_t red = 0;
+    uint8_t green = 0;
+    switch (series_.state()) {
         case SeriesState::Idle:
         case SeriesState::Scheduled:
-            leds_.set(waitingLevel, waitingLevel);
+            red = green = waitingLevel;
             break;
         case SeriesState::Reloading:
-            leds_.set(0, 0);
             break;
         case SeriesState::Red:
         case SeriesState::Finished:
-            leds_.set(activeLevel, 0);
+            red = activeLevel;
             break;
         case SeriesState::Green:
-            leds_.set(0, activeLevel);
+            green = activeLevel;
             break;
+    }
+    group_.ledOverride(millis(), red, green);
+    if (displayedRed_ != red || displayedGreen_ != green) {
+        leds_.set(red, green);
+        displayedRed_ = red;
+        displayedGreen_ = green;
     }
 }
 

@@ -1,38 +1,25 @@
 #include "Discovery.h"
 
+#include <WiFi.h>
+#include <esp_system.h>
 #include <string.h>
 
 namespace prestatir {
 namespace {
-constexpr uint32_t announcementIntervalMs = 1000;
-constexpr uint32_t expiryMs = 10000;
-constexpr uint8_t announcement[] = {'P', 'V', '2', 'D', 1};
-const uint8_t broadcastMac[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+const uint8_t legacyAnnouncement[] = {'P', 'V', '2', 'D', 1};
 }
 
 Discovery* Discovery::instance_ = nullptr;
 
-bool Discovery::begin() {
+bool Discovery::begin(GroupController& controller) {
     incoming_ = xQueueCreate(32, sizeof(Event));
     if (!incoming_) {
-        Serial.println("ERROR: discovery queue allocation failed");
+        Serial.println("ERROR: radio queue allocation failed");
         return false;
     }
     esp_err_t error = esp_now_init();
     if (error != ESP_OK) {
         Serial.printf("ERROR: ESP-NOW init failed: %d\n", error);
-        vQueueDelete(incoming_);
-        incoming_ = nullptr;
-        return false;
-    }
-    esp_now_peer_info_t peer{};
-    memcpy(peer.peer_addr, broadcastMac, sizeof(peer.peer_addr));
-    peer.channel = 1;
-    peer.ifidx = WIFI_IF_STA;
-    error = esp_now_add_peer(&peer);
-    if (error != ESP_OK) {
-        Serial.printf("ERROR: ESP-NOW broadcast peer failed: %d\n", error);
-        esp_now_deinit();
         vQueueDelete(incoming_);
         incoming_ = nullptr;
         return false;
@@ -47,69 +34,72 @@ bool Discovery::begin() {
         incoming_ = nullptr;
         return false;
     }
+    MacAddress self;
+    WiFi.macAddress(self.bytes);
+    uint32_t boot;
+    do {
+        boot = esp_random();
+    } while (boot == 0);
+    controller_ = &controller;
+    controller.begin(self, boot, *this);
     return true;
 }
 
 void Discovery::receive(const uint8_t* mac, const uint8_t* data, int length) {
-    if (!instance_ || !mac || !data || length != sizeof(announcement)
-        || memcmp(data, announcement, sizeof(announcement)) != 0) {
+    if (!instance_ || !mac || !data
+        || (length != groupPacketSize && length != sizeof(legacyAnnouncement))) {
         return;
     }
     Event event{};
-    memcpy(event.mac, mac, sizeof(event.mac));
+    memcpy(event.mac.bytes, mac, 6);
+    memcpy(event.data, data, length);
+    event.size = static_cast<uint8_t>(length);
     event.receivedMs = millis();
     if (xQueueSend(instance_->incoming_, &event, 0) != pdTRUE) {
         ++instance_->droppedEvents_;
     }
 }
 
-void Discovery::update(uint32_t nowMs) {
-    if (nowMs - lastAnnouncementMs_ >= announcementIntervalMs) {
-        lastAnnouncementMs_ = nowMs;
-        const esp_err_t error = esp_now_send(broadcastMac, announcement, sizeof(announcement));
-        if (error != ESP_OK) {
-            Serial.printf("ERROR: ESP-NOW announcement failed: %d\n", error);
-        }
-    }
-    for (auto& device : devices_) {
-        if (device.active && nowMs - device.lastSeenMs >= expiryMs) {
-            device.active = false;
-        }
-    }
+void Discovery::update() {
     Event event{};
-    while (xQueueReceive(incoming_, &event, 0) == pdTRUE) {
-        if (millis() - event.receivedMs >= expiryMs) {
+    // Bound the work per loop even if announcements arrive continuously.
+    for (size_t count = 0; count < 32 && xQueueReceive(incoming_, &event, 0) == pdTRUE; ++count) {
+        const uint32_t currentMs = millis();
+        if (currentMs - event.receivedMs > 1000) {
+            Serial.println("ERROR: stale radio event discarded");
             continue;
         }
-        DiscoveredDevice* target = nullptr;
-        for (auto& device : devices_) {
-            if (device.active && memcmp(device.mac, event.mac, sizeof(device.mac)) == 0) {
-                target = &device;
-                break;
-            }
-        }
-        if (!target) {
-            for (auto& device : devices_) {
-                if (!device.active) {
-                    target = &device;
-                    break;
-                }
-            }
-        }
-        if (!target) {
-            Serial.println("ERROR: discovery device limit reached");
-            continue;
-        }
-        memcpy(target->mac, event.mac, sizeof(target->mac));
-        target->lastSeenMs = event.receivedMs;
-        target->active = true;
-    }
-    const uint32_t currentMs = millis();
-    for (auto& device : devices_) {
-        if (device.active && currentMs - device.lastSeenMs >= expiryMs) {
-            device.active = false;
+        GroupMessage message;
+        if (decodeGroupMessage(event.data, event.size, message)) {
+            controller_->receive(event.mac, message, currentMs);
+        } else if (event.size == sizeof(legacyAnnouncement)
+            && memcmp(event.data, legacyAnnouncement, event.size) == 0) {
+            controller_->observeLegacy(event.mac, currentMs);
         }
     }
+    controller_->update(millis());
+}
+
+bool Discovery::send(const MacAddress& target, const GroupMessage& message) {
+    if (!esp_now_is_peer_exist(target.bytes)) {
+        esp_now_peer_info_t peer{};
+        memcpy(peer.peer_addr, target.bytes, 6);
+        peer.channel = 1;
+        peer.ifidx = WIFI_IF_STA;
+        const esp_err_t error = esp_now_add_peer(&peer);
+        if (error != ESP_OK) {
+            Serial.printf("ERROR: ESP-NOW add peer failed: %d\n", error);
+            return false;
+        }
+    }
+    uint8_t data[groupPacketSize];
+    encodeGroupMessage(message, data);
+    const esp_err_t error = esp_now_send(target.bytes, data, sizeof(data));
+    if (error != ESP_OK) {
+        Serial.printf("ERROR: ESP-NOW send failed: %d\n", error);
+        return false;
+    }
+    return true;
 }
 
 } // namespace prestatir

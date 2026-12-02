@@ -3,62 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Prestatir - diagnostic</title>
-  <style>
-    body { font: 16px system-ui, sans-serif; max-width: 42rem; margin: auto; padding: 1rem; background: #101923; color: #eef4fa; }
-    h1 { font-size: 1.5rem; }
-    .warning { background: #602e13; padding: .8rem; border-radius: .5rem; }
-    section { background: #202e3c; padding: 1rem; border-radius: .5rem; margin-top: 1rem; }
-    li { padding: .4rem 0; }
-  </style>
+  <meta name="color-scheme" content="dark">
+  <title>Prestatir - Voyants</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/common.js" defer></script>
+  <script src="/devices.js" defer></script>
 </head>
 <body>
-  <h1>Prestatir - diagnostic</h1>
-  <p class="warning">Prototype : ne pas utiliser pour le tir. Aucun groupe ni commande de tir n'est disponible.</p>
-  <p>Si cette fenetre est limitee, ouvrez <strong>http://192.168.4.1/</strong> dans votre navigateur.</p>
-  <section>
-    <p id="connection" role="status">Connexion au voyant...</p>
-    <p>Les annonces ESP-NOW indiquent seulement une presence recente, pas une association ni une confirmation de commande.</p>
-    <h2>Autres voyants detectes</h2>
-    <ul id="devices"></ul>
-    <p id="drops"></p>
-  </section>
-  <script>
-    const connection = document.getElementById('connection');
-    const devices = document.getElementById('devices');
-    const drops = document.getElementById('drops');
-    async function refresh() {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 3000);
-      try {
-        const response = await fetch('/api/status', {cache: 'no-store', signal: controller.signal});
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const status = await response.json();
-        connection.textContent = status.discoveryReady
-          ? 'Connecte a ' + status.ap
-          : 'Connecte a ' + status.ap + ' - decouverte ESP-NOW indisponible.';
-        devices.replaceChildren();
-        if (status.discoveryReady && !status.devices.length) {
-          const item = document.createElement('li');
-          item.textContent = 'Aucun autre voyant detecte.';
-          devices.append(item);
-        }
-        for (const device of status.devices) {
-          const item = document.createElement('li');
-          item.textContent = device.mac + ' - vu il y a ' + (device.ageMs / 1000).toFixed(1) + ' s';
-          devices.append(item);
-        }
-        drops.textContent = 'Annonces perdues dans la file locale : ' + status.droppedEvents;
-      } catch (error) {
-        connection.textContent = 'Connexion perdue : ' + error.message;
-        devices.replaceChildren();
-        drops.textContent = '';
-      } finally {
-        clearTimeout(timeout);
-        setTimeout(refresh, 2000);
-      }
-    }
-    refresh();
-  </script>
+  <div class="container">
+    <header class="topbar">
+      <a class="brand" href="/">PRESTATIR<span>Voyants 25 m</span></a>
+      <span class="badge">Prototype</span>
+    </header>
+    <nav aria-label="Navigation principale">
+      <a href="/" aria-current="page">Voyants et groupe</a>
+      <a href="/test.html">Test du vert</a>
+    </nav>
+    <main>
+      <div class="page-heading">
+        <p class="eyebrow">D&eacute;couverte ESP-NOW</p>
+        <h1>Mes voyants</h1>
+        <p class="muted">Les autres voyants &agrave; proximit&eacute;, vus depuis ce voyant.</p>
+      </div>
+      <p class="notice">Prototype de test : ne pas utiliser pour le tir. Pas de synchronisation des LED ni de surveillance de batterie.</p>
+      <section class="panel connection-panel" aria-labelledby="local-title">
+        <div>
+          <h2 id="local-title">Ce voyant</h2>
+          <p id="access-point" class="network-name">Identification en cours...</p>
+        </div>
+        <p id="connection" class="connection" role="status" data-state="pending">Connexion en cours...</p>
+        <button id="identify-local" data-action="identify" disabled>Identifier ce voyant</button>
+      </section>
+      <section class="panel" aria-labelledby="group-title">
+        <h2 id="group-title">Mon groupe</h2>
+        <p id="group-state" class="muted">Lecture du groupe...</p>
+        <div class="actions">
+          <button id="create-group" data-action="create" disabled>Cr&eacute;er un groupe</button>
+          <button id="dissolve-group" data-action="dissolve" class="secondary" hidden disabled>Lib&eacute;rer le groupe</button>
+          <a class="button secondary" href="/test.html">Page de test</a>
+        </div>
+        <ul id="members" class="device-list" aria-label="Membres du groupe"></ul>
+        <p class="muted">Groupe temporaire : cinq voyants maximum, celui-ci inclus. Identifier fait clignoter le vert pendant deux secondes, puis restaure l'affichage pr&eacute;c&eacute;dent.</p>
+      </section>
+      <section class="panel command-report" aria-labelledby="report-title">
+        <h2 id="report-title">Derni&egrave;re commande sur ce voyant</h2>
+        <p id="action-error" role="alert" hidden></p>
+        <p id="operation-state" role="status">Aucune commande connue.</p>
+        <ul id="operation-targets"></ul>
+      </section>
+      <section aria-labelledby="devices-title">
+        <div class="section-heading">
+          <h2 id="devices-title">Autres voyants</h2>
+          <span id="device-count" class="badge" aria-label="Nombre de voyants d&eacute;tect&eacute;s">&mdash;</span>
+        </div>
+        <p class="muted">Une annonce indique une pr&eacute;sence r&eacute;cente, pas une association, une disponibilit&eacute; ou une synchronisation.</p>
+        <label for="search">Rechercher un voyant</label>
+        <input id="search" type="search" placeholder="Nom affich&eacute; ou adresse MAC" autocomplete="off" spellcheck="false">
+        <p id="empty-state" class="empty-state">En attente des premi&egrave;res annonces...</p>
+        <ul id="devices" class="device-list" aria-label="Voyants d&eacute;tect&eacute;s"></ul>
+      </section>
+      <details class="panel diagnostics">
+        <summary>Diagnostic et acc&egrave;s</summary>
+        <p id="drops">Compteur de d&eacute;bordements de la file locale : en attente.</p>
+        <p>Les d&eacute;bordements ne mesurent pas les pertes radio.</p>
+        <p>Fen&ecirc;tre captive limit&eacute;e ? Ouvrir <a href="http://192.168.4.1/">http://192.168.4.1/</a> dans le navigateur.</p>
+      </details>
+      <noscript><p class="notice">Activez JavaScript pour consulter la connexion et les voyants d&eacute;tect&eacute;s.</p></noscript>
+    </main>
+    <footer>Interface locale &middot; Aucune connexion Internet n&eacute;cessaire</footer>
+  </div>
+  <template id="device-template">
+    <li class="panel device-card">
+      <div class="device-heading">
+        <h3 class="device-name"></h3>
+        <span class="badge detected">D&eacute;tect&eacute;</span>
+      </div>
+      <p class="device-mac"></p>
+      <p class="device-age muted"></p>
+      <div class="actions">
+        <button class="identify-button secondary" data-action="identify">Identifier</button>
+        <button class="pair-button" data-action="pair">Appairer</button>
+      </div>
+    </li>
+  </template>
 </body>
 </html>

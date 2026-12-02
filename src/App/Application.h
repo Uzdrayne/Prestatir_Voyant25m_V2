@@ -20,8 +20,10 @@ private:
     LedOutput leds_;
     WifiAccessPoint accessPoint_;
     Discovery discovery_;
+    GroupController group_;
     DiagnosticServer web_;
-    SeriesState displayedState_ = SeriesState::Finished;
+    uint16_t displayedRed_ = 256;
+    uint16_t displayedGreen_ = 256;
     bool ledsReady_ = false;
     bool discoveryReady_ = false;
     bool webReady_ = false;
