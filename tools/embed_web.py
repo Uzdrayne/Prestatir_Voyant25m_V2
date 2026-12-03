@@ -19,6 +19,7 @@ CONTENT_TYPES = {
     ".woff": "font/woff",
     ".woff2": "font/woff2",
 }
+EXCLUDED_DIRECTORIES = {"new_web_migration"}
 SAFE_PATH = re.compile(r"^[A-Za-z0-9._/-]+$")
 
 
@@ -27,7 +28,9 @@ def generate(web_dir: Path, output: Path) -> None:
         raise FileNotFoundError(f"Web directory not found: {web_dir}")
     files = sorted(
         path for path in web_dir.rglob("*")
-        if path.is_file() and not any(part.startswith(".") for part in path.relative_to(web_dir).parts)
+        if path.is_file()
+        and not any(part.startswith(".") for part in path.relative_to(web_dir).parts)
+        and path.relative_to(web_dir).parts[0] not in EXCLUDED_DIRECTORIES
     )
     if not any(path.relative_to(web_dir).as_posix() == "index.html" for path in files):
         raise ValueError("web/index.html is required")

@@ -71,7 +71,7 @@ void Discovery::update() {
         }
         GroupMessage message;
         if (decodeGroupMessage(event.data, event.size, message)) {
-            controller_->receive(event.mac, message, currentMs);
+            controller_->receive(event.mac, message, currentMs, event.receivedMs);
         } else if (event.size == sizeof(legacyAnnouncement)
             && memcmp(event.data, legacyAnnouncement, event.size) == 0) {
             controller_->observeLegacy(event.mac, currentMs);

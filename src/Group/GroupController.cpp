@@ -4,6 +4,8 @@ namespace prestatir {
 namespace {
 constexpr uint32_t retryMs = 300;
 constexpr uint32_t commandTimeoutMs = 3000;
+constexpr uint32_t clockExchangeTimeoutMs = 1000;
+constexpr uint32_t clockSyncMinIntervalMs = 100;
 const MacAddress broadcast{0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
 MessageType messageType(Action action) {
@@ -14,6 +16,8 @@ MessageType messageType(Action action) {
         case Action::Identify: return MessageType::Identify;
         case Action::GreenOn: return MessageType::GreenOn;
         case Action::GreenOff: return MessageType::GreenOff;
+        case Action::SeriesPrepare: return MessageType::SeriesPrepare;
+        case Action::SeriesCancel: return MessageType::SeriesCancel;
         default: return MessageType::Announcement;
     }
 }
@@ -81,12 +85,15 @@ void GroupController::observeLegacy(const MacAddress& source, uint32_t nowMs) {
     }
 }
 
-void GroupController::transmit(const MacAddress& target, GroupMessage message) {
+bool GroupController::transmit(const MacAddress& target, GroupMessage message) {
     message.boot = boot_;
-    transport_->send(target, message); // Transport logs errors; pending commands are retried.
+    return transport_->send(target, message);
 }
 
 void GroupController::resetMembership() {
+    if (seriesSession_.state() == SeriesSessionState::Prepared) {
+        seriesSession_.cancel(seriesSession_.sessionId(), 0);
+    }
     role_ = Role::Free;
     owner_ = MacAddress{};
     leaderBoot_ = 0;
@@ -96,6 +103,13 @@ void GroupController::resetMembership() {
 }
 
 void GroupController::update(uint32_t nowMs) {
+    seriesSession_.update(nowMs);
+    for (auto& member : members_) {
+        if (member.clockSequence != 0
+            && nowMs - member.clockSentMs >= clockExchangeTimeoutMs) {
+            member.clockSequence = 0;
+        }
+    }
     if (identifying_ && nowMs - identifyStartedMs_ >= 2000) {
         identifying_ = false;
     }
@@ -151,6 +165,10 @@ void GroupController::execute(Action action, const MacAddress& target, uint32_t 
     operation_.sequence = nextSequence();
     operation_.group = group_;
     operation_.startedMs = nowMs;
+    if (action == Action::SeriesPrepare || action == Action::SeriesCancel) {
+        operation_.result = Result::Invalid;
+        return;
+    }
     if (role_ == Role::Follower) {
         operation_.result = Result::Busy;
         return;
@@ -262,6 +280,137 @@ void GroupController::execute(Action action, const MacAddress& target, uint32_t 
     finishOperation();
 }
 
+void GroupController::prepareSeries(uint32_t sessionId, const SeriesConfig& config,
+                                    uint32_t requestId, uint32_t nowMs) {
+    operation_ = GroupOperation{};
+    operation_.requestId = requestId;
+    operation_.action = Action::SeriesPrepare;
+    operation_.sequence = nextSequence();
+    operation_.group = group_;
+    operation_.sessionId = sessionId;
+    operation_.seriesConfig = config;
+    operation_.startedMs = nowMs;
+
+    if (role_ != Role::Leader || sessionId == 0) {
+        operation_.result = role_ == Role::Leader ? Result::Invalid : Result::NotMember;
+        return;
+    }
+    SeriesEngine validator;
+    if (!validator.configure(config)) {
+        operation_.result = Result::Invalid;
+        return;
+    }
+    if (!seriesSession_.prepare(sessionId, config)) {
+        operation_.result = Result::Busy;
+        return;
+    }
+
+    auto& local = operation_.targets[operation_.count++];
+    local.mac = self_;
+    local.boot = boot_;
+    local.confirmation = Confirmation::Confirmed;
+    for (const auto& member : members_) {
+        if (member.used) {
+            auto& target = operation_.targets[operation_.count++];
+            target.mac = member.mac;
+            target.boot = member.boot;
+        }
+    }
+    operation_.running = true;
+    sendOperation(nowMs);
+    finishOperation();
+}
+
+void GroupController::cancelSeries(uint32_t sessionId, uint32_t requestId, uint32_t nowMs) {
+    operation_ = GroupOperation{};
+    operation_.requestId = requestId;
+    operation_.action = Action::SeriesCancel;
+    operation_.sequence = nextSequence();
+    operation_.group = group_;
+    operation_.sessionId = sessionId;
+    operation_.startedMs = nowMs;
+
+    if (role_ != Role::Leader || sessionId == 0) {
+        operation_.result = role_ == Role::Leader ? Result::Invalid : Result::NotMember;
+        return;
+    }
+    if (!seriesSession_.cancel(sessionId, nowMs)) {
+        operation_.result = Result::Busy;
+        return;
+    }
+
+    auto& local = operation_.targets[operation_.count++];
+    local.mac = self_;
+    local.boot = boot_;
+    local.confirmation = Confirmation::Confirmed;
+    for (const auto& member : members_) {
+        if (member.used) {
+            auto& target = operation_.targets[operation_.count++];
+            target.mac = member.mac;
+            target.boot = member.boot;
+        }
+    }
+    operation_.running = true;
+    sendOperation(nowMs);
+    finishOperation();
+}
+
+bool GroupController::synchronizeClocks(uint32_t nowMs) {
+    if (role_ != Role::Leader || operation_.running
+        || (clockSyncStarted_ && nowMs - lastClockSyncMs_ < clockSyncMinIntervalMs)) {
+        return false;
+    }
+
+    size_t attempted = 0;
+    bool allSent = true;
+    for (auto& member : members_) {
+        if (!member.used) {
+            continue;
+        }
+        if (!member.paired || !memberReachable(member, nowMs)) {
+            allSent = false;
+            continue;
+        }
+        if (member.clockSequence != 0) {
+            allSent = false;
+            continue;
+        }
+
+        GroupMessage request;
+        request.type = MessageType::ClockSyncRequest;
+        request.targetBoot = member.boot;
+        request.group = group_;
+        request.sequence = nextSequence();
+        request.owner = self_;
+        request.clockT1Ms = nowMs;
+        member.clockSequence = request.sequence;
+        member.clockSentMs = nowMs;
+        ++attempted;
+        if (!transmit(member.mac, request)) {
+            member.clockSequence = 0;
+            allSent = false;
+        }
+    }
+    if (attempted > 0) {
+        lastClockSyncMs_ = nowMs;
+        clockSyncStarted_ = true;
+    }
+    return attempted > 0 && allSent;
+}
+
+bool GroupController::clockQuality(const MacAddress& mac, uint32_t nowMs,
+                                  uint32_t maxAgeMs, uint32_t maxRoundTripMs,
+                                  uint32_t maxUncertaintyMs, ClockQuality& result) const {
+    for (const auto& member : members_) {
+        if (member.used && member.mac == mac && member.paired
+            && memberReachable(member, nowMs)) {
+            return member.clockSync.quality(nowMs, maxAgeMs, maxRoundTripMs,
+                                            maxUncertaintyMs, result);
+        }
+    }
+    return false;
+}
+
 void GroupController::sendOperation(uint32_t nowMs) {
     operation_.lastSendMs = nowMs;
     for (size_t i = 0; i < operation_.count; ++i) {
@@ -275,6 +424,12 @@ void GroupController::sendOperation(uint32_t nowMs) {
         message.group = operation_.group;
         message.sequence = operation_.sequence;
         message.owner = self_;
+        if (operation_.action == Action::SeriesPrepare || operation_.action == Action::SeriesCancel) {
+            message.sessionId = operation_.sessionId;
+        }
+        if (operation_.action == Action::SeriesPrepare) {
+            message.seriesConfig = operation_.seriesConfig;
+        }
         transmit(target.mac, message);
     }
 }
@@ -347,6 +502,30 @@ Result GroupController::applyRequest(const MacAddress& source, const GroupMessag
         }
         return Result::Ok;
     }
+    if (message.type == MessageType::SeriesPrepare) {
+        if (!ownLeader) {
+            return Result::NotMember;
+        }
+        SeriesEngine validator;
+        if (!validator.configure(message.seriesConfig)) {
+            return Result::Invalid;
+        }
+        return seriesSession_.prepare(message.sessionId, message.seriesConfig)
+            ? Result::Ok : Result::Busy;
+    }
+    if (message.type == MessageType::SeriesCancel) {
+        if (!ownLeader) {
+            return Result::NotMember;
+        }
+        return seriesSession_.cancel(message.sessionId, nowMs) ? Result::Ok : Result::Busy;
+    }
+    if (message.type == MessageType::ClockSyncRequest) {
+        if (!ownLeader) {
+            return Result::NotMember;
+        }
+        lastLeaderMs_ = nowMs;
+        return Result::Ok;
+    }
     if (!ownLeader) {
         return Result::NotMember;
     }
@@ -362,7 +541,9 @@ Result GroupController::applyRequest(const MacAddress& source, const GroupMessag
     return Result::Ok;
 }
 
-void GroupController::receive(const MacAddress& source, const GroupMessage& message, uint32_t nowMs) {
+void GroupController::receive(const MacAddress& source, const GroupMessage& message,
+                              uint32_t nowMs, uint32_t receivedMs) {
+    const uint32_t radioReceivedMs = receivedMs == UINT32_MAX ? nowMs : receivedMs;
     if (source == self_) {
         return;
     }
@@ -381,6 +562,24 @@ void GroupController::receive(const MacAddress& source, const GroupMessage& mess
         return;
     }
     if (message.targetBoot != boot_) {
+        return;
+    }
+    if (message.type == MessageType::ClockSyncReply) {
+        if (role_ != Role::Leader || message.group != group_) {
+            return;
+        }
+        auto* member = findMember(source);
+        if (!member || !member->paired || member->boot != message.boot
+            || member->clockSequence != message.sequence
+            || member->clockSentMs != message.clockT1Ms
+            || nowMs - member->clockSentMs >= clockExchangeTimeoutMs) {
+            return;
+        }
+        if (message.value == static_cast<uint8_t>(Result::Ok)) {
+            member->clockSync.addSample(message.clockT1Ms, message.clockT2Ms,
+                                        message.clockT3Ms, radioReceivedMs);
+        }
+        member->clockSequence = 0;
         return;
     }
     if (message.type == MessageType::Ack) {
@@ -442,11 +641,17 @@ void GroupController::receive(const MacAddress& source, const GroupMessage& mess
         }
     }
     GroupMessage ack;
-    ack.type = MessageType::Ack;
+    ack.type = message.type == MessageType::ClockSyncRequest
+        ? MessageType::ClockSyncReply : MessageType::Ack;
     ack.value = static_cast<uint8_t>(result);
     ack.targetBoot = message.boot;
     ack.group = message.group;
     ack.sequence = message.sequence;
+    if (message.type == MessageType::ClockSyncRequest) {
+        ack.clockT1Ms = message.clockT1Ms;
+        ack.clockT2Ms = radioReceivedMs;
+        ack.clockT3Ms = nowMs;
+    }
     transmit(source, ack);
 }
 

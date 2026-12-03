@@ -42,6 +42,24 @@ class EmbedWebTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Unsupported web asset"):
                 embed_web.generate(root, root / "out" / "assets.cpp")
 
+    def test_migration_directory_is_not_embedded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            web = root / "web"
+            migration = web / "new_web_migration"
+            migration.mkdir(parents=True)
+            (web / "index.html").write_text("ok", encoding="utf-8")
+            (migration / "MIGRATION.md").write_text("notes", encoding="utf-8")
+            (migration / "index.html").write_text("staged", encoding="utf-8")
+            output = root / "out" / "assets.cpp"
+
+            embed_web.generate(web, output)
+
+            content = output.read_text(encoding="utf-8")
+            self.assertNotIn("new_web_migration", content)
+            self.assertNotIn("MIGRATION.md", content)
+            self.assertIn('{"/index.html", "text/html; charset=utf-8", asset_0, 2}', content)
+
 
 if __name__ == "__main__":
     unittest.main()

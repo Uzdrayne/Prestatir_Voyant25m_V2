@@ -56,6 +56,26 @@ struct Network {
         pump(now);
     }
 
+    void synchronizeClock(uint32_t masterSend, uint32_t offset,
+                          uint32_t forwardMs, uint32_t processingMs, uint32_t returnMs) {
+        assert(leader.synchronizeClocks(masterSend));
+        for (size_t processed = 0; !frames.empty(); ++processed) {
+            assert(processed < 100);
+            const Frame frame = frames.front();
+            frames.erase(frames.begin());
+            if (frame.message.type == MessageType::ClockSyncRequest && frame.target == b) {
+                const uint32_t peerReceive = masterSend + forwardMs + offset;
+                const uint32_t peerSend = peerReceive + processingMs + 20;
+                node.receive(frame.source, frame.message, peerSend, peerReceive);
+            } else if (frame.message.type == MessageType::ClockSyncReply && frame.target == a) {
+                const uint32_t masterReceive = masterSend + forwardMs + processingMs + 20 + returnMs;
+                leader.receive(frame.source, frame.message, masterReceive + 15, masterReceive);
+            } else {
+                pump(masterSend);
+            }
+        }
+    }
+
     void pair(uint32_t now = 1100) {
         discover(now - 100);
         leader.execute(Action::Create, {}, 1, now);
@@ -86,6 +106,39 @@ void testProtocol() {
     assert(!decodeGroupMessage(bytes, sizeof(bytes) - 1, decoded));
     bytes[4] = 1;
     assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
+
+    message.type = MessageType::SeriesPrepare;
+    message.sessionId = 99;
+    message.seriesConfig = {7000, 2000, 3000, 4};
+    encodeGroupMessage(message, bytes);
+    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    assert(decoded.type == MessageType::SeriesPrepare && decoded.sessionId == 99);
+    assert(decoded.seriesConfig.reloadMs == 7000 && decoded.seriesConfig.redMs == 2000
+        && decoded.seriesConfig.greenMs == 3000 && decoded.seriesConfig.repetitions == 4);
+    bytes[47] = 1;
+    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
+
+    message.type = MessageType::SeriesCancel;
+    message.seriesConfig = {0, 0, 0, 0};
+    encodeGroupMessage(message, bytes);
+    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    assert(decoded.type == MessageType::SeriesCancel && decoded.sessionId == 99);
+
+    message.type = MessageType::ClockSyncRequest;
+    message.sessionId = 0;
+    message.clockT1Ms = 0xfffffff0;
+    encodeGroupMessage(message, bytes);
+    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    assert(decoded.type == MessageType::ClockSyncRequest && decoded.clockT1Ms == 0xfffffff0);
+
+    message.type = MessageType::ClockSyncReply;
+    message.value = static_cast<uint8_t>(Result::Ok);
+    message.clockT2Ms = 0x10;
+    message.clockT3Ms = 0x12;
+    encodeGroupMessage(message, bytes);
+    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    assert(decoded.clockT1Ms == 0xfffffff0 && decoded.clockT2Ms == 0x10
+        && decoded.clockT3Ms == 0x12);
 }
 
 void testPairingAndExclusivity() {
@@ -282,6 +335,95 @@ void testRejectedRebootDoesNotResetSequenceBarrier() {
     assert(n.frames.back().message.value == static_cast<uint8_t>(Result::Stale));
 }
 
+void testSeriesPreparationAndRetry() {
+    Network n;
+    n.pair();
+    const SeriesConfig config{1000, 2000, 3000, 2};
+
+    n.leader.prepareSeries(700, config, 7, 2300);
+    assert(n.leader.operation().running);
+    assert(n.leader.operation().count == 2);
+    n.pump(2300, true);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Prepared);
+    assert(n.leader.operation().running);
+
+    n.leader.update(2600);
+    n.pump(2600);
+    assert(!n.leader.operation().running);
+    assert(n.leader.operation().result == Result::Ok);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Prepared);
+    assert(n.node.seriesSession().sessionId() == 700);
+    assert(n.node.seriesSession().engine().config().greenMs == 3000);
+
+    n.leader.prepareSeries(700, config, 8, 2700);
+    n.pump(2700);
+    assert(n.leader.operation().result == Result::Ok);
+    assert(n.leader.seriesSession().sessionId() == 700);
+    assert(n.node.seriesSession().sessionId() == 700);
+
+    n.leader.prepareSeries(700, {1000, 2000, 4000, 2}, 9, 2800);
+    assert(n.leader.operation().result == Result::Busy);
+    n.leader.prepareSeries(701, {0, 0, 0, 1}, 10, 2900);
+    assert(n.leader.operation().result == Result::Invalid);
+    assert(n.node.seriesSession().sessionId() == 700);
+
+    n.leader.cancelSeries(700, 11, 3000);
+    assert(n.leader.operation().running);
+    n.pump(3000, true);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Idle);
+    assert(n.leader.operation().running);
+    n.leader.update(3300);
+    n.pump(3300);
+    assert(!n.leader.operation().running);
+    assert(n.leader.operation().result == Result::Ok);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Idle);
+
+    n.leader.prepareSeries(702, config, 12, 3400);
+    n.pump(3400);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Prepared);
+    n.leader.execute(Action::Dissolve, {}, 13, 3500);
+    n.pump(3500);
+    assert(n.leader.role() == Role::Free && n.node.role() == Role::Free);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Idle);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Idle);
+}
+
+void testClockSyncExchangeAndQuality() {
+    Network n;
+    n.pair();
+    n.synchronizeClock(2300, 120, 6, 2, 6);
+    assert(!n.leader.synchronizeClocks(2300));
+    n.synchronizeClock(2400, 122, 6, 2, 6);
+    n.synchronizeClock(2500, 118, 6, 2, 6);
+
+    ClockQuality quality{};
+    assert(n.leader.clockQuality(n.b, 2534, 1000, 20, 8, quality));
+    assert(quality.offsetMs == 120 && quality.roundTripMs == 12);
+    assert(quality.uncertaintyMs == 8 && quality.sampleCount == 3);
+    assert(!n.leader.clockQuality(n.b, 4000, 100, 20, 8, quality));
+    assert(!n.leader.clockQuality(n.b, 2534, 1000, 20, 7, quality));
+    assert(!n.node.synchronizeClocks(2534));
+
+    assert(n.leader.synchronizeClocks(2600));
+    const GroupMessage staleRequest = n.frames.back().message;
+    n.frames.clear();
+    assert(!n.leader.synchronizeClocks(2700));
+    n.leader.update(3600);
+    GroupMessage lateReply;
+    lateReply.type = MessageType::ClockSyncReply;
+    lateReply.value = static_cast<uint8_t>(Result::Ok);
+    lateReply.boot = 200;
+    lateReply.targetBoot = n.leader.boot();
+    lateReply.group = n.leader.group();
+    lateReply.sequence = staleRequest.sequence;
+    lateReply.clockT1Ms = staleRequest.clockT1Ms;
+    lateReply.clockT2Ms = staleRequest.clockT1Ms + 126;
+    lateReply.clockT3Ms = lateReply.clockT2Ms + 2;
+    n.leader.receive(n.b, lateReply, 3610);
+    assert(n.leader.clockQuality(n.b, 3610, 2000, 20, 8, quality));
+    assert(quality.sampleCount == 3);
+}
+
 int main() {
     testProtocol();
     testPairingAndExclusivity();
@@ -294,5 +436,7 @@ int main() {
     testLeaseWrapAndExpiredRetry();
     testReleaseAckLossAndLateAck();
     testRejectedRebootDoesNotResetSequenceBarrier();
+    testSeriesPreparationAndRetry();
+    testClockSyncExchangeAndQuality();
     puts("Group protocol tests passed");
 }

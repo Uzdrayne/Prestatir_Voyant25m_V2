@@ -297,7 +297,7 @@ bool DiagnosticServer::changed(const Snapshot& a, const Snapshot& b) const {
         const auto& x = a.members[i];
         const auto& y = b.members[i];
         if (x.used != y.used || x.paired != y.paired || x.mac != y.mac || x.boot != y.boot
-            || a.reachable[i] != b.reachable[i]) return true;
+            || a.reachable[i] != b.reachable[i] || a.clockReady[i] != b.clockReady[i]) return true;
     }
     const auto& x = a.operation;
     const auto& y = b.operation;

@@ -9,9 +9,9 @@ Ce projet est en cours de refonte. Les besoins et le plan de travail sont décri
 - `legacy/` : copie du firmware de référence le plus récent, avec ses pages web et ses outils.
 - `legacy_original/` : ancienne copie de référence, conservée pour ne pas perdre son contenu.
 - `src/App/` et `src/main.cpp` : initialisation et orchestration du prototype.
-- `src/Game/`, `src/Sync/`, `src/Hardware/` : moteur de série, calcul d'horloge et commande des LED.
+- `src/Game/`, `src/Sync/`, `src/Hardware/` : moteur et cycle local de session de série, calcul d'horloge et commande des LED.
 - `src/Radio/` : point d'accès Wi-Fi et découverte ESP-NOW.
-- `src/Group/` : protocole portable d'appairage temporaire, confirmations et commandes de test.
+- `src/Group/` : protocole portable de groupe, confirmations et préparation de série.
 - `src/Web/` : ressources HTTP, diagnostic, portail DNS captif et commandes WebSocket.
 - `test/series/` : tests du moteur de série exécutables sur ordinateur.
 - `test/group/` : tests du protocole avec radio simulée, pertes et redémarrages.
@@ -26,11 +26,10 @@ Ce projet est en cours de refonte. Les besoins et le plan de travail sont décri
 - `web/index.html` : structure de la page des voyants.
 - `web/styles.css` : couleurs, composants et mise en page responsive, réutilisables par les futures pages.
 - `web/connection.js` : transport WebSocket, heartbeat, reconnexion et récupération des reçus.
-- `web/common.js` : validation des états et affichage des confirmations, communs aux deux pages.
-- `web/devices.js` : recherche, affichage des cartes et gestion du groupe.
-- `web/test.html` et `web/test.js` : test manuel du vert sur le groupe.
+- `web/common.js` : validation des états, affichage des confirmations et accès aux commandes.
+- `web/devices.js` : page unique, affichage des voyants, gestion du groupe et test manuel du vert.
 
-L'interface reprend le principe des cartes de `Prestatir_Server`, sans ses dépendances au centralisateur. Les noms affichés sont dérivés des adresses MAC, pas des noms configurés. Le compteur concerne uniquement les autres voyants détectés, sans inclure le voyant qui héberge la page. La disponibilité annoncée reste indicative : l'appairage peut être refusé par le voyant. En cas de perte de connexion, la liste est retirée plutôt que présentée comme actuelle. Les fichiers CSS et JavaScript sont intégrés comme le HTML lors de la compilation ; aucun accès Internet n'est nécessaire.
+L'interface reprend le principe des cartes de `Prestatir_Server`, sans ses dépendances au centralisateur. Les noms affichés sont dérivés des adresses MAC, pas des noms configurés. Le compteur concerne uniquement les autres voyants libres et compatibles détectés, sans inclure le voyant qui héberge la page. La disponibilité annoncée reste indicative : l'appairage peut être refusé par le voyant. En cas de perte de connexion, la liste est retirée plutôt que présentée comme actuelle. Un groupe est créé automatiquement lorsque la connexion radio est prête. Les fichiers CSS et JavaScript sont intégrés comme le HTML lors de la compilation ; aucun accès Internet n'est nécessaire.
 
 Le nouveau firmware est un **prototype incomplet** : il propose la découverte, un premier appairage et des commandes manuelles de test, mais pas de commandes de tir, de synchronisation ou de surveillance de batterie. Ne pas l'utiliser pour une séance de tir ni compter sur lui pour empêcher une décharge excessive. La luminosité d'attente (rouge et vert) est provisoirement fixée à 5 sur 255 et doit être validée sur le matériel.
 
@@ -40,10 +39,12 @@ Chaque voyant crée un réseau Wi-Fi ouvert `Prestatir-test-...` sur le canal 1.
 
 1. Mettre **tous les voyants à jour** avec ce firmware. Un ancien firmware de découverte est encore visible, mais marqué « Mise à jour requise » et non commandable.
 2. « Identifier » fait clignoter uniquement le vert pendant deux secondes, puis restaure la consigne précédente.
-3. Créer un groupe sur le voyant choisi comme maître, puis appairer jusqu'à quatre autres voyants. L'association est exclusive et temporaire. Un voyant associé refuse les commandes de son navigateur local et celles d'un autre maître.
-4. Ouvrir « Test du vert ». Les boutons visent le maître et tous les membres retenus. Allumer est bloqué si une appartenance ou une liaison est incertaine ; éteindre reste possible pour tenter d'atteindre les autres membres. Ces tests mettent le rouge à zéro. Éteindre met aussi le vert à zéro.
+3. Le groupe est créé automatiquement sur le voyant choisi comme maître ; appairer jusqu'à quatre autres voyants depuis « À proximité ». L'association est exclusive et temporaire. Un voyant associé refuse les commandes de son navigateur local et celles d'un autre maître.
+4. Ouvrir « Test du vert » depuis la barre d'actions. Les boutons visent le maître et tous les membres retenus. Allumer est bloqué si une appartenance ou une liaison est incertaine ; éteindre reste possible pour tenter d'atteindre les autres membres. Ces tests mettent le rouge à zéro. Éteindre met aussi le vert à zéro.
 5. Vérifier les résultats **par voyant**, puis les LED physiquement. Une confirmation indique le traitement logiciel de l'ordre, pas une mesure lumineuse ni une synchronisation. Les sorties ne sont pas modifiées à la fermeture de la page.
 6. Libérer un membre ou le groupe pour revenir à l'attente. Après un délai sans réponse, une réservation incertaine est conservée et doit être retentée ou libérée ; ne pas supposer que le voyant distant est libre. Après un redémarrage détecté, libérer l'ancienne entrée avant de réappairer.
+
+Le maître actualise les mesures d'horloge toutes les 500 ms et l'interface indique si chaque membre a une mesure récente (au moins trois échantillons, âge maximal 2 s, RTT maximal 20 ms, incertitude maximale 8 ms). Ces seuils sont provisoires et non validés sur carte. « Prêt côté liaison et horloge » ne signifie pas qu'une séance est prête : le choix/configuration de la discipline et la préparation confirmée restent à intégrer.
 
 Le maître réessaie les ordres toutes les 300 ms pendant trois secondes. Chaque ordre porte un numéro, le groupe et un identifiant de démarrage du destinataire ; les doublons ne réappliquent pas l'action, les anciennes commandes et anciennes confirmations ne remplacent pas une commande récente. L'identification n'est pas prolongée par les réessais. Les annonces expirent après dix secondes. Sans annonce ou commande valide du maître pendant deux minutes, un membre de ce **mode test** quitte le groupe et retrouve l'attente, même si son vert de test était allumé. Le maître ne libère pas automatiquement son groupe à la déconnexion du téléphone.
 
@@ -81,7 +82,7 @@ Depuis la racine, compiler sans flasher :
 pio run -e esp32-c3-devkitc-02
 ```
 
-PlatformIO exécute `tools/platformio_web.py`, qui utilise `tools/embed_web.py` pour générer les ressources dans le répertoire de build. Toute modification, création ou suppression dans `web/` est prise en compte à la compilation suivante. Le générateur utilise uniquement la bibliothèque standard Python, sans installation implicite ni minification. Il exige `index.html`, ignore les fichiers cachés et refuse les formats ou chemins non pris en charge au lieu de les omettre silencieusement. Les types acceptés sont définis dans `tools/embed_web.py`.
+PlatformIO exécute `tools/platformio_web.py`, qui utilise `tools/embed_web.py` pour générer les ressources dans le répertoire de build. Toute modification, création ou suppression dans `web/` est prise en compte à la compilation suivante, sauf le dossier source `web/new_web_migration/`, qui est explicitement exclu de l'embarquement. Le générateur utilise uniquement la bibliothèque standard Python, sans installation implicite ni minification. Il exige `index.html`, ignore les fichiers cachés et refuse les formats ou chemins non pris en charge ailleurs dans `web/` au lieu de les omettre silencieusement. Les types acceptés et l'exclusion sont définis dans `tools/embed_web.py`.
 
 Tests du générateur :
 
@@ -110,25 +111,25 @@ node test\web\check_device.cjs ws://192.168.4.1/ws AC:A7:04:96:16:C0
 
 Cet essai commande réellement le vert des deux cartes ; remplacer la MAC par celle du membre. Il vérifie les doublons, les conflits, les résultats propres à deux clients, la récupération après coupure, l'éviction du journal, les trames invalides et les délais de heartbeat. Il termine normalement par OFF et libération avant les tests de protocole. En cas d'échec, il ferme ses connexions, **sans garantir l'extinction ou la libération** : vérifier l'état et les confirmations avant de reprendre.
 
-Le moteur calcule les phases à partir d'une heure de départ et d'échéances absolues. Le calcul d'horloge estime le décalage entre deux voyants à partir d'un échange de quatre timestamps ; un faible temps aller-retour ne garantit pas à lui seul la précision de l'estimation. Les tests simulent notamment des retards de traitement et le bouclage de l'horloge ; ils ne démontrent pas la précision radio ou physique des LED.
+Le moteur calcule les phases à partir d'une heure de départ et d'échéances absolues. Le calcul d'horloge estime le décalage entre deux voyants à partir d'un échange de quatre timestamps ; un faible temps aller-retour ne garantit pas à lui seul la précision de l'estimation. L'échange ESP-NOW est actuellement déclenché par `GroupController::synchronizeClocks` et la qualité nécessite au moins trois mesures ; l'application ne l'appelle pas encore. Les tests simulent des retards et le bouclage, mais ne démontrent ni la précision radio ni la précision physique des LED.
 
 Les [prototypes de transport](experiments/transport_probe/README.md) compilent séparément et ont communiqué lors d'un premier essai à courte distance. Des essais plus complets restent nécessaires ; ils ne remplacent pas le firmware fonctionnel historique.
 
 Les tests peuvent être compilés avec un compilateur C++11 :
 
 ```powershell
-g++ -std=c++11 -Wall -Wextra -Werror src\Game\SeriesEngine.cpp src\Game\Disciplines.cpp src\Sync\ClockSync.cpp test\series\test_series.cpp -o test_series.exe
+g++ -std=c++11 -Wall -Wextra -Werror src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp src\Game\Disciplines.cpp src\Sync\ClockSync.cpp test\series\test_series.cpp -o test_series.exe
 .\test_series.exe
 ```
 
 Tests du protocole de groupe, sans ESP32 :
 
 ```powershell
-g++ -std=c++11 -Wall -Wextra -Werror src\Group\GroupController.cpp src\Group\GroupProtocol.cpp test\group\test_group.cpp -o test_group.exe
+g++ -std=c++11 -Wall -Wextra -Werror src\Group\GroupController.cpp src\Group\GroupProtocol.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp src\Sync\ClockSync.cpp test\group\test_group.cpp -o test_group.exe
 .\test_group.exe
 ```
 
-Les tests simulent notamment une concurrence entre maîtres, la perte d'accusés, une extinction non confirmée, les limites du groupe, un redémarrage et le bouclage de l'horloge. Ils ne remplacent pas un essai sur les cartes.
+Les tests simulent notamment une concurrence entre maîtres, la perte d'accusés, une extinction non confirmée, les limites du groupe, un redémarrage, la préparation/annulation de série et des échanges d'horloge avec offset, dispersion, fraîcheur et réponse tardive. Ils ne remplacent pas un essai sur les cartes.
 
 Sur les deux ESP32-C3 COM14/COM15, l'identification distante, la création du groupe, l'appairage, le vert allumé/éteint et la libération ont obtenu leurs confirmations applicatives, sans débordement de file locale observé. Le parcours WebSocket création/appairage/test/libération a aussi été effectué dans le navigateur directement sur le voyant, sans requête de polling. Une suppression des pings applicatifs a désactivé les commandes et déclenché la reconnexion, sans modifier la consigne du groupe.
 
@@ -138,7 +139,7 @@ Le membre a été maintenu dans le bootloader, sans modifier sa flash : OFF a co
 
 ### Suite : séries synchronisées
 
-La liaison WebSocket et les essais d'incidents ne constituent pas encore un protocole de départ synchronisé. Le moteur et le calcul d'horloge restent isolés du réseau : aucune commande de série n'est exposée. L'étape suivante doit intégrer estimation et contrôle de qualité des horloges, préparation/configuration avec confirmations individuelles, puis départ futur et exécution locale indépendante du téléphone. Un simple `start` diffusé au groupe ne remplace pas ces garanties ; les règles de Stop et de libération du cahier des charges restent nécessaires.
+`SeriesSession` fournit un cycle local portable : préparation avec identifiant/configuration, départ programmé, annulation avant départ, exécution, arrêt et reset. Le contrôleur de groupe transmet préparation/annulation avec accusés individuels et peut effectuer un échange d'horloge ESP-NOW sur demande. `ClockSyncEstimator` exige au moins trois mesures récentes et bornées en RTT ; il expose offset, RTT et une incertitude estimée à partir du demi-RTT et de la dispersion des offsets. Ces APIs ne sont pas encore appelées par l'application, leurs seuils ne sont pas validés sur matériel, et aucun départ réseau n'est implémenté. Un simple `start` diffusé au groupe ne remplace pas ces garanties ; les règles de Stop et de libération du cahier des charges restent nécessaires.
 
 ## Ancien firmware
 

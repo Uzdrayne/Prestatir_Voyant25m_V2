@@ -28,6 +28,7 @@ private:
         GroupPeer devices[GroupController::maxPeers]{};
         GroupMember members[GroupController::maxMembers - 1]{};
         bool reachable[GroupController::maxMembers - 1]{};
+        bool clockReady[GroupController::maxMembers - 1]{};
         GroupOperation operation;
         MacAddress self;
         MacAddress owner;

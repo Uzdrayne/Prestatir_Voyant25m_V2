@@ -36,4 +36,77 @@ uint32_t peerTime(uint32_t masterTime, int32_t offsetMs) {
     return masterTime + static_cast<uint32_t>(offsetMs);
 }
 
+bool ClockSyncEstimator::addSample(uint32_t masterSend, uint32_t peerReceive,
+                                   uint32_t peerSend, uint32_t masterReceive) {
+    ClockEstimate estimate{};
+    if (!estimateClock(masterSend, peerReceive, peerSend, masterReceive,
+                       INT32_MAX, estimate)) {
+        return false;
+    }
+
+    Sample& sample = samples_[nextSample_];
+    sample.estimate = estimate;
+    sample.measuredAtMs = masterReceive;
+    sample.valid = true;
+    nextSample_ = (nextSample_ + 1) % sampleCapacity;
+    return true;
+}
+
+bool ClockSyncEstimator::quality(uint32_t nowMs, uint32_t maxAgeMs,
+                                 uint32_t maxRoundTripMs, uint32_t maxUncertaintyMs,
+                                 ClockQuality& result) const {
+    Sample usable[sampleCapacity]{};
+    size_t usableCount = 0;
+    Sample best{};
+    bool hasBest = false;
+    for (const auto& sample : samples_) {
+        if (!sample.valid || nowMs - sample.measuredAtMs > maxAgeMs
+            || sample.estimate.roundTripMs > maxRoundTripMs) {
+            continue;
+        }
+        usable[usableCount++] = sample;
+        if (!hasBest || sample.estimate.roundTripMs < best.estimate.roundTripMs) {
+            best = sample;
+            hasBest = true;
+        }
+    }
+    if (usableCount < 3) {
+        return false;
+    }
+
+    for (size_t i = 1; i < usableCount; ++i) {
+        const Sample item = usable[i];
+        size_t position = i;
+        while (position > 0 && usable[position - 1].estimate.offsetMs > item.estimate.offsetMs) {
+            usable[position] = usable[position - 1];
+            --position;
+        }
+        usable[position] = item;
+    }
+
+    const int64_t lower = usable[(usableCount - 1) / 2].estimate.offsetMs;
+    const int64_t upper = usable[usableCount / 2].estimate.offsetMs;
+    const int32_t medianOffset = static_cast<int32_t>((lower + upper) / 2);
+    uint64_t maxDeviation = 0;
+    for (size_t i = 0; i < usableCount; ++i) {
+        const int64_t deviation = static_cast<int64_t>(usable[i].estimate.offsetMs) - medianOffset;
+        const uint64_t magnitude = static_cast<uint64_t>(deviation < 0 ? -deviation : deviation);
+        if (magnitude > maxDeviation) {
+            maxDeviation = magnitude;
+        }
+    }
+
+    const uint64_t uncertainty = maxDeviation + (best.estimate.roundTripMs + 1u) / 2u;
+    if (uncertainty > maxUncertaintyMs) {
+        return false;
+    }
+
+    result.offsetMs = medianOffset;
+    result.roundTripMs = best.estimate.roundTripMs;
+    result.uncertaintyMs = static_cast<uint32_t>(uncertainty);
+    result.measuredAtMs = best.measuredAtMs;
+    result.sampleCount = static_cast<uint8_t>(usableCount);
+    return true;
+}
+
 } // namespace prestatir

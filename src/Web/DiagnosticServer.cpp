@@ -67,6 +67,11 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
     memcpy(next.members, group.members(), sizeof(next.members));
     for (size_t i = 0; i < GroupController::maxMembers - 1; ++i) {
         next.reachable[i] = group.memberReachable(next.members[i], nowMs);
+        ClockQuality quality{};
+        next.clockReady[i] = next.members[i].used
+            && group.clockQuality(next.members[i].mac, nowMs, clockReadinessMaxAgeMs,
+                                  clockReadinessMaxRoundTripMs,
+                                  clockReadinessMaxUncertaintyMs, quality);
     }
     next.self = group.self();
     next.owner = group.owner();
@@ -133,7 +138,9 @@ String DiagnosticServer::statusJson() {
         json += "{\"mac\":\"" + macText(member.mac) + "\",\"paired\":";
         json += member.paired ? "true" : "false";
         json += ",\"reachable\":";
-        json += snapshot.reachable[i] ? "true}" : "false}";
+        json += snapshot.reachable[i] ? "true" : "false";
+        json += ",\"clockReady\":";
+        json += snapshot.clockReady[i] ? "true}" : "false}";
     }
     json += "],\"devices\":[";
     first = true;

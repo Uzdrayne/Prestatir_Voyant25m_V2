@@ -4,6 +4,7 @@ namespace prestatir {
 namespace {
 constexpr uint8_t waitingLevel = 5;
 constexpr uint8_t activeLevel = 255;
+constexpr uint32_t clockSyncPollIntervalMs = 500;
 }
 
 void Application::begin() {
@@ -29,19 +30,30 @@ void Application::begin() {
 }
 
 void Application::update() {
-    series_.update(millis());
+    const uint32_t nowMs = millis();
+    series_.update(nowMs);
     if (discoveryReady_) {
         discovery_.update();
+        if (group_.role() == Role::Leader) {
+            if (!clockSyncPolling_
+                || nowMs - lastClockSyncPollMs_ >= clockSyncPollIntervalMs) {
+                clockSyncPolling_ = true;
+                lastClockSyncPollMs_ = nowMs;
+                group_.synchronizeClocks(nowMs);
+            }
+        } else {
+            clockSyncPolling_ = false;
+        }
     }
     if (webReady_) {
         DiagnosticServer::Command command;
         if (web_.takeCommand(command)) {
-            group_.execute(command.action, command.target, command.requestId, millis());
+            group_.execute(command.action, command.target, command.requestId, nowMs);
         }
     }
     updateLeds();
     if (webReady_) {
-        web_.publish(group_, discovery_.droppedEvents(), millis());
+        web_.publish(group_, discovery_.droppedEvents(), nowMs);
         web_.update();
     }
 }

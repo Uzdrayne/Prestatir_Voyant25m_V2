@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Prestatir - Voyants</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/connection.js" defer></script>
+  <script src="/common.js" defer></script>
+  <script src="/devices.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container bar">
+      <a class="brand" href="/">PRESTATIR</a>
+      <span id="link-pill" class="pill" data-state="warn">Connexion…</span>
+    </div>
+    <p id="action-error" role="alert" hidden></p>
+  </header>
+  <main class="container">
+    <section id="follower" class="panel" hidden>
+      <h2>Voyant piloté</h2>
+      <p id="follower-text"></p>
+    </section>
+    <section id="group-section" aria-labelledby="group-title">
+      <h2 id="group-title">Mon groupe <span id="group-count" class="badge">—</span></h2>
+      <div id="groupbox" class="groupbox" role="group" aria-label="Voyants du groupe"></div>
+      <p id="group-state" class="hint"></p>
+    </section>
+    <section id="near-section" aria-labelledby="near-title">
+      <h2 id="near-title">À proximité <span id="device-count" class="badge" aria-label="Voyants libres détectés">—</span></h2>
+      <ul id="near" class="list"></ul>
+      <p id="near-empty" class="empty-state">En attente des premières annonces...</p>
+      <details id="na-box" hidden><summary id="na-summary"></summary><ul id="na" class="list"></ul></details>
+    </section>
+    <details class="diagnostics">
+      <summary>Diagnostic et accès</summary>
+      <h3>Ce voyant</h3>
+      <p id="access-point" class="network-name">Identification en cours...</p>
+      <p id="connection" class="connection" role="status" data-state="pending">Connexion en cours...</p>
+      <h3 id="report-title">Dernière commande sur ce voyant</h3>
+      <p id="operation-state" role="status">Aucune commande connue.</p>
+      <ul id="operation-targets"></ul>
+      <p>Une confirmation signifie que le logiciel du voyant a traité l'ordre. Ce n'est pas une mesure physique des LED ni un état permanent de la liaison.</p>
+      <p id="drops">Compteur de débordements de la file locale : en attente.</p>
+      <p>Les débordements ne mesurent pas les pertes radio. Une annonce indique une présence récente, pas une disponibilité ni une synchronisation.</p>
+      <p>Fenêtre captive limitée ? Ouvrir <a href="http://192.168.4.1/">http://192.168.4.1/</a> dans le navigateur.</p>
+    </details>
+    <noscript><p class="notice">Activez JavaScript pour consulter la connexion et les voyants détectés.</p></noscript>
+  </main>
+  <footer>Interface locale · Aucune connexion Internet nécessaire</footer>
+  <nav id="bottombar" class="bottombar" aria-label="Actions du groupe">
+    <div class="container">
+      <button id="open-test" class="big" type="button" disabled>Test du vert</button>
+      <button id="open-dissolve" class="big danger" type="button" hidden>Libérer le groupe</button>
+    </div>
+  </nav>
+  <dialog id="sheet"><div id="sheet-body"></div></dialog>
+  <div id="toast" popover="manual" role="status" hidden></div>
+</body>
+</html>

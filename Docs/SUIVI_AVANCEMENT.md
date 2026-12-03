@@ -15,13 +15,13 @@ Ce fichier est le point d'entrée pour reprendre le développement, notamment su
 - Les tests logiciels et les essais d'incidents décrits ci-dessous sont terminés avec succès.
 - Les deux cartes d'essai ont reçu le dernier firmware compilé.
 - Fin des essais : maître et membre libres, sans groupe ni consigne de test verte active. Retour à l'attente, qui allume faiblement rouge et vert : ce n'est pas une extinction physique complète.
-- **Les séries synchronisées sont volontairement reportées à une autre séance, à la demande de l'utilisateur. Aucune commande de série n'est exposée.**
+- Le cycle local, la préparation distribuée (confirmations par voyant et annulation) et l'échange d'horloge sont implémentés et testés par simulation. Ils ne sont pas exposés à l'interface ; aucun départ synchronisé n'est implémenté ni validé sur cartes.
 
 ### Attention avant de changer de PC
 
 Le seul dépôt distant configuré est [Uzdrayne/Prestatir_Voyant25m_V2](https://github.com/Uzdrayne/Prestatir_Voyant25m_V2), branche `main`. Son historique a été créé indépendamment de celui de l'ancien projet.
 
-**À la rédaction, le lot WebSocket et ce suivi sont des modifications locales non commitées. Aucun commit ni push de ce lot n'a été effectué par l'assistant.** Le dernier commit local observé est `75ee290` (`appairage, groupe, protocole, tests`) ; la référence locale de suivi signale un commit d'avance sur `origin/main`, sans vérification distante récente.
+**Les modifications de la présente séance sont locales et non commitées.** Le point de départ observé est `6dcd4ab` (`BIG UPDATE`), aligné sur la référence locale `origin/main`. Vérifier `git status` et le diff avant de poursuivre ; aucun commit ni push de ces changements n'a été effectué.
 
 Pour retrouver le travail ailleurs, il faut d'abord vérifier le diff, commiter et pousser les modifications vers ce nouveau dépôt. Une compilation ou un flash ne sauvegarde pas les sources sur GitHub.
 
@@ -56,13 +56,14 @@ Un voyant isolé ne peut pas recevoir un arrêt. Une extinction ou un futur Stop
 
 | Module | Réalisé | Limite actuelle |
 | --- | --- | --- |
-| [App](../src/App/) et [main](../src/main.cpp) | Initialisation et orchestration des modules. | Pas de coordination d'une série réseau. |
-| [Game](../src/Game/) | Moteur à échéances absolues : départ programmé, rechargement, rouge/vert, répétitions, fin persistante, passage du rechargement, arrêt et reset locaux. | Fonctions du cœur, non accessibles depuis l'interface ni la radio. |
+| [App](../src/App/) et [main](../src/main.cpp) | Initialisation et orchestration des modules. | La préparation de série n'est pas exposée à l'interface ; aucun départ réseau. |
+| [Game](../src/Game/) | Moteur à échéances absolues et `SeriesSession` : préparation idempotente par identifiant, départ programmé, annulation avant départ, exécution, arrêt et reset locaux. | La session est utilisée par le contrôleur de groupe pour la préparation, mais le départ reste local et non coordonné. |
+| [Group](../src/Group/) et [Discovery](../src/Radio/Discovery.cpp) | Préparation/annulation confirmées ; échanges d'horloge ESP-NOW horodatés, liés au groupe, au démarrage et à la séquence. Le maître actualise les mesures et publie leur qualité par membre. | Préparation/annulation pas encore exposées par l'application ; pas de programmation de départ ni de commandes web de série. |
 | [Disciplines](../src/Game/Disciplines.cpp) | Huit préréglages : Standard 10/20/150 s, Précision 300 s, Duel 3/7, VO 4/6/8 s. Paramètres du moteur configurables. | Pas encore de page de choix/configuration personnalisée. |
-| [Sync](../src/Sync/) | Calcul du décalage d'horloge à quatre timestamps, estimation du RTT et rejet de mesures invalides/trop lentes. | Pas encore d'échanges d'horloge ESP-NOW ni de suivi de dérive. |
+| [Sync](../src/Sync/) | Échanges d'horloge lancés automatiquement par le maître ; qualité affichée par membre après au moins trois mesures récentes. Seuil provisoire d'indication : âge ≤ 2 s, RTT ≤ 20 ms, incertitude ≤ 8 ms. | Seuils non validés sur carte et pas de suivi continu de dérive ; cet état indique la qualité mesurée, pas une garantie de simultanéité. |
 | [Hardware](../src/Hardware/) | Sorties LED PWM : GPIO 5 rouge, GPIO 6 vert. Attente provisoire : 5/255 sur les deux sorties ; test vert ON : rouge 0, vert 255. | Pas de réglage utilisateur des luminosités ni de validation optique. |
 
-Le moteur est appelé par la boucle, mais aucune série n'est programmée par les commandes actuelles. L'affichage est pour l'instant principalement celui de l'attente et des tests de groupe. Attention à l'arbitrage des overrides LED lors de la future intégration du moteur.
+Le moteur est appelé par la boucle, mais aucune série n'est programmée par les commandes actuelles. La préparation/annulation de session n'est pas encore exposée à l'application ; la qualité d'horloge affichée est un prérequis technique, pas un état « séance prête ». Les échanges d'horloge simulés ne valident pas les horodatages ni la précision radio sur carte. Attention à l'arbitrage des overrides LED lors de la future intégration du moteur.
 
 ### 3.3 Wi-Fi et serveur embarqué
 
@@ -87,17 +88,18 @@ Le [contrôleur de groupe](../src/Group/) et le [transport ESP-NOW](../src/Radio
 - Conservation des appairages incertains après timeout, refus des commandes périmées, protection contre les anciennes incarnations après redémarrage.
 - Annonces chaque seconde, expiration de découverte après dix secondes.
 - Bail du **mode test** : un membre sans maître valide se libère après deux minutes et retrouve l'attente. La règle définitive « après la fin de la série + rouge cinq secondes » n'est pas encore implémentée.
-- Paquets radio explicites de 30 octets, version 2 ; aucune dépendance au format mémoire d'une structure C++.
+- Paquets radio explicites de 50 octets, version 3, avec configuration/identifiant de série ou timestamps selon le type de message ; aucune dépendance au format mémoire d'une structure C++. Tous les voyants d'un groupe doivent utiliser la même version du firmware.
 
 ### 3.5 Interface et génération des pages
 
-- [index.html](../web/index.html) : voyant local, liste/recherche des autres voyants, création et gestion du groupe.
-- [test.html](../web/test.html) : commandes manuelles ON/OFF et affichage des confirmations.
-- [styles.css](../web/styles.css), [devices.js](../web/devices.js), [test.js](../web/test.js) : présentation et logique propres aux pages.
-- [common.js](../web/common.js) : validation des états, affichage commun et résultats par voyant.
-- [embed_web.py](../tools/embed_web.py) et [platformio_web.py](../tools/platformio_web.py) : génération déterministe à chaque compilation, sans paquet Python tiers ni commande manuelle de conversion.
+- [index.html](../web/index.html) : page unique de gestion, proximité et test du vert.
+- [styles.css](../web/styles.css) et [devices.js](../web/devices.js) : présentation, groupe automatique et commandes de test.
+- [common.js](../web/common.js) : validation des états, commandes et résultats par voyant.
+- [embed_web.py](../tools/embed_web.py) et [platformio_web.py](../tools/platformio_web.py) : génération déterministe à chaque compilation, sans paquet Python tiers ni commande manuelle ; `web/new_web_migration/` est volontairement exclu des assets embarqués.
 
 **Les sources à modifier sont dans [web](../web/), pas dans le fichier généré.** Les ressources deviennent `.pio\build\esp32-c3-devkitc-02\web-generated-src\web_assets.cpp`, puis sont compilées dans le firmware. Aucun serveur externe ni système de fichiers web à téléverser séparément.
+
+L'interface crée le groupe dès que la connexion radio est prête. Après une libération volontaire, il reste libre jusqu'à une action qui nécessite un groupe ou au rechargement de la page. L'affichage mobile a été vérifié sur un petit serveur web ; le portail captif reste à tester sur téléphone.
 
 ### 3.6 Fiabilité WebSocket
 
@@ -121,11 +123,11 @@ Les tests logiciels ci-dessous ont tous été réexécutés avec succès le 3 d�
 
 | Suite | Résultat et couverture |
 | --- | --- |
-| [Moteur et horloges](../test/series/test_series.cpp), 8 scénarios | Réussis : phases et échéances absolues, répétitions, passage seulement pendant le rechargement, arrêt/reset, configurations invalides, traitement tardif, bouclage de l'horloge, cinq origines d'horloge simulées, discipline et calcul/rejet des mesures d'horloge. Les cinq moteurs sont simulés, pas cinq cartes. |
-| [Protocole de groupe](../test/group/test_group.cpp), 11 scénarios | Réussis : encodage, exclusivité/concurrence, identification restaurée sans redémarrage sur doublon, vert/libération, accusés perdus ou tardifs, commandes périmées, appairage incertain, OFF non confirmé, bail, capacité, redémarrage, bouclage et protection de la barrière de séquence face à un maître redémarré. |
+| [Moteur et horloges](../test/series/test_series.cpp), 9 scénarios | Réussis : phases et échéances absolues, répétitions, passage seulement pendant le rechargement, arrêt/reset, configurations invalides, traitement tardif, bouclage, cinq origines d'horloge simulées, disciplines, cycle de session et qualité d'horloge (trois échantillons, RTT, dispersion et fraîcheur). Les moteurs et mesures sont simulés, pas les cartes ni la radio. |
+| [Protocole de groupe](../test/group/test_group.cpp), 13 scénarios | Réussis : encodage v3, exclusivité/concurrence, identification restaurée sans redémarrage sur doublon, vert/libération, accusés perdus ou tardifs, commandes périmées, appairage incertain, OFF non confirmé, bail, capacité, redémarrage, bouclage, barrière de séquence, préparation/annulation idempotente, nettoyage à la dissolution et échange d'horloge simulé avec rejet d'une réponse tardive. Simulation logicielle uniquement. |
 | [Journal et réassemblage WebSocket](../test/web/test_web_protocol.cpp), 4 scénarios | Réussis : récupération/déduplication, conflit, rejet non transformé en acceptation par un réessai, reçu actif non évincé, journal borné, demande oubliée non rejouable, fragments/chunks et tailles/métadonnées invalides. |
 | [Connexion navigateur](../test/web/test_connection.cjs), 10 scénarios | Réussis avec faux sockets/horloges/stockage : attente de l'état complet, heartbeat absent/valide, aucune répétition d'ordre, récupération après coupure/navigation, reçu oublié, redémarrage, anciens événements ignorés, reçu d'une autre demande ignoré, timeout de confirmation, message invalide, onglet remplacé, erreur d'envoi et reçu terminal conservé après navigation. |
-| [Générateur web](../test/web/test_embed_web.py), 2 tests | Réussis : données binaires et régénération après modification ; refus explicite des ressources invalides. |
+| [Générateur web](../test/web/test_embed_web.py), 3 tests | Réussis : données binaires et régénération après modification ; refus explicite des ressources invalides ; exclusion du dossier `new_web_migration`. |
 
 Les tests C++ ont été compilés avec MSVC 2019, options `/EHsc /std:c++14 /W4 /WX`, sans avertissement accepté. Le cœur est conçu pour C++11 ; les commandes GNU figurent aussi dans le README. Les vérifications de syntaxe JavaScript et `git diff --check` ont réussi.
 
@@ -239,12 +241,12 @@ Pour reproduire les tests C++ avec MSVC, ouvrir un **Developer PowerShell** où 
 ```powershell
 New-Item -ItemType Directory -Force .pio\native-tests | Out-Null
 
-cl /nologo /EHsc /std:c++14 /W4 /WX /Fe:.pio\native-tests\test_series.exe /Fo:.pio\native-tests\ test\series\test_series.cpp src\Game\SeriesEngine.cpp src\Game\Disciplines.cpp src\Sync\ClockSync.cpp
+cl /nologo /EHsc /std:c++14 /W4 /WX /Fe:.pio\native-tests\test_series.exe /Fo:.pio\native-tests\ test\series\test_series.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp src\Game\Disciplines.cpp src\Sync\ClockSync.cpp
 if ($LASTEXITCODE -ne 0) { throw "Compilation moteur échouée" }
 & .\.pio\native-tests\test_series.exe
 if ($LASTEXITCODE -ne 0) { throw "Tests moteur échoués" }
 
-cl /nologo /EHsc /std:c++14 /W4 /WX /Fe:.pio\native-tests\test_group.exe /Fo:.pio\native-tests\ test\group\test_group.cpp src\Group\GroupController.cpp src\Group\GroupProtocol.cpp
+cl /nologo /EHsc /std:c++14 /W4 /WX /Fe:.pio\native-tests\test_group.exe /Fo:.pio\native-tests\ test\group\test_group.cpp src\Group\GroupController.cpp src\Group\GroupProtocol.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp src\Sync\ClockSync.cpp
 if ($LASTEXITCODE -ne 0) { throw "Compilation groupe échouée" }
 & .\.pio\native-tests\test_group.exe
 if ($LASTEXITCODE -ne 0) { throw "Tests groupe échoués" }
@@ -306,16 +308,14 @@ Ne pas déduire une extinction physique de l'entrée dans le bootloader. Vérifi
 
 ## 6. Ce qui reste à faire, dans l'ordre conseillé
 
-Les étapes WebSocket et tests d'incidents sont achevées pour ce prototype. **Ne pas démarrer la suite automatiquement : les séries sont reportées à une autre séance.**
+La préparation/annulation confirmées et les échanges d'horloge sur demande sont en place dans le contrôleur de groupe ; rien n'est exposé par l'interface. Aucun départ synchronisé n'est en place.
 
-1. **Au prochain démarrage** : lire ce suivi et le cahier des charges, vérifier le commit récupéré, compiler, relancer les tests, puis confirmer l'état réel et la version des cartes.
-2. **Préparer le protocole de série** : identifiant de séance, paramètres, états de préparation, confirmations individuelles, annulation et cas de départ partiel. Définir l'arbitrage entre moteur, identification et commandes manuelles.
-3. **Intégrer les horloges** : échanges réels, qualité/incertitude des estimations, ancienneté, dérive et bouclage. Un petit RTT n'est pas une preuve suffisante.
-4. **Préparer puis programmer un départ futur** : lancement bloqué si un voyant n'est pas prêt ; calendrier exécuté localement, indépendant du téléphone et des pertes radio.
-5. **Réaliser les commandes de jeu** : choix de discipline/personnalisé, rechargement, Passer, Stop, reset, phases et répétitions visibles. Stop confirmé par cible et renvoyé au retour d'un membre pour la séance concernée ; pas de reprise implicite après redémarrage.
-6. **Compléter la libération définitive** : demande à un autre utilisateur, acceptation/refus, protection du maître, rouge cinq secondes, bail compatible avec une série en cours.
-7. **Valider physiquement** : sorties/LED mesurées simultanément, objectif 100 ms sur les durées retenues, cinq voyants, deux groupes, portée 25 m puis étude 50 m, téléphones Android/iPhone, coupures et charge prolongée.
-8. **Rétablir les fonctions matérielles nécessaires** : surveillance batterie, luminosités et validation sur les PCB réels avant tout usage de tir.
+1. **Intégrer l'horloge à l'application** : planifier plusieurs mesures, définir des seuils conservateurs de qualité/fraîcheur, suivre la dérive et exposer l'état confirmé/inconnu. Ces seuils nécessitent une validation physique.
+2. **Programmer un départ futur coordonné** : chaque voyant traduit l'heure maître en échéance locale à partir de l'estimation ; bloquer si préparation/qualité d'horloge n'est pas confirmée ; signaler tout état inconnu ou départ potentiellement partiel.
+3. **Intégrer et exposer les commandes de jeu** : choix de discipline/personnalisé, rechargement, Passer, Stop, reset, phases et répétitions visibles. Stop confirmé par cible et renvoyé au retour d'un membre pour la séance concernée ; pas de reprise implicite après redémarrage.
+4. **Compléter la libération définitive** : demande à un autre utilisateur, acceptation/refus, protection du maître, rouge cinq secondes, bail compatible avec une série en cours.
+5. **Valider physiquement** : sorties/LED mesurées simultanément, objectif 100 ms sur les durées retenues, cinq voyants, deux groupes, portée 25 m puis étude 50 m, téléphones Android/iPhone, coupures et charge prolongée.
+6. **Rétablir les fonctions matérielles nécessaires** : surveillance batterie, luminosités et validation sur les PCB réels avant tout usage de tir.
 
 L'interface pourra être améliorée, mais ne doit pas masquer les états inconnus. Le cahier des charges reste la référence pour les garanties de tir non encore réalisées.
 

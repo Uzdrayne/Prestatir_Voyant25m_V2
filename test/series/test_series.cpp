@@ -1,5 +1,6 @@
 #include "../../src/Game/SeriesEngine.h"
 #include "../../src/Game/Disciplines.h"
+#include "../../src/Game/SeriesSession.h"
 #include "../../src/Sync/ClockSync.h"
 
 #include <assert.h>
@@ -8,6 +9,8 @@
 
 using prestatir::SeriesConfig;
 using prestatir::SeriesEngine;
+using prestatir::SeriesSession;
+using prestatir::SeriesSessionState;
 using prestatir::SeriesState;
 
 static void phasesAndAbsoluteDeadlines() {
@@ -145,6 +148,58 @@ static void clockMeasurements() {
     assert(!prestatir::estimateClock(1000, 1124, 1127, 1002, 20, estimate));
     assert(!prestatir::estimateClock(1000, 1124, 1126, 1010, 7, estimate));
     assert(estimate.offsetMs == INT32_MAX - 1 && estimate.roundTripMs == 8);
+
+    prestatir::ClockSyncEstimator estimator;
+    assert(estimator.addSample(1000, 1124, 1126, 1010));
+    assert(estimator.addSample(2000, 2126, 2128, 2010));
+    assert(estimator.addSample(3000, 3122, 3124, 3010));
+    prestatir::ClockQuality quality{};
+    assert(estimator.quality(4000, 5000, 20, 8, quality));
+    assert(quality.offsetMs == 120 && quality.roundTripMs == 8);
+    assert(quality.uncertaintyMs == 6 && quality.sampleCount == 3);
+    assert(!estimator.quality(4000, 500, 20, 8, quality));
+    assert(!estimator.quality(4000, 5000, 7, 8, quality));
+    assert(!estimator.quality(4000, 5000, 20, 5, quality));
+}
+
+static void seriesSessionLifecycle() {
+    SeriesSession session;
+    const SeriesConfig config{100, 100, 200, 1};
+    assert(!session.prepare(0, config));
+    assert(session.prepare(42, config));
+    assert(session.state() == SeriesSessionState::Prepared);
+    assert(session.sessionId() == 42);
+    assert(session.prepare(42, config));
+    assert(!session.prepare(42, {100, 100, 201, 1}));
+    assert(!session.schedule(41, 100, 200));
+    assert(!session.cancel(41, 100));
+
+    assert(session.schedule(42, 100, 200));
+    assert(session.state() == SeriesSessionState::Scheduled);
+    assert(session.schedule(42, 150, 200));
+    assert(!session.schedule(42, 150, 201));
+    assert(!session.cancel(42, 200));
+    assert(session.state() == SeriesSessionState::Running);
+
+    session.update(300);
+    assert(session.engine().state() == SeriesState::Red);
+    assert(session.stop(42, 350));
+    assert(session.state() == SeriesSessionState::Finished);
+    assert(!session.prepare(43, config));
+    assert(!session.reset(43, 350));
+    assert(session.reset(42, 350));
+    assert(session.state() == SeriesSessionState::Idle);
+    assert(session.sessionId() == 0);
+
+    assert(session.prepare(43, config));
+    assert(session.cancel(43, 351));
+    assert(session.cancel(43, 352));
+    assert(session.state() == SeriesSessionState::Idle);
+
+    assert(session.prepare(44, config));
+    assert(session.schedule(44, 1000, 1100));
+    assert(session.cancel(44, 1050));
+    assert(session.state() == SeriesSessionState::Idle);
 }
 
 int main() {
@@ -156,6 +211,7 @@ int main() {
     sameScheduleWithDifferentClockOrigins();
     disciplineCanConfigureSeries();
     clockMeasurements();
+    seriesSessionLifecycle();
     puts("Series engine tests passed");
     return 0;
 }

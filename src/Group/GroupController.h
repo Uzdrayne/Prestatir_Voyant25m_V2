@@ -3,6 +3,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../Game/SeriesSession.h"
+#include "../Sync/ClockSync.h"
+
 namespace prestatir {
 
 struct MacAddress {
@@ -15,8 +18,13 @@ struct MacAddress {
 };
 
 enum class Role : uint8_t { Free, Leader, Follower };
-enum class MessageType : uint8_t { Announcement, Pair, Release, Identify, GreenOn, GreenOff, Ack };
-enum class Action : uint8_t { Create, Pair, Unpair, Identify, GreenOn, GreenOff, Dissolve };
+enum class MessageType : uint8_t {
+    Announcement, Pair, Release, Identify, GreenOn, GreenOff, Ack,
+    SeriesPrepare, SeriesCancel, ClockSyncRequest, ClockSyncReply
+};
+enum class Action : uint8_t {
+    Create, Pair, Unpair, Identify, GreenOn, GreenOff, Dissolve, SeriesPrepare, SeriesCancel
+};
 enum class Result : uint8_t { Ok, Busy, NotMember, Unavailable, Full, Stale, Invalid, Timeout };
 enum class Confirmation : uint8_t { Pending, Confirmed, Rejected, Unconfirmed };
 
@@ -28,9 +36,14 @@ struct GroupMessage {
     uint32_t group = 0;
     uint32_t sequence = 0;
     MacAddress owner;
+    uint32_t sessionId = 0;
+    SeriesConfig seriesConfig{0, 0, 0, 0};
+    uint32_t clockT1Ms = 0;
+    uint32_t clockT2Ms = 0;
+    uint32_t clockT3Ms = 0;
 };
 
-constexpr size_t groupPacketSize = 30;
+constexpr size_t groupPacketSize = 50;
 void encodeGroupMessage(const GroupMessage& message, uint8_t* data);
 bool decodeGroupMessage(const uint8_t* data, size_t size, GroupMessage& message);
 
@@ -55,6 +68,9 @@ struct GroupMember {
     uint32_t boot = 0;
     bool used = false;
     bool paired = false;
+    ClockSyncEstimator clockSync;
+    uint32_t clockSequence = 0;
+    uint32_t clockSentMs = 0;
 };
 
 struct CommandTarget {
@@ -68,10 +84,12 @@ struct GroupOperation {
     uint32_t requestId = 0;
     uint32_t sequence = 0;
     uint32_t group = 0;
+    uint32_t sessionId = 0;
     uint32_t startedMs = 0;
     uint32_t lastSendMs = 0;
     Action action = Action::Create;
     Result result = Result::Ok;
+    SeriesConfig seriesConfig{0, 0, 0, 0};
     CommandTarget targets[5]{};
     size_t count = 0;
     bool running = false;
@@ -86,9 +104,17 @@ public:
 
     void begin(const MacAddress& self, uint32_t boot, GroupTransport& transport);
     void update(uint32_t nowMs);
-    void receive(const MacAddress& source, const GroupMessage& message, uint32_t nowMs);
+    void receive(const MacAddress& source, const GroupMessage& message, uint32_t nowMs,
+                 uint32_t receivedMs = UINT32_MAX);
     void observeLegacy(const MacAddress& source, uint32_t nowMs);
     void execute(Action action, const MacAddress& target, uint32_t requestId, uint32_t nowMs);
+    void prepareSeries(uint32_t sessionId, const SeriesConfig& config,
+                       uint32_t requestId, uint32_t nowMs);
+    void cancelSeries(uint32_t sessionId, uint32_t requestId, uint32_t nowMs);
+    bool synchronizeClocks(uint32_t nowMs);
+    bool clockQuality(const MacAddress& member, uint32_t nowMs, uint32_t maxAgeMs,
+                      uint32_t maxRoundTripMs, uint32_t maxUncertaintyMs,
+                      ClockQuality& result) const;
     bool ledOverride(uint32_t nowMs, uint8_t& red, uint8_t& green) const;
     bool memberReachable(const GroupMember& member, uint32_t nowMs) const;
 
@@ -100,6 +126,7 @@ public:
     const GroupPeer* peers() const { return peers_; }
     const GroupMember* members() const { return members_; }
     const GroupOperation& operation() const { return operation_; }
+    const SeriesSession& seriesSession() const { return seriesSession_; }
     bool greenOn() const { return output_ == Output::Green; }
 
 private:
@@ -115,7 +142,7 @@ private:
     GroupPeer* findPeer(const MacAddress& mac);
     GroupMember* findMember(const MacAddress& mac);
     GroupPeer* observe(const MacAddress& mac, uint32_t nowMs);
-    void transmit(const MacAddress& target, GroupMessage message);
+    bool transmit(const MacAddress& target, GroupMessage message);
     void sendOperation(uint32_t nowMs);
     void finishOperation();
     void applyAck(size_t index, Result result);
@@ -132,8 +159,11 @@ private:
     uint32_t sequence_ = 0;
     uint32_t lastAnnouncementMs_ = 0;
     uint32_t lastLeaderMs_ = 0;
+    uint32_t lastClockSyncMs_ = 0;
     uint32_t identifyStartedMs_ = 0;
+    SeriesSession seriesSession_;
     bool identifying_ = false;
+    bool clockSyncStarted_ = false;
     Role role_ = Role::Free;
     Output output_ = Output::Waiting;
     GroupPeer peers_[maxPeers]{};

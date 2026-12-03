@@ -1,0 +1,127 @@
+#include "SeriesSession.h"
+
+namespace prestatir {
+namespace {
+bool sameConfig(const SeriesConfig& left, const SeriesConfig& right) {
+    return left.reloadMs == right.reloadMs
+        && left.redMs == right.redMs
+        && left.greenMs == right.greenMs
+        && left.repetitions == right.repetitions;
+}
+}
+
+bool SeriesSession::prepare(uint32_t sessionId, const SeriesConfig& config) {
+    if (sessionId == 0) {
+        return false;
+    }
+    if (state_ != SeriesSessionState::Idle) {
+        return sessionId_ == sessionId && sameConfig(config_, config);
+    }
+    if (!engine_.configure(config)) {
+        return false;
+    }
+
+    sessionId_ = sessionId;
+    config_ = config;
+    state_ = SeriesSessionState::Prepared;
+    return true;
+}
+
+bool SeriesSession::schedule(uint32_t sessionId, uint32_t nowMs, uint32_t localStartMs) {
+    update(nowMs);
+    if (!matches(sessionId)) {
+        return false;
+    }
+    if (state_ != SeriesSessionState::Prepared) {
+        return (state_ == SeriesSessionState::Scheduled
+                || state_ == SeriesSessionState::Running
+                || state_ == SeriesSessionState::Finished)
+            && localStartMs_ == localStartMs;
+    }
+    if (!engine_.schedule(nowMs, localStartMs)) {
+        return false;
+    }
+
+    localStartMs_ = localStartMs;
+    state_ = SeriesSessionState::Scheduled;
+    update(nowMs);
+    return true;
+}
+
+bool SeriesSession::cancel(uint32_t sessionId, uint32_t nowMs) {
+    update(nowMs);
+    if (!matches(sessionId)) {
+        return state_ == SeriesSessionState::Idle && sessionId != 0;
+    }
+    if (state_ == SeriesSessionState::Prepared) {
+        clear();
+        return true;
+    }
+    if (state_ != SeriesSessionState::Scheduled || !engine_.stop() || !engine_.reset()) {
+        return false;
+    }
+    clear();
+    return true;
+}
+
+bool SeriesSession::skipReload(uint32_t sessionId, uint32_t nowMs) {
+    if (!matches(sessionId)) {
+        return false;
+    }
+    const bool skipped = engine_.skipReload(nowMs);
+    update(nowMs);
+    return skipped;
+}
+
+bool SeriesSession::stop(uint32_t sessionId, uint32_t nowMs) {
+    update(nowMs);
+    if (!matches(sessionId) || !engine_.stop()) {
+        return false;
+    }
+    update(nowMs);
+    return true;
+}
+
+bool SeriesSession::reset(uint32_t sessionId, uint32_t nowMs) {
+    update(nowMs);
+    if (!matches(sessionId) || state_ != SeriesSessionState::Finished || !engine_.reset()) {
+        return false;
+    }
+    clear();
+    return true;
+}
+
+void SeriesSession::update(uint32_t nowMs) {
+    if (state_ != SeriesSessionState::Scheduled && state_ != SeriesSessionState::Running) {
+        return;
+    }
+    engine_.update(nowMs);
+    switch (engine_.state()) {
+        case SeriesState::Scheduled:
+            state_ = SeriesSessionState::Scheduled;
+            break;
+        case SeriesState::Reloading:
+        case SeriesState::Red:
+        case SeriesState::Green:
+            state_ = SeriesSessionState::Running;
+            break;
+        case SeriesState::Finished:
+            state_ = SeriesSessionState::Finished;
+            break;
+        case SeriesState::Idle:
+            state_ = SeriesSessionState::Idle;
+            break;
+    }
+}
+
+bool SeriesSession::matches(uint32_t sessionId) const {
+    return sessionId != 0 && sessionId_ == sessionId;
+}
+
+void SeriesSession::clear() {
+    sessionId_ = 0;
+    localStartMs_ = 0;
+    state_ = SeriesSessionState::Idle;
+}
+
+} // namespace prestatir

@@ -24,9 +24,11 @@ private:
     DiagnosticServer web_;
     uint16_t displayedRed_ = 256;
     uint16_t displayedGreen_ = 256;
+    uint32_t lastClockSyncPollMs_ = 0;
     bool ledsReady_ = false;
     bool discoveryReady_ = false;
     bool webReady_ = false;
+    bool clockSyncPolling_ = false;
 };
 
 } // namespace prestatir

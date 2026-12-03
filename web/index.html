@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <title>Prestatir - Voyants</title>
   <link rel="stylesheet" href="/styles.css">
@@ -11,81 +11,53 @@
   <script src="/devices.js" defer></script>
 </head>
 <body>
-  <div class="container">
-    <header class="topbar">
-      <a class="brand" href="/">PRESTATIR<span>Voyants 25 m</span></a>
-      <span class="badge">Prototype</span>
-    </header>
-    <nav aria-label="Navigation principale">
-      <a href="/" aria-current="page">Voyants et groupe</a>
-      <a href="/test.html">Test du vert</a>
-    </nav>
-    <main>
-      <div class="page-heading">
-        <p class="eyebrow">D&eacute;couverte ESP-NOW</p>
-        <h1>Mes voyants</h1>
-        <p class="muted">Les autres voyants &agrave; proximit&eacute;, vus depuis ce voyant.</p>
-      </div>
-      <p class="notice">Prototype de test : ne pas utiliser pour le tir. Pas de synchronisation des LED ni de surveillance de batterie.</p>
-      <section class="panel connection-panel" aria-labelledby="local-title">
-        <div>
-          <h2 id="local-title">Ce voyant</h2>
-          <p id="access-point" class="network-name">Identification en cours...</p>
-        </div>
-        <p id="connection" class="connection" role="status" data-state="pending">Connexion en cours...</p>
-        <button id="identify-local" data-action="identify" disabled>Identifier ce voyant</button>
-      </section>
-      <section class="panel" aria-labelledby="group-title">
-        <h2 id="group-title">Mon groupe</h2>
-        <p id="group-state" class="muted">Lecture du groupe...</p>
-        <div class="actions">
-          <button id="create-group" data-action="create" disabled>Cr&eacute;er un groupe</button>
-          <button id="dissolve-group" data-action="dissolve" class="secondary" hidden disabled>Lib&eacute;rer le groupe</button>
-          <a class="button secondary" href="/test.html">Page de test</a>
-        </div>
-        <ul id="members" class="device-list" aria-label="Membres du groupe"></ul>
-        <p class="muted">Groupe temporaire : cinq voyants maximum, celui-ci inclus. Identifier fait clignoter le vert pendant deux secondes, puis restaure l'affichage pr&eacute;c&eacute;dent.</p>
-      </section>
-      <section class="panel command-report" aria-labelledby="report-title">
-        <h2 id="report-title">Derni&egrave;re commande sur ce voyant</h2>
-        <p id="action-error" role="alert" hidden></p>
-        <p id="operation-state" role="status">Aucune commande connue.</p>
-        <ul id="operation-targets"></ul>
-      </section>
-      <section aria-labelledby="devices-title">
-        <div class="section-heading">
-          <h2 id="devices-title">Autres voyants</h2>
-          <span id="device-count" class="badge" aria-label="Nombre de voyants d&eacute;tect&eacute;s">&mdash;</span>
-        </div>
-        <p class="muted">Une annonce indique une pr&eacute;sence r&eacute;cente, pas une association, une disponibilit&eacute; ou une synchronisation.</p>
-        <label for="search">Rechercher un voyant</label>
-        <input id="search" type="search" placeholder="Nom affich&eacute; ou adresse MAC" autocomplete="off" spellcheck="false">
-        <p id="empty-state" class="empty-state">En attente des premi&egrave;res annonces...</p>
-        <ul id="devices" class="device-list" aria-label="Voyants d&eacute;tect&eacute;s"></ul>
-      </section>
-      <details class="panel diagnostics">
-        <summary>Diagnostic et acc&egrave;s</summary>
-        <p id="drops">Compteur de d&eacute;bordements de la file locale : en attente.</p>
-        <p>Les d&eacute;bordements ne mesurent pas les pertes radio.</p>
-        <p>Fen&ecirc;tre captive limit&eacute;e ? Ouvrir <a href="http://192.168.4.1/">http://192.168.4.1/</a> dans le navigateur.</p>
-      </details>
-      <noscript><p class="notice">Activez JavaScript pour consulter la connexion et les voyants d&eacute;tect&eacute;s.</p></noscript>
-    </main>
-    <footer>Interface locale &middot; Aucune connexion Internet n&eacute;cessaire</footer>
-  </div>
-  <template id="device-template">
-    <li class="panel device-card">
-      <div class="device-heading">
-        <h3 class="device-name"></h3>
-        <span class="badge detected">D&eacute;tect&eacute;</span>
-      </div>
-      <p class="device-mac"></p>
-      <p class="device-age muted"></p>
-      <div class="actions">
-        <button class="identify-button secondary" data-action="identify">Identifier</button>
-        <button class="pair-button" data-action="pair">Appairer</button>
-      </div>
-    </li>
-  </template>
+  <header class="topbar">
+    <div class="container bar">
+      <a class="brand" href="/">PRESTATIR</a>
+      <span id="link-pill" class="pill" data-state="warn">Connexion…</span>
+    </div>
+    <p id="action-error" role="alert" hidden></p>
+  </header>
+  <main class="container">
+    <section id="follower" class="panel" hidden>
+      <h2>Voyant piloté</h2>
+      <p id="follower-text"></p>
+    </section>
+    <section id="group-section" aria-labelledby="group-title">
+      <h2 id="group-title">Mon groupe <span id="group-count" class="badge">—</span></h2>
+      <div id="groupbox" class="groupbox" role="group" aria-label="Voyants du groupe"></div>
+      <p id="group-state" class="hint"></p>
+      <p id="readiness-state" class="hint" role="status"></p>
+    </section>
+    <section id="near-section" aria-labelledby="near-title">
+      <h2 id="near-title">À proximité <span id="device-count" class="badge" aria-label="Voyants libres détectés">—</span></h2>
+      <ul id="near" class="list"></ul>
+      <p id="near-empty" class="empty-state">En attente des premières annonces...</p>
+      <details id="na-box" hidden><summary id="na-summary"></summary><ul id="na" class="list"></ul></details>
+    </section>
+    <details class="diagnostics">
+      <summary>Diagnostic et accès</summary>
+      <h3>Ce voyant</h3>
+      <p id="access-point" class="network-name">Identification en cours...</p>
+      <p id="connection" class="connection" role="status" data-state="pending">Connexion en cours...</p>
+      <h3 id="report-title">Dernière commande sur ce voyant</h3>
+      <p id="operation-state" role="status">Aucune commande connue.</p>
+      <ul id="operation-targets"></ul>
+      <p>Une confirmation signifie que le logiciel du voyant a traité l'ordre. Ce n'est pas une mesure physique des LED ni un état permanent de la liaison.</p>
+      <p id="drops">Compteur de débordements de la file locale : en attente.</p>
+      <p>Les débordements ne mesurent pas les pertes radio. Une annonce indique une présence récente, pas une disponibilité ni une synchronisation.</p>
+      <p>Fenêtre captive limitée ? Ouvrir <a href="http://192.168.4.1/">http://192.168.4.1/</a> dans le navigateur.</p>
+    </details>
+    <noscript><p class="notice">Activez JavaScript pour consulter la connexion et les voyants détectés.</p></noscript>
+  </main>
+  <footer>Interface locale · Aucune connexion Internet nécessaire</footer>
+  <nav id="bottombar" class="bottombar" aria-label="Actions du groupe">
+    <div class="container">
+      <button id="open-test" class="big" type="button" disabled>Test du vert</button>
+      <button id="open-dissolve" class="big danger" type="button" hidden>Libérer le groupe</button>
+    </div>
+  </nav>
+  <dialog id="sheet"><div id="sheet-body"></div></dialog>
+  <div id="toast" popover="manual" role="status" hidden></div>
 </body>
 </html>

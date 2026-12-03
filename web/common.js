@@ -46,7 +46,8 @@
           && typeof device.compatible === 'boolean' && roles.includes(device.role))
         || !Array.isArray(value.members) || value.members.length > 4
         || !value.members.every(member => member && mac(member.mac)
-          && typeof member.paired === 'boolean' && typeof member.reachable === 'boolean')
+          && typeof member.paired === 'boolean' && typeof member.reachable === 'boolean'
+          && typeof member.clockReady === 'boolean')
         || !validOperation(value.operation)) {
       throw new Error('R\u00e9ponse de diagnostic invalide');
     }
@@ -120,6 +121,7 @@
 
   window.prestatir = {
     get status() { return status; },
+    command,
     canCommand: () => Boolean(status && status.discoveryReady && !status.busy && link && link.ready && !link.pending),
     name: mac => 'Voyant ' + mac.replaceAll(':', '').slice(-6)
   };
