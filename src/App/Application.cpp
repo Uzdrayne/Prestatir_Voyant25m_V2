@@ -31,7 +31,6 @@ void Application::begin() {
 
 void Application::update() {
     const uint32_t nowMs = millis();
-    series_.update(nowMs);
     if (discoveryReady_) {
         discovery_.update();
         if (group_.role() == Role::Leader) {
@@ -50,6 +49,8 @@ void Application::update() {
         if (web_.takeCommand(command)) {
             if (command.action == Action::SeriesPrepare) {
                 group_.prepareSeries(command.requestId, command.seriesConfig, command.requestId, nowMs);
+            } else if (command.action == Action::SeriesStart) {
+                group_.startSeries(command.requestId, nowMs);
             } else {
                 group_.execute(command.action, command.target, command.requestId, nowMs);
             }
@@ -68,7 +69,7 @@ void Application::updateLeds() {
     }
     uint8_t red = 0;
     uint8_t green = 0;
-    switch (series_.state()) {
+    switch (group_.seriesSession().engine().state()) {
         case SeriesState::Idle:
         case SeriesState::Scheduled:
             red = green = waitingLevel;

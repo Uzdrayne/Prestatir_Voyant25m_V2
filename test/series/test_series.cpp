@@ -184,28 +184,43 @@ static void seriesSessionLifecycle() {
     assert(session.state() == SeriesSessionState::Scheduled);
     assert(session.schedule(42, 150, 200));
     assert(!session.schedule(42, 150, 201));
-    assert(!session.cancel(42, 200));
-    assert(session.state() == SeriesSessionState::Running);
 
     session.update(300);
     assert(session.engine().state() == SeriesState::Red);
+    assert(!session.cancel(42, 320));
+    assert(session.state() == SeriesSessionState::Running);
     assert(session.stop(42, 350));
     assert(session.state() == SeriesSessionState::Finished);
-    assert(!session.prepare(43, config));
-    assert(!session.reset(43, 350));
-    assert(session.reset(42, 350));
+    assert(!session.prepare(42, config));
+    assert(session.prepare(43, config));
+    assert(session.state() == SeriesSessionState::Prepared);
+    assert(session.cancel(43, 351));
     assert(session.state() == SeriesSessionState::Idle);
     assert(session.sessionId() == 0);
 
-    assert(session.prepare(43, config));
-    assert(session.cancel(43, 351));
-    assert(session.cancel(43, 352));
+    assert(session.prepare(44, config));
+    assert(session.cancel(44, 352));
+    assert(session.cancel(44, 353));
     assert(session.state() == SeriesSessionState::Idle);
 
-    assert(session.prepare(44, config));
-    assert(session.schedule(44, 1000, 1100));
-    assert(session.cancel(44, 1050));
+    assert(session.prepare(45, config));
+    assert(session.schedule(45, 1000, 1100));
+    assert(session.cancel(45, 1050));
     assert(session.state() == SeriesSessionState::Idle);
+
+    // A started series can still be cancelled while reloading, before any light.
+    assert(session.prepare(47, config));
+    assert(session.schedule(47, 2000, 2100));
+    assert(session.cancel(47, 2150));
+    assert(session.state() == SeriesSessionState::Idle);
+    assert(session.sessionId() == 0);
+
+    SeriesSession resettable;
+    assert(resettable.prepare(46, config));
+    assert(resettable.schedule(46, 1000, 1000));
+    assert(resettable.stop(46, 1000));
+    assert(resettable.reset(46, 1000));
+    assert(resettable.state() == SeriesSessionState::Idle);
 }
 
 int main() {

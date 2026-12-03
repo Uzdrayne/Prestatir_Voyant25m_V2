@@ -18,13 +18,17 @@
   const shortId = mac => api.name(mac).split(' ').pop();
 
   function groupReadyForSeries(s) {
-    const operation = s && s.operation;
-    const prepared = Boolean(operation && operation.action === 'series-prepare'
-      && operation.result === 'ok' && !operation.running);
-    const rollbackUncertain = Boolean(operation && operation.action === 'series-prepare'
-      && operation.rollbackAttempted && !operation.rollbackComplete);
-    return Boolean(ready(s) && s.role === 'leader' && !s.busy && !prepared && !rollbackUncertain
+    return Boolean(ready(s) && s.role === 'leader' && !s.busy
+      && s.series && !s.series.uncertain && (s.series.state === 'idle' || s.series.state === 'finished')
       && s.members.every(member => member.paired && member.reachable && member.clockReady));
+  }
+  function canOpenSession(s) {
+    return Boolean(ready(s) && s.role === 'leader' && s.series
+      && (s.series.uncertain || ['prepared', 'scheduled', 'running'].includes(s.series.state)
+        || (groupReadyForSeries(s) && api.canCommand())));
+  }
+  function seriesInProgress(s) {
+    return Boolean(s && s.series && ['prepared', 'scheduled', 'running'].includes(s.series.state));
   }
   function showToast(text, isError) {
     toast.textContent = text;
@@ -96,7 +100,7 @@
 
   function canIdentify(mac) {
     const s = api.status;
-    if (!ready(s) || s.role === 'follower' || !api.canCommand()) return false;
+    if (!ready(s) || s.role === 'follower' || seriesInProgress(s) || !api.canCommand()) return false;
     if (mac === s.self) return true;
     const device = s.devices.find(d => d.mac === mac);
     return Boolean(device && device.compatible && (device.role === 'free' || s.members.some(m => m.mac === mac)));
@@ -133,7 +137,7 @@
         if (full) add(el('p', 'warn-text', 'Le groupe est complet (5 voyants).'));
         actions.append(
           bigButton('Ajouter au groupe', '', () => { closeSheet(); runInGroup('pair', mac); },
-            !api.canCommand() || full || !device.compatible || device.role !== 'free' || s.role === 'follower'),
+            !api.canCommand() || seriesInProgress(s) || full || !device.compatible || device.role !== 'free' || s.role === 'follower'),
           bigButton('Faire clignoter à nouveau', 'secondary', () => identify(mac), !canIdentify(mac)),
           bigButton('Annuler', 'secondary', closeSheet));
       }
@@ -144,8 +148,8 @@
       else {
         add(el('p', 'muted', !m.paired ? 'Appairage non confirmé.' : m.reachable ? 'Appairé, vu récemment.' : 'Liaison ou appartenance non confirmée.'));
         actions.append(bigButton('Identifier (clignotement)', '', () => { closeSheet(); identify(mac); }, !canIdentify(mac)));
-        if (!m.paired) actions.append(bigButton('Retenter l’appairage', 'secondary', () => { closeSheet(); api.command('pair', mac); }, !api.canCommand()));
-        actions.append(bigButton('Retirer du groupe', 'danger', () => { closeSheet(); api.command('unpair', mac); }, !api.canCommand()), close);
+        if (!m.paired) actions.append(bigButton('Retenter l’appairage', 'secondary', () => { closeSheet(); api.command('pair', mac); }, !api.canCommand() || seriesInProgress(s)));
+        actions.append(bigButton('Retirer du groupe', 'danger', () => { closeSheet(); api.command('unpair', mac); }, !api.canCommand() || seriesInProgress(s)), close);
       }
     } else if (current.kind === 'self') {
       add(el('h3', '', 'Ce voyant'), el('p', 'mono', s.self), el('p', 'muted', 'Maître du groupe.'));
@@ -156,7 +160,7 @@
         closeSheet();
         autoCreateSuppressed = true;
         api.command('dissolve');
-      }, !api.canCommand() || s.role !== 'leader'),
+      }, !api.canCommand() || seriesInProgress(s) || s.role !== 'leader'),
         bigButton('Annuler', 'secondary', closeSheet));
     }
     add(actions);
@@ -226,8 +230,11 @@
         : 'Commande en cours ; disponibilité réévaluée ensuite.';
       return;
     }
-    if (s.operation.action === 'series-prepare' && s.operation.result === 'ok'
-        && !s.operation.running) {
+    if (s.series.uncertain) {
+      state.textContent = 'Annulation non confirmée : un voyant peut démarrer seul. Vérifiez tous les voyants.';
+      return;
+    }
+    if (s.series.state === 'prepared') {
       state.textContent = 'Séance préparée sur les voyants ; elle n’a pas démarré.';
       return;
     }
@@ -235,6 +242,17 @@
         && !s.operation.rollbackComplete) {
       state.textContent = 'Échec de préparation : au moins une annulation n’est pas confirmée.';
       return;
+    }
+    if (s.series.state === 'scheduled') {
+      state.textContent = 'Départ synchronisé programmé ; les voyants attendent l’échéance.';
+      return;
+    }
+    if (s.series.state === 'running') {
+      state.textContent = 'Séance en cours sur les voyants.';
+      return;
+    }
+    if (s.series.state === 'finished') {
+      state.textContent = 'Séance terminée. Vous pouvez préparer une nouvelle séance.';
       return;
     }
     const unpaired = s.members.find(member => !member.paired);
@@ -315,9 +333,12 @@
       renderReadiness(s, ok);
       renderNearby(s, ok);
     }
-    $('open-session').disabled = !groupReadyForSeries(s) || !api.canCommand();
+    $('open-session').disabled = !canOpenSession(s);
+    $('open-session').textContent = s && s.series
+      && (s.series.uncertain || ['prepared', 'scheduled', 'running'].includes(s.series.state))
+      ? 'Voir la séance' : 'Choisir une discipline';
     $('open-dissolve').hidden = !(ok && s.role === 'leader');
-    $('open-dissolve').disabled = !api.canCommand();
+    $('open-dissolve').disabled = !api.canCommand() || seriesInProgress(s);
     $('drops').textContent = s ? 'Débordements de la file locale : ' + s.droppedEvents : 'Compteur de débordements indisponible.';
     if (sheet.open) {
       const key = computeSheetKey();
@@ -327,7 +348,7 @@
   function update() { render(); advanceChain(); ensureDefaultGroup(); mirrorOperation(); }
 
   $('open-session').addEventListener('click', () => {
-    if (groupReadyForSeries(api.status) && api.canCommand()) location.assign('/session.html');
+    if (canOpenSession(api.status)) location.assign('/session.html');
   });
   $('open-dissolve').addEventListener('click', () => openSheet('dissolve'));
   document.addEventListener('prestatir-update', update);

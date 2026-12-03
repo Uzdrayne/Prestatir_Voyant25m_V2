@@ -31,6 +31,11 @@ private:
         bool reachable[GroupController::maxMembers - 1]{};
         bool clockReady[GroupController::maxMembers - 1]{};
         GroupOperation operation;
+        uint32_t seriesSessionId = 0;
+        uint32_t seriesStartAtMs = 0;
+        SeriesSessionState seriesState = SeriesSessionState::Idle;
+        bool seriesPreparedConfirmed = false;
+        bool seriesUncertain = false;
         MacAddress self;
         MacAddress owner;
         Role role = Role::Free;

@@ -5,6 +5,7 @@
   const customDefaults = { redMs: 7000, greenMs: 3000, repetitions: 3 };
   let catalog = null, selectedConfig = null;
   const dialog = $('prepare-confirmation');
+  const startDialog = $('start-confirmation');
 
   function seconds(ms) {
     const value = ms / 1000;
@@ -25,17 +26,20 @@
       custom: false
     };
   }
-  function prepared(operation) {
-    return Boolean(operation && operation.action === 'series-prepare'
-      && operation.result === 'ok' && !operation.running);
-  }
   function rollbackUncertain(operation) {
     return Boolean(operation && operation.action === 'series-prepare'
       && operation.rollbackAttempted && !operation.rollbackComplete);
   }
   function groupReady(status) {
     return Boolean(status && status.discoveryReady && status.role === 'leader' && !status.busy
-      && !prepared(status.operation) && !rollbackUncertain(status.operation)
+      && status.series && !status.series.uncertain
+      && (status.series.state === 'idle' || status.series.state === 'finished')
+      && status.members.every(member => member.paired && member.reachable && member.clockReady));
+  }
+  function startReady(status) {
+    return Boolean(status && status.discoveryReady && status.role === 'leader' && !status.busy
+      && status.series && !status.series.uncertain && status.series.state === 'prepared'
+      && status.series.preparedConfirmed
       && status.members.every(member => member.paired && member.reachable && member.clockReady));
   }
   function readinessText(status) {
@@ -43,9 +47,12 @@
     if (!status.discoveryReady) return 'Radio indisponible : la disponibilité du groupe est inconnue.';
     if (status.role === 'follower') return 'Ce voyant est piloté par le maître. Ouvrez cette page depuis le voyant maître.';
     if (status.role !== 'leader') return 'Commencez par créer votre groupe et ajouter les voyants souhaités.';
+    if (status.series.uncertain) return 'Annulation non confirmée. Arrêtez les essais et vérifiez tous les voyants avant de redémarrer le maître.';
     if (status.busy) return 'Une commande est en cours. Attendez sa confirmation avant de continuer.';
-    if (prepared(status.operation)) return 'Une séance est déjà préparée. Elle n’a pas encore démarré.';
-    if (rollbackUncertain(status.operation)) return 'Une annulation n’est pas confirmée. Ne relancez pas la préparation.';
+    if (status.series.state === 'prepared') return 'Séance préparée. Vérifiez la liaison et les horloges avant le départ.';
+    if (status.series.state === 'scheduled') return 'Un départ synchronisé est programmé ; attendez son résultat.';
+    if (status.series.state === 'running') return 'Une séance est en cours sur les voyants.';
+    if (status.series.state === 'finished') return 'Séance terminée. Une nouvelle préparation est possible.';
     const unpaired = status.members.find(member => !member.paired);
     if (unpaired) return 'Appairage non confirmé pour ' + api.name(unpaired.mac) + '.';
     const unreachable = status.members.find(member => !member.reachable);
@@ -155,6 +162,18 @@
     $('selection-summary').textContent = selectedConfig ? configSummary(selectedConfig) : '';
     $('discipline-fields').disabled = !catalog || !ready;
     $('prepare-session').disabled = !selectedConfig || !ready || !api.canCommand();
+    $('start-session').disabled = !startReady(status) || !api.canCommand();
+    $('start-status').textContent = !status ? 'État du départ inconnu.'
+      : status.series.uncertain ? 'Annulation non confirmée : un voyant peut démarrer seul.'
+      : status.operation.action === 'series-start' && status.operation.rollingBack ? 'Annulation des départs en cours…'
+      : status.operation.action === 'series-start' && status.operation.rollbackAttempted
+        ? 'Départ échoué ; annulation confirmée. Préparez à nouveau la séance.'
+      : status.operation.action === 'series-start' && status.operation.running ? 'Confirmations de départ en cours…'
+      : status.series.state === 'scheduled' ? 'Départ programmé ; les voyants attendent leur échéance.'
+      : status.series.state === 'running' ? 'Séance en cours.'
+      : status.series.state === 'finished' ? 'Séance terminée.'
+      : startReady(status) ? 'Prêt à programmer le départ.'
+      : 'Le départ nécessite une préparation confirmée et des horloges qualifiées.';
 
     const operation = status && status.operation;
     const operationStatus = $('operation-status');
@@ -210,6 +229,22 @@
     const { reloadMs, redMs, greenMs, repetitions } = selectedConfig;
     dialog.close();
     api.command('series-prepare', null, { reloadMs, redMs, greenMs, repetitions });
+  });
+  $('start-session').addEventListener('click', () => {
+    if (!startReady(api.status) || !api.canCommand()) return;
+    $('start-targets').textContent = 'Voyants concernés : ce voyant'
+      + api.status.members.map(member => ', ' + api.name(member.mac)).join('') + '.';
+    startDialog.showModal();
+  });
+  $('cancel-start').addEventListener('click', () => startDialog.close());
+  $('confirm-start').addEventListener('click', () => {
+    if (!startReady(api.status) || !api.canCommand()) {
+      startDialog.close();
+      update();
+      return;
+    }
+    startDialog.close();
+    api.command('series-start');
   });
   document.addEventListener('prestatir-update', update);
   loadCatalog();

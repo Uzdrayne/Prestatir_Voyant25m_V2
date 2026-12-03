@@ -20,16 +20,20 @@ struct MacAddress {
 enum class Role : uint8_t { Free, Leader, Follower };
 enum class MessageType : uint8_t {
     Announcement, Pair, Release, Identify, GreenOn, GreenOff, Ack,
-    SeriesPrepare, SeriesCancel, ClockSyncRequest, ClockSyncReply
+    SeriesPrepare, SeriesCancel, ClockSyncRequest, ClockSyncReply, SeriesStart
 };
 enum class Action : uint8_t {
-    Create, Pair, Unpair, Identify, GreenOn, GreenOff, Dissolve, SeriesPrepare, SeriesCancel
+    Create, Pair, Unpair, Identify, GreenOn, GreenOff, Dissolve, SeriesPrepare, SeriesCancel,
+    SeriesStart
 };
 enum class Result : uint8_t { Ok, Busy, NotMember, Unavailable, Full, Stale, Invalid, Timeout };
 enum class Confirmation : uint8_t { Pending, Confirmed, Rejected, Unconfirmed };
 
+constexpr uint8_t groupProtocolVersion = 4;
+
 struct GroupMessage {
     MessageType type = MessageType::Announcement;
+    uint8_t protocolVersion = groupProtocolVersion;
     uint8_t value = 0;
     uint32_t boot = 0;
     uint32_t targetBoot = 0;
@@ -41,6 +45,7 @@ struct GroupMessage {
     uint32_t clockT1Ms = 0;
     uint32_t clockT2Ms = 0;
     uint32_t clockT3Ms = 0;
+    uint32_t startAtMs = 0;
 };
 
 constexpr size_t groupPacketSize = 50;
@@ -59,7 +64,9 @@ struct GroupPeer {
     uint32_t boot = 0;
     uint32_t group = 0;
     uint32_t lastSeenMs = 0;
+    uint8_t protocolVersion = 0;
     Role role = Role::Free;
+    bool compatible = false;
     bool active = false;
 };
 
@@ -76,6 +83,7 @@ struct GroupMember {
 struct CommandTarget {
     MacAddress mac;
     uint32_t boot = 0;
+    uint32_t startAtMs = 0;
     Confirmation confirmation = Confirmation::Pending;
     Result result = Result::Ok;
     Confirmation rollbackConfirmation = Confirmation::Pending;
@@ -88,6 +96,7 @@ struct GroupOperation {
     uint32_t sequence = 0;
     uint32_t group = 0;
     uint32_t sessionId = 0;
+    uint32_t startAtMs = 0;
     uint32_t startedMs = 0;
     uint32_t lastSendMs = 0;
     Action action = Action::Create;
@@ -107,6 +116,9 @@ public:
     static constexpr size_t maxMembers = 5;
     static constexpr uint32_t peerExpiryMs = 10000;
     static constexpr uint32_t leaseMs = 120000;
+    static constexpr uint32_t seriesPrepareTimeoutMs = 10000;
+    static constexpr uint32_t seriesStartLeadMs = 3000;
+    static constexpr uint32_t seriesStartMinLeadMs = 1000;
 
     void begin(const MacAddress& self, uint32_t boot, GroupTransport& transport);
     void update(uint32_t nowMs);
@@ -116,6 +128,7 @@ public:
     void execute(Action action, const MacAddress& target, uint32_t requestId, uint32_t nowMs);
     void prepareSeries(uint32_t sessionId, const SeriesConfig& config,
                        uint32_t requestId, uint32_t nowMs);
+    void startSeries(uint32_t requestId, uint32_t nowMs);
     void cancelSeries(uint32_t sessionId, uint32_t requestId, uint32_t nowMs);
     bool synchronizeClocks(uint32_t nowMs);
     bool clockQuality(const MacAddress& member, uint32_t nowMs, uint32_t maxAgeMs,
@@ -133,6 +146,8 @@ public:
     const GroupMember* members() const { return members_; }
     const GroupOperation& operation() const { return operation_; }
     const SeriesSession& seriesSession() const { return seriesSession_; }
+    bool seriesPreparedConfirmed() const { return seriesPreparedConfirmed_; }
+    bool seriesUncertain() const { return seriesUncertain_; }
     bool greenOn() const { return output_ == Output::Green; }
 
 private:
@@ -154,7 +169,7 @@ private:
     void startSeriesRollback(uint32_t nowMs);
     void applyAck(size_t index, Result result);
     Result applyRequest(const MacAddress& source, const GroupMessage& message, uint32_t nowMs);
-    void resetMembership();
+    void resetMembership(uint32_t nowMs);
     uint32_t nextSequence();
 
     GroupTransport* transport_ = nullptr;
@@ -171,6 +186,8 @@ private:
     SeriesSession seriesSession_;
     bool identifying_ = false;
     bool clockSyncStarted_ = false;
+    bool seriesPreparedConfirmed_ = false;
+    bool seriesUncertain_ = false;
     Role role_ = Role::Free;
     Output output_ = Output::Waiting;
     GroupPeer peers_[maxPeers]{};

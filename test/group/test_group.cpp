@@ -139,6 +139,25 @@ void testProtocol() {
     assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
     assert(decoded.clockT1Ms == 0xfffffff0 && decoded.clockT2Ms == 0x10
         && decoded.clockT3Ms == 0x12);
+
+    message.type = MessageType::SeriesStart;
+    message.sessionId = 99;
+    message.startAtMs = 0x10;
+    message.clockT1Ms = message.clockT2Ms = message.clockT3Ms = 0;
+    encodeGroupMessage(message, bytes);
+    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    assert(decoded.type == MessageType::SeriesStart && decoded.sessionId == 99
+        && decoded.startAtMs == 0x10);
+    bytes[4] = 3;
+    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
+
+    message.type = MessageType::Announcement;
+    message.sessionId = 0;
+    message.startAtMs = 0;
+    encodeGroupMessage(message, bytes);
+    bytes[4] = 3;
+    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    assert(decoded.protocolVersion == 3 && decoded.type == MessageType::Announcement);
 }
 
 void testPairingAndExclusivity() {
@@ -151,6 +170,23 @@ void testPairingAndExclusivity() {
     assert(n.node.owner() == n.a);
     n.node.execute(Action::Create, {}, 3, 2300);
     assert(n.node.operation().result == Result::Busy);
+}
+
+void testOldProtocolIsVisibleButCannotJoin() {
+    Network n;
+    GroupMessage oldAnnouncement;
+    oldAnnouncement.protocolVersion = 3;
+    oldAnnouncement.type = MessageType::Announcement;
+    oldAnnouncement.boot = n.node.boot();
+    oldAnnouncement.value = static_cast<uint8_t>(Role::Free);
+    n.leader.receive(n.b, oldAnnouncement, 1000);
+    assert(n.leader.peers()[0].active);
+    assert(!n.leader.peers()[0].compatible);
+
+    n.leader.execute(Action::Create, {}, 1, 1000);
+    n.leader.execute(Action::Pair, n.b, 2, 1001);
+    assert(n.leader.operation().result == Result::Unavailable);
+    assert(n.node.role() == Role::Free);
 }
 
 void testIdentifyRestoresAndDoesNotRestartOnRetry() {
@@ -339,6 +375,9 @@ void testSeriesPreparationAndRetry() {
     Network n;
     n.pair();
     const SeriesConfig config{1000, 2000, 3000, 2};
+    n.leader.execute(Action::GreenOn, {}, 6, 2200);
+    n.pump(2200);
+    assert(n.leader.greenOn() && n.node.greenOn());
 
     n.leader.prepareSeries(700, config, 7, 2300);
     assert(n.leader.operation().result == Result::Unavailable);
@@ -360,6 +399,7 @@ void testSeriesPreparationAndRetry() {
     assert(!n.leader.operation().running);
     assert(n.leader.operation().result == Result::Ok);
     assert(n.leader.seriesSession().state() == SeriesSessionState::Prepared);
+    assert(!n.leader.greenOn() && !n.node.greenOn());
     assert(n.node.seriesSession().sessionId() == 700);
     assert(n.node.seriesSession().engine().config().greenMs == 3000);
 
@@ -388,9 +428,16 @@ void testSeriesPreparationAndRetry() {
 
     n.leader.prepareSeries(702, config, 13, 4000);
     n.pump(4000);
+    assert(!n.leader.operation().running && n.leader.operation().result == Result::Ok);
+    assert(n.leader.seriesPreparedConfirmed());
     assert(n.node.seriesSession().state() == SeriesSessionState::Prepared);
     n.leader.execute(Action::Dissolve, {}, 14, 4100);
-    n.pump(4100);
+    assert(n.leader.operation().result == Result::Busy);
+    assert(n.leader.role() == Role::Leader && n.node.role() == Role::Follower);
+    n.leader.cancelSeries(702, 15, 4101);
+    n.pump(4101);
+    n.leader.execute(Action::Dissolve, {}, 16, 4102);
+    n.pump(4102);
     assert(n.leader.role() == Role::Free && n.node.role() == Role::Free);
     assert(n.leader.seriesSession().state() == SeriesSessionState::Idle);
     assert(n.node.seriesSession().state() == SeriesSessionState::Idle);
@@ -408,11 +455,11 @@ void testSeriesPreparationRollsBackUncertainTargets() {
     assert(n.leader.operation().running);
     assert(n.node.seriesSession().state() == SeriesSessionState::Prepared);
 
-    n.leader.update(5600);
+    n.leader.update(2600 + GroupController::seriesPrepareTimeoutMs);
     assert(n.leader.operation().running && n.leader.operation().rollingBack);
     assert(n.leader.operation().rollbackAttempted);
     assert(n.leader.seriesSession().state() == SeriesSessionState::Idle);
-    n.pump(5600);
+    n.pump(2600 + GroupController::seriesPrepareTimeoutMs);
 
     const auto& operation = n.leader.operation();
     assert(!operation.running && !operation.rollingBack);
@@ -455,6 +502,166 @@ void testSeriesPreparationDoesNotCancelAnotherSession() {
     assert(n.node.seriesSession().sessionId() == 999);
 }
 
+void testSeriesStartUsesMemberClockOffsetAndFutureDeadline() {
+    Network n;
+    n.pair();
+    n.synchronizeClock(2300, 120, 6, 2, 6);
+    n.synchronizeClock(2400, 122, 6, 2, 6);
+    n.synchronizeClock(2500, 118, 6, 2, 6);
+    n.leader.prepareSeries(701, {1000, 2000, 3000, 2}, 7, 2600);
+    n.pump(2600);
+    assert(n.leader.operation().result == Result::Ok);
+
+    n.leader.startSeries(8, 2700);
+    assert(n.leader.operation().running);
+    n.pump(2700);
+
+    const auto& operation = n.leader.operation();
+    assert(!operation.running && operation.result == Result::Ok);
+    assert(operation.startAtMs == 2700 + GroupController::seriesStartLeadMs);
+    assert(operation.targets[1].startAtMs == operation.startAtMs + 120);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Scheduled);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Scheduled);
+    assert(n.leader.seriesSession().localStartMs() == operation.startAtMs);
+    assert(n.node.seriesSession().localStartMs() == operation.targets[1].startAtMs);
+
+    n.leader.update(operation.startAtMs - 1);
+    n.node.update(operation.targets[1].startAtMs - 1);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Scheduled);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Scheduled);
+    n.leader.update(operation.startAtMs);
+    n.node.update(operation.targets[1].startAtMs);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Running);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Running);
+    n.leader.update(operation.startAtMs + 11000);
+    n.node.update(operation.targets[1].startAtMs + 11000);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Finished);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Finished);
+    const uint32_t finishedAt = operation.startAtMs + 11001;
+    n.leader.execute(Action::Dissolve, {}, 9, finishedAt);
+    n.pump(finishedAt);
+    assert(n.leader.role() == Role::Free && n.node.role() == Role::Free);
+}
+
+void testSeriesStartRollsBackWhenAcknowledgementIsLost() {
+    Network n;
+    n.pair();
+    n.synchronizeClock(2300, 120, 6, 2, 6);
+    n.synchronizeClock(2400, 122, 6, 2, 6);
+    n.synchronizeClock(2500, 118, 6, 2, 6);
+    n.leader.prepareSeries(701, {1000, 2000, 3000, 2}, 7, 2600);
+    n.pump(2600);
+
+    n.leader.startSeries(8, 2700);
+    n.pump(2700, true);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Scheduled);
+
+    n.leader.update(5700);
+    assert(n.leader.operation().running && n.leader.operation().rollingBack);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Idle);
+    // The member already started reloading; the cancel aborts it before any light.
+    n.node.update(5900);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Running);
+    n.pump(5900);
+
+    const auto& operation = n.leader.operation();
+    assert(!operation.running && operation.rollbackComplete);
+    assert(operation.result == Result::Timeout);
+    assert(operation.targets[1].confirmation == Confirmation::Unconfirmed);
+    assert(operation.targets[1].rollbackConfirmation == Confirmation::Confirmed);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Idle);
+}
+
+void testRejectedStartCancelsThePreparedMember() {
+    Network n;
+    n.pair();
+    n.synchronizeClock(2300, 120, 6, 2, 6);
+    n.synchronizeClock(2400, 122, 6, 2, 6);
+    n.synchronizeClock(2500, 118, 6, 2, 6);
+    n.leader.prepareSeries(701, {1000, 2000, 3000, 2}, 7, 2600);
+    n.pump(2600);
+    n.leader.startSeries(8, 2700);
+    GroupMessage rejected;
+    rejected.type = MessageType::Ack;
+    rejected.boot = n.node.boot();
+    rejected.targetBoot = n.leader.boot();
+    rejected.group = n.leader.group();
+    rejected.sequence = n.leader.operation().sequence;
+    rejected.value = static_cast<uint8_t>(Result::Invalid);
+    n.frames.clear();
+    n.leader.receive(n.b, rejected, 2701);
+    assert(n.leader.operation().rollingBack);
+    n.pump(2701);
+    assert(n.leader.operation().rollbackComplete);
+    assert(n.leader.operation().targets[1].rollbackRequired);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Idle);
+}
+
+void testUnconfirmedRollbackBlocksFurtherCommands() {
+    Network n;
+    n.pair();
+    n.synchronizeClock(2300, 120, 6, 2, 6);
+    n.synchronizeClock(2400, 122, 6, 2, 6);
+    n.synchronizeClock(2500, 118, 6, 2, 6);
+    n.leader.prepareSeries(701, {1000, 2000, 3000, 2}, 7, 2600);
+    n.pump(2600);
+    n.leader.startSeries(8, 2700);
+    n.pump(2700, true);
+    n.leader.update(5700);
+    n.frames.clear();
+    n.leader.update(8700);
+    assert(n.leader.seriesUncertain());
+    assert(!n.leader.operation().rollbackComplete);
+    n.leader.execute(Action::Dissolve, {}, 9, 8701);
+    assert(n.leader.operation().result == Result::Unavailable);
+    n.leader.prepareSeries(702, {1000, 2000, 3000, 2}, 10, 8702);
+    assert(n.leader.operation().result == Result::Unavailable);
+    assert(n.leader.seriesUncertain());
+}
+
+void testLateStartAcknowledgementDoesNotConfirmStart() {
+    Network n;
+    n.pair();
+    n.synchronizeClock(2300, 120, 6, 2, 6);
+    n.synchronizeClock(2400, 122, 6, 2, 6);
+    n.synchronizeClock(2500, 118, 6, 2, 6);
+    n.leader.prepareSeries(701, {1000, 2000, 3000, 2}, 7, 2600);
+    n.pump(2600);
+    n.leader.startSeries(8, 2700);
+    const uint32_t sequence = n.leader.operation().sequence;
+    n.pump(2700, true);
+    GroupMessage late;
+    late.type = MessageType::Ack;
+    late.boot = n.node.boot();
+    late.targetBoot = n.leader.boot();
+    late.group = n.leader.group();
+    late.sequence = sequence;
+    late.value = static_cast<uint8_t>(Result::Ok);
+    n.leader.receive(n.b, late, 5700);
+    assert(n.leader.operation().rollingBack);
+    assert(n.leader.operation().result == Result::Timeout);
+    n.pump(5700);
+    assert(n.leader.operation().rollbackComplete);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Idle);
+}
+
+void testSeriesStartRequiresFreshClockAndPreparedSession() {
+    Network n;
+    n.pair();
+    n.leader.startSeries(1, 2000);
+    assert(n.leader.operation().result == Result::Busy);
+
+    n.synchronizeClock(2300, 120, 6, 2, 6);
+    n.synchronizeClock(2400, 122, 6, 2, 6);
+    n.synchronizeClock(2500, 118, 6, 2, 6);
+    n.leader.prepareSeries(701, {1000, 2000, 3000, 2}, 2, 2600);
+    n.pump(2600);
+    n.leader.startSeries(3, 4700);
+    assert(n.leader.operation().result == Result::Unavailable);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Prepared);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Prepared);
+}
+
 void testClockSyncExchangeAndQuality() {
     Network n;
     n.pair();
@@ -494,6 +701,7 @@ void testClockSyncExchangeAndQuality() {
 int main() {
     testProtocol();
     testPairingAndExclusivity();
+    testOldProtocolIsVisibleButCannotJoin();
     testIdentifyRestoresAndDoesNotRestartOnRetry();
     testGroupGreenAndRelease();
     testLostAckAndStaleCommand();
@@ -506,6 +714,12 @@ int main() {
     testSeriesPreparationAndRetry();
     testSeriesPreparationRollsBackUncertainTargets();
     testSeriesPreparationDoesNotCancelAnotherSession();
+    testSeriesStartUsesMemberClockOffsetAndFutureDeadline();
+    testSeriesStartRollsBackWhenAcknowledgementIsLost();
+    testRejectedStartCancelsThePreparedMember();
+    testUnconfirmedRollbackBlocksFurtherCommands();
+    testLateStartAcknowledgementDoesNotConfirmStart();
+    testSeriesStartRequiresFreshClockAndPreparedSession();
     testClockSyncExchangeAndQuality();
     puts("Group protocol tests passed");
 }

@@ -34,9 +34,15 @@
     </section>
     <section class="panel" aria-labelledby="preparation-title">
       <h2 id="preparation-title">Préparation</h2>
-      <p>La préparation charge la même configuration sur chaque voyant. Elle ne démarre pas la séance.</p>
+      <p>La préparation charge la même configuration sur chaque voyant, sans démarrer la séance. Les confirmations sont attendues jusqu’à 10 secondes au maximum ; si tous les voyants répondent OK avant, l’étape suivante est disponible immédiatement.</p>
       <p id="operation-status" role="status"></p>
       <ul id="operation-targets"></ul>
+    </section>
+    <section class="panel" aria-labelledby="start-title">
+      <h2 id="start-title">Départ</h2>
+      <p>Après confirmation, le départ est programmé environ 3 secondes plus tard, puis le rechargement commence. Ce délai sert uniquement à synchroniser les voyants.</p>
+      <p id="start-status" role="status"></p>
+      <button id="start-session" class="big" type="button" disabled>Programmer le départ</button>
     </section>
     <details class="diagnostics">
       <summary>Diagnostic et accès</summary>
@@ -65,6 +71,17 @@
       <div class="stack">
         <button id="confirm-prepare" class="big" type="button">Confirmer</button>
         <button id="cancel-prepare" class="big secondary" type="button">Annuler</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="start-confirmation">
+    <div>
+      <h2>Programmer le départ ?</h2>
+      <p id="start-targets" class="muted"></p>
+      <p>Le départ sera programmé environ 3 secondes après la confirmation. Le temps de rechargement démarre alors sur tous les voyants.</p>
+      <div class="stack">
+        <button id="confirm-start" class="big" type="button">Confirmer le départ</button>
+        <button id="cancel-start" class="big secondary" type="button">Annuler</button>
       </div>
     </div>
   </dialog>

@@ -14,6 +14,12 @@ bool SeriesSession::prepare(uint32_t sessionId, const SeriesConfig& config) {
     if (sessionId == 0) {
         return false;
     }
+    if (state_ == SeriesSessionState::Finished) {
+        if (sessionId == sessionId_ || !engine_.reset()) {
+            return false;
+        }
+        clear();
+    }
     if (state_ != SeriesSessionState::Idle) {
         return sessionId_ == sessionId && sameConfig(config_, config);
     }
@@ -57,7 +63,11 @@ bool SeriesSession::cancel(uint32_t sessionId, uint32_t nowMs) {
         clear();
         return true;
     }
-    if (state_ != SeriesSessionState::Scheduled || !engine_.stop() || !engine_.reset()) {
+    // A started series stays cancellable during reload, before any light shows.
+    const bool cancellable = state_ == SeriesSessionState::Scheduled
+        || (state_ == SeriesSessionState::Running
+            && engine_.state() == SeriesState::Reloading);
+    if (!cancellable || !engine_.stop() || !engine_.reset()) {
         return false;
     }
     clear();
@@ -122,6 +132,17 @@ void SeriesSession::clear() {
     sessionId_ = 0;
     localStartMs_ = 0;
     state_ = SeriesSessionState::Idle;
+}
+
+const char* seriesSessionStateName(SeriesSessionState state) {
+    switch (state) {
+        case SeriesSessionState::Idle: return "idle";
+        case SeriesSessionState::Prepared: return "prepared";
+        case SeriesSessionState::Scheduled: return "scheduled";
+        case SeriesSessionState::Running: return "running";
+        case SeriesSessionState::Finished: return "finished";
+    }
+    return "invalid";
 }
 
 } // namespace prestatir

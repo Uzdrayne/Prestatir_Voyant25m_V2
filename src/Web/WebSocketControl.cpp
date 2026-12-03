@@ -258,7 +258,7 @@ void DiagnosticServer::handleMessage(Session& session) {
     bool known = false;
     for (Action action : {Action::Create, Action::Pair, Action::Unpair, Action::Identify,
                           Action::GreenOn, Action::GreenOff, Action::Dissolve,
-                          Action::SeriesPrepare}) {
+                          Action::SeriesPrepare, Action::SeriesStart}) {
         if (strcmp(name, actionName(action)) == 0) {
             command.action = action;
             known = true;
@@ -304,11 +304,15 @@ void DiagnosticServer::handleMessage(Session& session) {
 
 bool DiagnosticServer::changed(const Snapshot& a, const Snapshot& b) const {
     if (a.self != b.self || a.owner != b.owner || a.role != b.role || a.group != b.group
-        || a.boot != b.boot || a.droppedEvents != b.droppedEvents || a.green != b.green || a.busy != b.busy) return true;
+        || a.boot != b.boot || a.droppedEvents != b.droppedEvents || a.green != b.green || a.busy != b.busy
+        || a.seriesSessionId != b.seriesSessionId || a.seriesStartAtMs != b.seriesStartAtMs
+        || a.seriesState != b.seriesState || a.seriesPreparedConfirmed != b.seriesPreparedConfirmed
+        || a.seriesUncertain != b.seriesUncertain) return true;
     for (size_t i = 0; i < GroupController::maxPeers; ++i) {
         const auto& x = a.devices[i];
         const auto& y = b.devices[i];
-        if (x.active != y.active || x.mac != y.mac || x.boot != y.boot || x.role != y.role
+        if (x.active != y.active || x.mac != y.mac || x.boot != y.boot
+            || x.protocolVersion != y.protocolVersion || x.compatible != y.compatible || x.role != y.role
             || x.owner != y.owner || x.group != y.group) return true;
     }
     for (size_t i = 0; i < GroupController::maxMembers - 1; ++i) {
@@ -321,7 +325,8 @@ bool DiagnosticServer::changed(const Snapshot& a, const Snapshot& b) const {
     const auto& y = b.operation;
     if (x.requestId != y.requestId || x.action != y.action || x.result != y.result
         || x.running != y.running || x.count != y.count
-        || x.sessionId != y.sessionId || x.rollbackAttempted != y.rollbackAttempted
+        || x.sessionId != y.sessionId || x.startAtMs != y.startAtMs
+        || x.rollbackAttempted != y.rollbackAttempted
         || x.rollingBack != y.rollingBack || x.rollbackComplete != y.rollbackComplete) return true;
     for (size_t i = 0; i < x.count; ++i) {
         if (x.targets[i].mac != y.targets[i].mac || x.targets[i].confirmation != y.targets[i].confirmation

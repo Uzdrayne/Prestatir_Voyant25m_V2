@@ -11,7 +11,8 @@
   const actions = {
     create: 'Cr\u00e9ation du groupe', pair: 'Appairage', unpair: 'Lib\u00e9ration du voyant',
     identify: 'Identification', 'green-on': 'Allumage du vert', 'green-off': 'Extinction du vert',
-    dissolve: 'Lib\u00e9ration du groupe', 'series-prepare': 'Pr\u00e9paration de la s\u00e9ance'
+    dissolve: 'Lib\u00e9ration du groupe', 'series-prepare': 'Pr\u00e9paration de la s\u00e9ance',
+    'series-start': 'D\u00e9part synchronis\u00e9'
   };
   let status = null;
   let link = null;
@@ -28,6 +29,7 @@
   function validOperation(operation) {
     return operation && Number.isInteger(operation.requestId) && operation.requestId >= 0 && operation.requestId <= 0xffffffff
       && Object.hasOwn(actions, operation.action) && typeof operation.running === 'boolean'
+      && Number.isInteger(operation.startAtMs) && operation.startAtMs >= 0 && operation.startAtMs <= 0xffffffff
       && Object.hasOwn(results, operation.result) && Array.isArray(operation.targets) && operation.targets.length <= 5
       && (operation.rollbackAttempted === undefined || typeof operation.rollbackAttempted === 'boolean')
       && (operation.rollingBack === undefined || typeof operation.rollingBack === 'boolean')
@@ -51,6 +53,16 @@
       if (operation.running) return 'confirmations de préparation en cours...';
       if (operation.result === 'ok') return 'préparée ; la séance n’a pas démarré';
     }
+    if (operation.action === 'series-start') {
+      if (operation.rollingBack) return 'd\u00e9part partiel ; annulation en cours...';
+      if (operation.rollbackAttempted) {
+        return operation.rollbackComplete
+          ? 'd\u00e9part \u00e9chou\u00e9 (' + results[operation.result] + '), annulation confirm\u00e9e'
+          : 'd\u00e9part \u00e9chou\u00e9, annulation non confirm\u00e9e';
+      }
+      if (operation.running) return 'confirmations de d\u00e9part en cours...';
+      if (operation.result === 'ok') return 'd\u00e9part programm\u00e9 ; attente de l\u2019\u00e9ch\u00e9ance';
+    }
     return operation.running ? 'confirmations en cours...'
       : operation.result === 'ok' ? 'terminée' : results[operation.result];
   }
@@ -62,6 +74,10 @@
         || !mac(value.self) || !mac(value.owner) || !roles.includes(value.role)
         || !unsigned(value.groupId) || !unsigned(value.bootId) || typeof value.green !== 'boolean'
         || typeof value.busy !== 'boolean' || !unsigned(value.droppedEvents)
+        || !value.series || !unsigned(value.series.sessionId) || !unsigned(value.series.startAtMs)
+        || typeof value.series.preparedConfirmed !== 'boolean'
+        || typeof value.series.uncertain !== 'boolean'
+        || !['idle', 'prepared', 'scheduled', 'running', 'finished'].includes(value.series.state)
         || !Array.isArray(value.devices) || value.devices.length > 16
         || !value.devices.every(device => device && mac(device.mac) && unsigned(device.ageMs)
           && typeof device.compatible === 'boolean' && roles.includes(device.role))
@@ -113,7 +129,7 @@
             : 'non nécessaire'
           : '';
         item.textContent = (target.mac === status.self ? 'Ce voyant' : window.prestatir.name(target.mac))
-          + ' : préparation ' + preparation
+          + (operation.action === 'series-start' ? ' : départ ' : ' : préparation ') + preparation
           + (operation.rollbackAttempted ? ' ; annulation ' + rollback : '');
         item.className = target.confirmation === 'unconfirmed' || target.confirmation === 'rejected'
           || (target.rollbackRequired && target.rollbackConfirmation !== 'confirmed') ? 'error-text' : '';
@@ -151,7 +167,8 @@
   window.prestatir = {
     get status() { return status; },
     command,
-    canCommand: () => Boolean(status && status.discoveryReady && !status.busy && link && link.ready && !link.pending),
+    canCommand: () => Boolean(status && status.discoveryReady && !status.busy && !status.series.uncertain
+      && link && link.ready && !link.pending),
     name: mac => 'Voyant ' + mac.replaceAll(':', '').slice(-6)
   };
   document.addEventListener('click', event => {

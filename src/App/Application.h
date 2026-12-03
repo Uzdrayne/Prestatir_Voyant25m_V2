@@ -1,6 +1,5 @@
 #pragma once
 
-#include "../Game/SeriesEngine.h"
 #include "../Hardware/LedOutput.h"
 #include "../Radio/Discovery.h"
 #include "../Radio/WifiAccessPoint.h"
@@ -16,7 +15,6 @@ public:
 private:
     void updateLeds();
 
-    SeriesEngine series_;
     LedOutput leds_;
     WifiAccessPoint accessPoint_;
     Discovery discovery_;

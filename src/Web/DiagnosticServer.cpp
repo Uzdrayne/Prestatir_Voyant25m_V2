@@ -85,6 +85,11 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
     next.boot = group.boot();
     next.green = group.greenOn();
     next.operation = group.operation();
+    next.seriesSessionId = group.seriesSession().sessionId();
+    next.seriesStartAtMs = group.seriesSession().localStartMs();
+    next.seriesState = group.seriesSession().state();
+    next.seriesPreparedConfirmed = group.seriesPreparedConfirmed();
+    next.seriesUncertain = group.seriesUncertain();
     next.droppedEvents = droppedEvents;
     const WebReceipt* completed = nullptr;
     if (commandInFlight_ && next.operation.requestId == pendingRequestId_ && !next.operation.running) {
@@ -131,6 +136,17 @@ String DiagnosticServer::statusJson() {
     json += snapshot.green ? "true" : "false";
     json += ",\"busy\":";
     json += snapshot.busy ? "true" : "false";
+    json += ",\"series\":{\"sessionId\":";
+    json += String(snapshot.seriesSessionId);
+    json += ",\"state\":\"";
+    json += seriesSessionStateName(snapshot.seriesState);
+    json += "\",\"startAtMs\":";
+    json += String(snapshot.seriesStartAtMs);
+    json += ",\"preparedConfirmed\":";
+    json += snapshot.seriesPreparedConfirmed ? "true" : "false";
+    json += ",\"uncertain\":";
+    json += snapshot.seriesUncertain ? "true" : "false";
+    json += '}';
     json += ",\"members\":[";
     bool first = true;
     for (size_t i = 0; i < GroupController::maxMembers - 1; ++i) {
@@ -163,7 +179,7 @@ String DiagnosticServer::statusJson() {
         json += "\",\"ageMs\":";
         json += String(nowMs - device.lastSeenMs);
         json += ",\"compatible\":";
-        json += device.boot ? "true" : "false";
+        json += device.compatible ? "true" : "false";
         json += ",\"role\":\"";
         json += roleName(device.role);
         json += '"';
@@ -184,6 +200,8 @@ void DiagnosticServer::appendOperation(String& json, const GroupOperation& opera
     json += actionName(operation.action);
     json += "\",\"sessionId\":";
     json += String(operation.sessionId);
+    json += ",\"startAtMs\":";
+    json += String(operation.startAtMs);
     json += ",\"running\":";
     json += operation.running ? "true" : "false";
     json += ",\"rollbackAttempted\":";

@@ -24,6 +24,7 @@ public:
 
     SeriesSessionState state() const { return state_; }
     uint32_t sessionId() const { return sessionId_; }
+    uint32_t localStartMs() const { return localStartMs_; }
     const SeriesEngine& engine() const { return engine_; }
 
 private:
@@ -36,5 +37,7 @@ private:
     uint32_t sessionId_ = 0;
     uint32_t localStartMs_ = 0;
 };
+
+const char* seriesSessionStateName(SeriesSessionState state);
 
 } // namespace prestatir
