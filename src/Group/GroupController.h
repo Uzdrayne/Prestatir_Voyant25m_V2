@@ -78,6 +78,9 @@ struct CommandTarget {
     uint32_t boot = 0;
     Confirmation confirmation = Confirmation::Pending;
     Result result = Result::Ok;
+    Confirmation rollbackConfirmation = Confirmation::Pending;
+    Result rollbackResult = Result::Ok;
+    bool rollbackRequired = false;
 };
 
 struct GroupOperation {
@@ -92,6 +95,9 @@ struct GroupOperation {
     SeriesConfig seriesConfig{0, 0, 0, 0};
     CommandTarget targets[5]{};
     size_t count = 0;
+    bool rollbackAttempted = false;
+    bool rollingBack = false;
+    bool rollbackComplete = false;
     bool running = false;
 };
 
@@ -144,7 +150,8 @@ private:
     GroupPeer* observe(const MacAddress& mac, uint32_t nowMs);
     bool transmit(const MacAddress& target, GroupMessage message);
     void sendOperation(uint32_t nowMs);
-    void finishOperation();
+    void finishOperation(uint32_t nowMs);
+    void startSeriesRollback(uint32_t nowMs);
     void applyAck(size_t index, Result result);
     Result applyRequest(const MacAddress& source, const GroupMessage& message, uint32_t nowMs);
     void resetMembership();

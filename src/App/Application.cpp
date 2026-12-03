@@ -48,7 +48,11 @@ void Application::update() {
     if (webReady_) {
         DiagnosticServer::Command command;
         if (web_.takeCommand(command)) {
-            group_.execute(command.action, command.target, command.requestId, nowMs);
+            if (command.action == Action::SeriesPrepare) {
+                group_.prepareSeries(command.requestId, command.seriesConfig, command.requestId, nowMs);
+            } else {
+                group_.execute(command.action, command.target, command.requestId, nowMs);
+            }
         }
     }
     updateLeds();

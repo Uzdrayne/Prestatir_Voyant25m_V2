@@ -1,8 +1,10 @@
 #include "DiagnosticServer.h"
 
+#include <ArduinoJson.h>
 #include <string.h>
 
 #include "EmbeddedAssets.h"
+#include "../Game/Disciplines.h"
 
 namespace prestatir {
 namespace {
@@ -39,6 +41,9 @@ bool DiagnosticServer::begin(const IPAddress& address, const char* ssid, bool di
     }
     server_.on("/api/status", HTTP_GET, [this](AsyncWebServerRequest* request) {
         sendStatus(request);
+    });
+    server_.on("/api/disciplines", HTTP_GET, [this](AsyncWebServerRequest* request) {
+        sendDisciplines(request);
     });
     server_.on("/api/action", HTTP_POST, [](AsyncWebServerRequest* request) {
         request->send(405, "application/json", "{\"error\":\"use-websocket\"}");
@@ -177,8 +182,16 @@ void DiagnosticServer::appendOperation(String& json, const GroupOperation& opera
     json += String(operation.requestId);
     json += ",\"action\":\"";
     json += actionName(operation.action);
-    json += "\",\"running\":";
+    json += "\",\"sessionId\":";
+    json += String(operation.sessionId);
+    json += ",\"running\":";
     json += operation.running ? "true" : "false";
+    json += ",\"rollbackAttempted\":";
+    json += operation.rollbackAttempted ? "true" : "false";
+    json += ",\"rollingBack\":";
+    json += operation.rollingBack ? "true" : "false";
+    json += ",\"rollbackComplete\":";
+    json += operation.rollbackComplete ? "true" : "false";
     json += ",\"result\":\"";
     json += resultName(operation.result);
     json += "\",\"targets\":[";
@@ -189,6 +202,14 @@ void DiagnosticServer::appendOperation(String& json, const GroupOperation& opera
         json += confirmationName(target.confirmation);
         json += "\",\"result\":\"";
         json += resultName(target.result);
+        if (operation.rollbackAttempted) {
+            json += "\",\"rollbackRequired\":";
+            json += target.rollbackRequired ? "true" : "false";
+            json += ",\"rollbackConfirmation\":\"";
+            json += confirmationName(target.rollbackConfirmation);
+            json += "\",\"rollbackResult\":\"";
+            json += resultName(target.rollbackResult);
+        }
         json += "\"}";
     }
     json += "]}";
@@ -196,6 +217,28 @@ void DiagnosticServer::appendOperation(String& json, const GroupOperation& opera
 
 void DiagnosticServer::sendStatus(AsyncWebServerRequest* request) {
     AsyncWebServerResponse* response = request->beginResponse(200, "application/json; charset=utf-8", statusJson());
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
+}
+
+void DiagnosticServer::sendDisciplines(AsyncWebServerRequest* request) {
+    JsonDocument document;
+    document["defaultReloadMs"] = defaultReloadMs;
+    JsonArray presets = document["presets"].to<JsonArray>();
+    for (size_t i = 0; i < presetDisciplineCount; ++i) {
+        const auto* discipline = presetDiscipline(i);
+        JsonObject preset = presets.add<JsonObject>();
+        preset["id"] = static_cast<uint8_t>(discipline->id);
+        preset["name"] = discipline->name;
+        preset["redMs"] = discipline->redMs;
+        preset["greenMs"] = discipline->greenMs;
+        preset["repetitions"] = discipline->repetitions;
+    }
+
+    String body;
+    serializeJson(document, body);
+    AsyncWebServerResponse* response = request->beginResponse(
+        200, "application/json; charset=utf-8", body);
     response->addHeader("Cache-Control", "no-store");
     request->send(response);
 }

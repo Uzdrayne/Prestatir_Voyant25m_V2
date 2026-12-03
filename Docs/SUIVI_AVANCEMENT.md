@@ -13,9 +13,9 @@ Ce fichier est le point d'entrée pour reprendre le développement, notamment su
 - L'identification, l'appairage, le test du vert et la libération fonctionnent sur deux ESP32-C3.
 - La communication navigateur utilise maintenant WebSocket : états poussés, heartbeat, confirmations et reconnexion, sans polling HTTP.
 - Les tests logiciels et les essais d'incidents décrits ci-dessous sont terminés avec succès.
-- Les deux cartes d'essai ont reçu le dernier firmware compilé.
+- Les deux cartes d'essai ont été utilisées lors des essais précédents ; la préparation WebSocket ajoutée ensuite n'a pas été flashée ni validée sur matériel.
 - Fin des essais : maître et membre libres, sans groupe ni consigne de test verte active. Retour à l'attente, qui allume faiblement rouge et vert : ce n'est pas une extinction physique complète.
-- Le cycle local, la préparation distribuée (confirmations par voyant et annulation) et l'échange d'horloge sont implémentés et testés par simulation. Ils ne sont pas exposés à l'interface ; aucun départ synchronisé n'est implémenté ni validé sur cartes.
+- Le cycle local, la préparation distribuée (confirmations par voyant et annulation) et l'échange d'horloge sont implémentés. La sélection de discipline et la préparation sont exposées dans l'interface ; aucun départ synchronisé n'est implémenté ni validé sur cartes.
 
 ### Attention avant de changer de PC
 
@@ -56,14 +56,14 @@ Un voyant isolé ne peut pas recevoir un arrêt. Une extinction ou un futur Stop
 
 | Module | Réalisé | Limite actuelle |
 | --- | --- | --- |
-| [App](../src/App/) et [main](../src/main.cpp) | Initialisation et orchestration des modules. | La préparation de série n'est pas exposée à l'interface ; aucun départ réseau. |
+| [App](../src/App/) et [main](../src/main.cpp) | Initialisation, orchestration, actualisation périodique des mesures d'horloge et transmission de la préparation WebSocket vers le contrôleur. | Pas de départ synchronisé ni de pilotage LED à partir de la séance préparée. |
 | [Game](../src/Game/) | Moteur à échéances absolues et `SeriesSession` : préparation idempotente par identifiant, départ programmé, annulation avant départ, exécution, arrêt et reset locaux. | La session est utilisée par le contrôleur de groupe pour la préparation, mais le départ reste local et non coordonné. |
-| [Group](../src/Group/) et [Discovery](../src/Radio/Discovery.cpp) | Préparation/annulation confirmées ; échanges d'horloge ESP-NOW horodatés, liés au groupe, au démarrage et à la séquence. Le maître actualise les mesures et publie leur qualité par membre. | Préparation/annulation pas encore exposées par l'application ; pas de programmation de départ ni de commandes web de série. |
-| [Disciplines](../src/Game/Disciplines.cpp) | Huit préréglages : Standard 10/20/150 s, Précision 300 s, Duel 3/7, VO 4/6/8 s. Paramètres du moteur configurables. | Pas encore de page de choix/configuration personnalisée. |
+| [Group](../src/Group/) et [Discovery](../src/Radio/Discovery.cpp) | Préparation/annulation confirmées, précondition d'horloge récente et qualifiée, et rollback des préparations confirmées ou incertaines en cas d'échec partiel. | Aucun départ réseau ; seuils d'horloge et rollback à valider sur cartes. |
+| [Disciplines](../src/Game/Disciplines.cpp) | Huit préréglages et configuration personnalisée sur la page dédiée [session.html](../web/session.html), avec rechargement par défaut de 60 s. `series-prepare` transmet la configuration complète au maître puis aux membres. | La préparation ne démarre pas la séance ; pas de pilotage LED par le cycle de série. |
 | [Sync](../src/Sync/) | Échanges d'horloge lancés automatiquement par le maître ; qualité affichée par membre après au moins trois mesures récentes. Seuil provisoire d'indication : âge ≤ 2 s, RTT ≤ 20 ms, incertitude ≤ 8 ms. | Seuils non validés sur carte et pas de suivi continu de dérive ; cet état indique la qualité mesurée, pas une garantie de simultanéité. |
 | [Hardware](../src/Hardware/) | Sorties LED PWM : GPIO 5 rouge, GPIO 6 vert. Attente provisoire : 5/255 sur les deux sorties ; test vert ON : rouge 0, vert 255. | Pas de réglage utilisateur des luminosités ni de validation optique. |
 
-Le moteur est appelé par la boucle, mais aucune série n'est programmée par les commandes actuelles. La préparation/annulation de session n'est pas encore exposée à l'application ; la qualité d'horloge affichée est un prérequis technique, pas un état « séance prête ». Les échanges d'horloge simulés ne valident pas les horodatages ni la précision radio sur carte. Attention à l'arbitrage des overrides LED lors de la future intégration du moteur.
+Le moteur local est appelé par la boucle, mais aucune série n'est programmée. Une préparation confirmée signifie que chaque voyant a chargé la même configuration, pas qu'il est prêt à démarrer ni que les LED sont synchronisées. Les échanges d'horloge simulés et les seuils ne valident pas les horodatages ni la précision radio sur carte. Attention à l'arbitrage des overrides LED lors de la future intégration du moteur.
 
 ### 3.3 Wi-Fi et serveur embarqué
 
@@ -73,7 +73,7 @@ Les modules [Radio](../src/Radio/) et [Web](../src/Web/) assurent :
 - L'accès manuel `http://192.168.4.1/`.
 - Un DNS captif wildcard et les redirections des sondes Android, iOS et Windows. L'ouverture automatique a fonctionné sur un téléphone, mais n'est pas garantie sur tous les appareils.
 - Un serveur asynchrone ESPAsyncWebServer ; le diagnostic lit une copie protégée des données, pas le contrôleur en mutation.
-- `GET /api/status` pour le diagnostic manuel. L'ancienne commande HTTP `POST /api/action` répond maintenant 405 `use-websocket`.
+- `GET /api/status` pour le diagnostic manuel et `GET /api/disciplines` pour le catalogue. L'ancienne commande HTTP `POST /api/action` répond maintenant 405 `use-websocket`.
 - Des événements radio et WebSocket mis en file ; la logique applicative et les consignes LED sont modifiées dans la boucle principale, pas dans les callbacks réseau.
 
 ### 3.4 Découverte, groupes et identification
@@ -83,7 +83,7 @@ Le [contrôleur de groupe](../src/Group/) et le [transport ESP-NOW](../src/Radio
 - Rôles libre / maître / membre ; découverte, disponibilité indicative, anciennes annonces reconnues comme incompatibles.
 - Création de groupe, appairage exclusif, libération individuelle et dissolution.
 - Identification : clignotement vert de deux secondes, puis restauration de la consigne précédente. Un doublon ne prolonge pas l'identification.
-- Test du vert sur le maître et tous les membres retenus. ON est bloqué si une appartenance ou une liaison est incertaine ; OFF reste tentable.
+- Le test manuel du vert a servi aux essais précédents ; son accès a été retiré de l'interface au profit de la préparation de séance.
 - Confirmations applicatives individuelles, réessais toutes les 300 ms et délai limite de trois secondes.
 - Conservation des appairages incertains après timeout, refus des commandes périmées, protection contre les anciennes incarnations après redémarrage.
 - Annonces chaque seconde, expiration de découverte après dix secondes.
@@ -92,9 +92,11 @@ Le [contrôleur de groupe](../src/Group/) et le [transport ESP-NOW](../src/Radio
 
 ### 3.5 Interface et génération des pages
 
-- [index.html](../web/index.html) : page unique de gestion, proximité et test du vert.
-- [styles.css](../web/styles.css) et [devices.js](../web/devices.js) : présentation, groupe automatique et commandes de test.
+- [index.html](../web/index.html) : gestion du groupe et des voyants à proximité ; le bouton fixe donne accès à la sélection après vérification de disponibilité.
+- [session.html](../web/session.html) et [session.js](../web/session.js) : sélection de discipline, configuration personnalisée et préparation confirmée.
+- [styles.css](../web/styles.css) et [devices.js](../web/devices.js) : présentation, groupe automatique, états de disponibilité et navigation.
 - [common.js](../web/common.js) : validation des états, commandes et résultats par voyant.
+- `GET /api/disciplines` : catalogue canonique des préréglages et temps de rechargement par défaut, chargé par la page de séance après la préparation du groupe.
 - [embed_web.py](../tools/embed_web.py) et [platformio_web.py](../tools/platformio_web.py) : génération déterministe à chaque compilation, sans paquet Python tiers ni commande manuelle ; `web/new_web_migration/` est volontairement exclu des assets embarqués.
 
 **Les sources à modifier sont dans [web](../web/), pas dans le fichier généré.** Les ressources deviennent `.pio\build\esp32-c3-devkitc-02\web-generated-src\web_assets.cpp`, puis sont compilées dans le firmware. Aucun serveur externe ni système de fichiers web à téléverser séparément.
@@ -103,7 +105,7 @@ L'interface crée le groupe dès que la connexion radio est prête. Après une l
 
 ### 3.6 Fiabilité WebSocket
 
-- [WebSocketControl.cpp](../src/Web/WebSocketControl.cpp) : protocole JSON versionné `v:1`, hello/welcome, état complet, commandes et reçus.
+- [WebSocketControl.cpp](../src/Web/WebSocketControl.cpp) : protocole JSON versionné `v:1`, hello/welcome, état complet, commandes et reçus ; `series-prepare` transmet la configuration complète et retourne les confirmations par voyant.
 - [CommandJournal](../src/Web/CommandJournal.h) : huit identités client, un reçu par identité, aucun reçu actif évincé ; déduplication et barrière contre le rejeu d'une ancienne demande oubliée.
 - [connection.js](../web/connection.js) : identité d'onglet, séquences monotones, demande en attente et reçu terminal conservés dans `sessionStorage`.
 - Phases distinctes : `accepted`, `completed`, `rejected`. Un résultat `completed` peut contenir un échec ou une cible non confirmée.
@@ -124,9 +126,9 @@ Les tests logiciels ci-dessous ont tous été réexécutés avec succès le 3 d�
 | Suite | Résultat et couverture |
 | --- | --- |
 | [Moteur et horloges](../test/series/test_series.cpp), 9 scénarios | Réussis : phases et échéances absolues, répétitions, passage seulement pendant le rechargement, arrêt/reset, configurations invalides, traitement tardif, bouclage, cinq origines d'horloge simulées, disciplines, cycle de session et qualité d'horloge (trois échantillons, RTT, dispersion et fraîcheur). Les moteurs et mesures sont simulés, pas les cartes ni la radio. |
-| [Protocole de groupe](../test/group/test_group.cpp), 13 scénarios | Réussis : encodage v3, exclusivité/concurrence, identification restaurée sans redémarrage sur doublon, vert/libération, accusés perdus ou tardifs, commandes périmées, appairage incertain, OFF non confirmé, bail, capacité, redémarrage, bouclage, barrière de séquence, préparation/annulation idempotente, nettoyage à la dissolution et échange d'horloge simulé avec rejet d'une réponse tardive. Simulation logicielle uniquement. |
-| [Journal et réassemblage WebSocket](../test/web/test_web_protocol.cpp), 4 scénarios | Réussis : récupération/déduplication, conflit, rejet non transformé en acceptation par un réessai, reçu actif non évincé, journal borné, demande oubliée non rejouable, fragments/chunks et tailles/métadonnées invalides. |
-| [Connexion navigateur](../test/web/test_connection.cjs), 10 scénarios | Réussis avec faux sockets/horloges/stockage : attente de l'état complet, heartbeat absent/valide, aucune répétition d'ordre, récupération après coupure/navigation, reçu oublié, redémarrage, anciens événements ignorés, reçu d'une autre demande ignoré, timeout de confirmation, message invalide, onglet remplacé, erreur d'envoi et reçu terminal conservé après navigation. |
+| [Protocole de groupe](../test/group/test_group.cpp), 15 scénarios | Réussis : encodage v3, exclusivité/concurrence, identification restaurée sans redémarrage sur doublon, vert/libération, accusés perdus ou tardifs, commandes périmées, appairage incertain, OFF non confirmé, bail, capacité, redémarrage, bouclage, barrière de séquence, préparation/annulation idempotente, rollback après accusé de préparation perdu, protection d'une autre session et échange d'horloge simulé avec rejet d'une réponse tardive. Simulation logicielle uniquement. |
+| [Journal et réassemblage WebSocket](../test/web/test_web_protocol.cpp), 5 scénarios | Réussis : récupération/déduplication, conflit, rejet non transformé en acceptation par un réessai, configuration incluse dans l'identité d'une commande, reçu actif non évincé, journal borné, demande oubliée non rejouable, fragments/chunks et tailles/métadonnées invalides. |
+| [Connexion navigateur](../test/web/test_connection.cjs), 11 scénarios | Réussis avec faux sockets/horloges/stockage : attente de l'état complet, heartbeat absent/valide, aucune répétition d'ordre, configuration de série journalisée, récupération après coupure/navigation, reçu oublié, redémarrage, anciens événements ignorés, reçu d'une autre demande ignoré, timeout de confirmation, message invalide, onglet remplacé, erreur d'envoi et reçu terminal conservé après navigation. |
 | [Générateur web](../test/web/test_embed_web.py), 3 tests | Réussis : données binaires et régénération après modification ; refus explicite des ressources invalides ; exclusion du dossier `new_web_migration`. |
 
 Les tests C++ ont été compilés avec MSVC 2019, options `/EHsc /std:c++14 /W4 /WX`, sans avertissement accepté. Le cœur est conçu pour C++11 ; les commandes GNU figurent aussi dans le README. Les vérifications de syntaxe JavaScript et `git diff --check` ont réussi.
@@ -134,7 +136,7 @@ Les tests C++ ont été compilés avec MSVC 2019, options `/EHsc /std:c++14 /W4 
 ### 4.2 Compilation et déploiement
 
 - Firmware principal ESP32-C3 compilé avec succès, puis flashé et vérifié par esptool sur COM14 et COM15.
-- Dernier relevé de compilation : RAM statique 45 148 / 327 680 octets (13,8 %) ; programme 912 526 / 1 310 720 octets (69,6 %). Ce n'est pas une mesure du pic de mémoire dynamique.
+- Dernière compilation du 3 décembre : RAM statique 46 892 / 327 680 octets (14,3 %) ; programme 946 558 / 1 310 720 octets (72,2 %). Ce n'est pas une mesure du pic de mémoire dynamique. Aucun essai sur carte n'a été effectué pendant cette reprise.
 - Prototypes séparés ESP-NOW/TCP compilés et exécutés lors de la comparaison initiale.
 - L'environnement ESP32-S3 présent dans la configuration **n'a pas été validé** avec ce firmware.
 
@@ -308,11 +310,11 @@ Ne pas déduire une extinction physique de l'entrée dans le bootloader. Vérifi
 
 ## 6. Ce qui reste à faire, dans l'ordre conseillé
 
-La préparation/annulation confirmées et les échanges d'horloge sur demande sont en place dans le contrôleur de groupe ; rien n'est exposé par l'interface. Aucun départ synchronisé n'est en place.
+La sélection de discipline et la préparation/annulation confirmées sont exposées dans l'interface. Les mesures d'horloge sont périodiques et la qualité affichée ; aucun départ synchronisé ni pilotage LED par la série n'est encore en place.
 
-1. **Intégrer l'horloge à l'application** : planifier plusieurs mesures, définir des seuils conservateurs de qualité/fraîcheur, suivre la dérive et exposer l'état confirmé/inconnu. Ces seuils nécessitent une validation physique.
-2. **Programmer un départ futur coordonné** : chaque voyant traduit l'heure maître en échéance locale à partir de l'estimation ; bloquer si préparation/qualité d'horloge n'est pas confirmée ; signaler tout état inconnu ou départ potentiellement partiel.
-3. **Intégrer et exposer les commandes de jeu** : choix de discipline/personnalisé, rechargement, Passer, Stop, reset, phases et répétitions visibles. Stop confirmé par cible et renvoyé au retour d'un membre pour la séance concernée ; pas de reprise implicite après redémarrage.
+1. **Programmer un départ futur coordonné** : chaque voyant traduit l'heure maître en échéance locale à partir de l'estimation ; bloquer si la préparation ou la qualité d'horloge n'est pas confirmée ; signaler tout état inconnu ou départ potentiellement partiel.
+2. **Valider préparation et horloges sur cartes** : vérifier les seuils, les confirmations radio et l'annulation après une préparation partielle, puis mesurer l'écart réel entre sorties LED. À reprendre lorsque les voyants sont disponibles.
+3. **Intégrer les commandes de jeu** : Passer, Stop, reset, phases et répétitions visibles. Stop confirmé par cible et renvoyé au retour d'un membre pour la séance concernée ; pas de reprise implicite après redémarrage.
 4. **Compléter la libération définitive** : demande à un autre utilisateur, acceptation/refus, protection du maître, rouge cinq secondes, bail compatible avec une série en cours.
 5. **Valider physiquement** : sorties/LED mesurées simultanément, objectif 100 ms sur les durées retenues, cinq voyants, deux groupes, portée 25 m puis étude 50 m, téléphones Android/iPhone, coupures et charge prolongée.
 6. **Rétablir les fonctions matérielles nécessaires** : surveillance batterie, luminosités et validation sur les PCB réels avant tout usage de tir.

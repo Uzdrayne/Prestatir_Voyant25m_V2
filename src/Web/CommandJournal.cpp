@@ -3,6 +3,12 @@
 #include <string.h>
 
 namespace prestatir {
+namespace {
+bool sameConfig(const SeriesConfig& left, const SeriesConfig& right) {
+    return left.reloadMs == right.reloadMs && left.redMs == right.redMs
+        && left.greenMs == right.greenMs && left.repetitions == right.repetitions;
+}
+}
 
 int CommandJournal::open(const char* client, uint32_t lastSequence, uint32_t nowMs) {
     int slot = -1;
@@ -37,11 +43,13 @@ int CommandJournal::open(const char* client, uint32_t lastSequence, uint32_t now
 }
 
 Admission CommandJournal::submit(size_t slot, uint32_t sequence, Action action, const MacAddress& target,
-                                 uint32_t requestId, bool busy, bool radioReady, uint32_t nowMs) {
+                                 const SeriesConfig& seriesConfig, uint32_t requestId,
+                                 bool busy, bool radioReady, uint32_t nowMs) {
     auto& receipt = receipts_[slot];
     receipt.touchedMs = nowMs;
     if (sequence == receipt.sequence && receipt.phase != WebPhase::Barrier) {
-        return receipt.action == action && receipt.target == target ? Admission::Replay : Admission::Conflict;
+        return receipt.action == action && receipt.target == target
+            && sameConfig(receipt.seriesConfig, seriesConfig) ? Admission::Replay : Admission::Conflict;
     }
     if (sequence == 0 || sequence <= receipt.sequence) {
         return Admission::Stale;
@@ -52,6 +60,7 @@ Admission CommandJournal::submit(size_t slot, uint32_t sequence, Action action, 
     receipt.sequence = sequence;
     receipt.action = action;
     receipt.target = target;
+    receipt.seriesConfig = seriesConfig;
     receipt.requestId = requestId;
     receipt.operation = GroupOperation{};
     receipt.error = !radioReady ? WebError::Unavailable : busy ? WebError::Busy : WebError::None;

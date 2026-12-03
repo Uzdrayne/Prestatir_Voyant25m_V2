@@ -15,6 +15,7 @@ struct WebReceipt {
     uint32_t touchedMs = 0;
     Action action = Action::Create;
     MacAddress target;
+    SeriesConfig seriesConfig{0, 0, 0, 0};
     WebPhase phase = WebPhase::Barrier;
     WebError error = WebError::None;
     GroupOperation operation;
@@ -29,7 +30,8 @@ public:
     int open(const char* client, uint32_t lastSequence, uint32_t nowMs);
     void disconnect(size_t slot) { receipts_[slot].connected = false; }
     Admission submit(size_t slot, uint32_t sequence, Action action, const MacAddress& target,
-                     uint32_t requestId, bool busy, bool radioReady, uint32_t nowMs);
+                     const SeriesConfig& seriesConfig, uint32_t requestId, bool busy,
+                     bool radioReady, uint32_t nowMs);
     const WebReceipt* complete(const GroupOperation& operation);
     const WebReceipt* lookup(size_t slot, uint32_t sequence) const;
     const WebReceipt& receipt(size_t slot) const { return receipts_[slot]; }

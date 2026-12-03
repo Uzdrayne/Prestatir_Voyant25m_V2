@@ -11,7 +11,7 @@
   const actions = {
     create: 'Cr\u00e9ation du groupe', pair: 'Appairage', unpair: 'Lib\u00e9ration du voyant',
     identify: 'Identification', 'green-on': 'Allumage du vert', 'green-off': 'Extinction du vert',
-    dissolve: 'Lib\u00e9ration du groupe'
+    dissolve: 'Lib\u00e9ration du groupe', 'series-prepare': 'Pr\u00e9paration de la s\u00e9ance'
   };
   let status = null;
   let link = null;
@@ -29,9 +29,30 @@
     return operation && Number.isInteger(operation.requestId) && operation.requestId >= 0 && operation.requestId <= 0xffffffff
       && Object.hasOwn(actions, operation.action) && typeof operation.running === 'boolean'
       && Object.hasOwn(results, operation.result) && Array.isArray(operation.targets) && operation.targets.length <= 5
+      && (operation.rollbackAttempted === undefined || typeof operation.rollbackAttempted === 'boolean')
+      && (operation.rollingBack === undefined || typeof operation.rollingBack === 'boolean')
+      && (operation.rollbackComplete === undefined || typeof operation.rollbackComplete === 'boolean')
       && operation.targets.every(target => target && typeof target.mac === 'string' && macPattern.test(target.mac)
         && ['pending', 'confirmed', 'rejected', 'unconfirmed'].includes(target.confirmation)
-        && Object.hasOwn(results, target.result));
+        && Object.hasOwn(results, target.result)
+        && (operation.rollbackAttempted !== true || (typeof target.rollbackRequired === 'boolean'
+          && ['pending', 'confirmed', 'rejected', 'unconfirmed'].includes(target.rollbackConfirmation)
+          && Object.hasOwn(results, target.rollbackResult))));
+  }
+
+  function operationSummary(operation) {
+    if (operation.action === 'series-prepare') {
+      if (operation.rollingBack) return 'préparation incomplète ; annulation en cours...';
+      if (operation.rollbackAttempted) {
+        return operation.rollbackComplete
+          ? 'préparation échouée (' + results[operation.result] + '), annulation confirmée'
+          : 'préparation échouée, annulation non confirmée';
+      }
+      if (operation.running) return 'confirmations de préparation en cours...';
+      if (operation.result === 'ok') return 'préparée ; la séance n’a pas démarré';
+    }
+    return operation.running ? 'confirmations en cours...'
+      : operation.result === 'ok' ? 'terminée' : results[operation.result];
   }
 
   function validate(value) {
@@ -76,18 +97,26 @@
         : lastReport && lastReport.phase === 'rejected' ? 'Demande refus\u00e9e : ' + errorText(lastReport.error)
         : link && link.pending ? 'Demande envoy\u00e9e, confirmation en attente...'
         : !operation.requestId ? 'Aucune commande connue.'
-        : actions[operation.action] + ' : ' + (operation.running ? 'confirmations en cours...'
-          : operation.result === 'ok' ? 'termin\u00e9e' : results[operation.result]);
+        : actions[operation.action] + ' : ' + operationSummary(operation);
       operationState.dataset.state = lastReport && ['unknown', 'rejected'].includes(lastReport.phase)
         || operation.result !== 'ok' ? 'error' : '';
       const targetsToShow = lastReport && ['unknown', 'rejected', 'accepted'].includes(lastReport.phase) ? [] : operation.targets;
       for (const target of targetsToShow) {
         const item = document.createElement('li');
         const label = {pending: 'En attente', confirmed: 'Confirm\u00e9', rejected: 'Refus\u00e9', unconfirmed: 'NON CONFIRM\u00c9'};
-        item.textContent = (target.mac === status.self ? 'Ce voyant' : window.prestatir.name(target.mac))
-          + ' : ' + label[target.confirmation]
+        const preparation = label[target.confirmation]
           + (target.result !== 'ok' ? ' (' + results[target.result] + ')' : '');
-        item.className = target.confirmation === 'unconfirmed' || target.confirmation === 'rejected' ? 'error-text' : '';
+        const rollback = operation.rollbackAttempted
+          ? target.rollbackRequired
+            ? label[target.rollbackConfirmation]
+              + (target.rollbackResult !== 'ok' ? ' (' + results[target.rollbackResult] + ')' : '')
+            : 'non nécessaire'
+          : '';
+        item.textContent = (target.mac === status.self ? 'Ce voyant' : window.prestatir.name(target.mac))
+          + ' : préparation ' + preparation
+          + (operation.rollbackAttempted ? ' ; annulation ' + rollback : '');
+        item.className = target.confirmation === 'unconfirmed' || target.confirmation === 'rejected'
+          || (target.rollbackRequired && target.rollbackConfirmation !== 'confirmed') ? 'error-text' : '';
         targets.append(item);
       }
     }
@@ -107,12 +136,12 @@
     })[code] || code;
   }
 
-  function command(action, mac) {
+  function command(action, mac, config) {
     if (!window.prestatir.canCommand()) return;
     showError('');
     lastReport = null;
     try {
-      link.command(action, mac);
+      link.command(action, mac, config);
     } catch (error) {
       showError('Envoi non confirm\u00e9 (' + error.message + '). L\u2019ordre a pu \u00eatre appliqu\u00e9 : v\u00e9rifier la derni\u00e8re commande.');
     }

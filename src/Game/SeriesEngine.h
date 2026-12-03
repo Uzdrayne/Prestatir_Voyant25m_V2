@@ -11,6 +11,8 @@ struct SeriesConfig {
     uint8_t repetitions;
 };
 
+constexpr uint32_t defaultReloadMs = 60000;
+
 enum class SeriesState : uint8_t {
     Idle,
     Scheduled,
@@ -34,7 +36,7 @@ public:
     const SeriesConfig& config() const { return config_; }
 
 private:
-    SeriesConfig config_{7000, 7000, 10000, 1};
+    SeriesConfig config_{defaultReloadMs, 7000, 10000, 1};
     SeriesState state_ = SeriesState::Idle;
     uint32_t startMs_ = 0;
     uint32_t reloadMs_ = 0;

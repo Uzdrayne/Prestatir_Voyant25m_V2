@@ -115,6 +115,7 @@ static void sameScheduleWithDifferentClockOrigins() {
 static void disciplineCanConfigureSeries() {
     const auto* duel = prestatir::presetDiscipline(4);
     assert(duel != nullptr);
+    assert(duel->id == prestatir::DisciplineId::Duel37);
     SeriesEngine series;
     assert(series.configure({7000, duel->redMs, duel->greenMs, duel->repetitions}));
     assert(series.schedule(0, 0));
@@ -122,6 +123,11 @@ static void disciplineCanConfigureSeries() {
     assert(series.state() == SeriesState::Green);
     assert(series.repetition() == 1);
     assert(prestatir::presetDiscipline(prestatir::presetDisciplineCount) == nullptr);
+    SeriesEngine defaultSeries;
+    assert(defaultSeries.config().reloadMs == prestatir::defaultReloadMs);
+    SeriesSession defaultSession;
+    assert(defaultSession.engine().config().reloadMs == prestatir::defaultReloadMs);
+    assert(prestatir::defaultReloadMs == 60000);
 }
 
 static void clockMeasurements() {

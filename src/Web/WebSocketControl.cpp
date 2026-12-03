@@ -29,6 +29,20 @@ bool readMac(const char* text, MacAddress& mac) {
     }
     return true;
 }
+
+bool readSeriesConfig(JsonVariantConst value, SeriesConfig& config) {
+    if (!value.is<JsonObjectConst>()) return false;
+    const JsonObjectConst object = value.as<JsonObjectConst>();
+    if (!object["reloadMs"].is<uint32_t>() || !object["redMs"].is<uint32_t>()
+        || !object["greenMs"].is<uint32_t>() || !object["repetitions"].is<uint32_t>()) {
+        return false;
+    }
+    const uint32_t repetitions = object["repetitions"].as<uint32_t>();
+    if (repetitions > UINT8_MAX) return false;
+    config = {object["reloadMs"].as<uint32_t>(), object["redMs"].as<uint32_t>(),
+              object["greenMs"].as<uint32_t>(), static_cast<uint8_t>(repetitions)};
+    return true;
+}
 }
 
 void DiagnosticServer::socketEvent(AsyncWebSocketClient* client, AwsEventType type,
@@ -243,7 +257,8 @@ void DiagnosticServer::handleMessage(Session& session) {
     const char* name = document["action"] | "";
     bool known = false;
     for (Action action : {Action::Create, Action::Pair, Action::Unpair, Action::Identify,
-                          Action::GreenOn, Action::GreenOff, Action::Dissolve}) {
+                          Action::GreenOn, Action::GreenOff, Action::Dissolve,
+                          Action::SeriesPrepare}) {
         if (strcmp(name, actionName(action)) == 0) {
             command.action = action;
             known = true;
@@ -251,7 +266,9 @@ void DiagnosticServer::handleMessage(Session& session) {
         }
     }
     if (!known || ((command.action == Action::Pair || command.action == Action::Unpair || command.action == Action::Identify)
-        && !readMac(document["mac"] | static_cast<const char*>(nullptr), command.target))) {
+        && !readMac(document["mac"] | static_cast<const char*>(nullptr), command.target))
+        || (command.action == Action::SeriesPrepare
+            && !readSeriesConfig(document["config"], command.seriesConfig))) {
         sendError(session.client, "invalid-command", sequence);
         return;
     }
@@ -259,7 +276,8 @@ void DiagnosticServer::handleMessage(Session& session) {
     command.requestId = nextRequestId_ + 1;
     if (!command.requestId) command.requestId = 1;
     const auto admission = journal_.submit(session.journal, sequence, command.action, command.target,
-                                            command.requestId, commandInFlight_, discoveryReady_, millis());
+                                            command.seriesConfig, command.requestId, commandInFlight_,
+                                            discoveryReady_, millis());
     if (admission == Admission::Stale || admission == Admission::Conflict || admission == Admission::InFlight) {
         sendError(session.client, admission == Admission::Stale ? "stale"
             : admission == Admission::Conflict ? "conflict" : "busy", sequence);
@@ -302,10 +320,15 @@ bool DiagnosticServer::changed(const Snapshot& a, const Snapshot& b) const {
     const auto& x = a.operation;
     const auto& y = b.operation;
     if (x.requestId != y.requestId || x.action != y.action || x.result != y.result
-        || x.running != y.running || x.count != y.count) return true;
+        || x.running != y.running || x.count != y.count
+        || x.sessionId != y.sessionId || x.rollbackAttempted != y.rollbackAttempted
+        || x.rollingBack != y.rollingBack || x.rollbackComplete != y.rollbackComplete) return true;
     for (size_t i = 0; i < x.count; ++i) {
         if (x.targets[i].mac != y.targets[i].mac || x.targets[i].confirmation != y.targets[i].confirmation
-            || x.targets[i].result != y.targets[i].result) return true;
+            || x.targets[i].result != y.targets[i].result
+            || x.targets[i].rollbackRequired != y.targets[i].rollbackRequired
+            || x.targets[i].rollbackConfirmation != y.targets[i].rollbackConfirmation
+            || x.targets[i].rollbackResult != y.targets[i].rollbackResult) return true;
     }
     return false;
 }

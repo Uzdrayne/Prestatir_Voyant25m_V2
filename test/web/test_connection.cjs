@@ -84,6 +84,17 @@ test('recovers a completed command after loss without resending it', () => {
   assert.equal(h.reports.at(-1).operation.result, 'ok');
 });
 
+test('sends a complete series configuration as part of the journaled command', () => {
+  const h = harness();
+  const socket = h.handshake();
+  const config = {reloadMs: 60000, redMs: 7000, greenMs: 10000, repetitions: 1};
+  h.link.command('series-prepare', null, config);
+  const command = socket.sent.find(frame => frame.type === 'command');
+  assert.equal(command.action, 'series-prepare');
+  assert.deepEqual({...command.config}, config);
+  assert.equal(h.link.pending.seq, command.seq);
+});
+
 test('persists pending uncertainty across navigation and handles an evicted journal explicitly', () => {
   const first = harness();
   first.handshake();

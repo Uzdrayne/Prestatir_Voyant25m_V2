@@ -132,14 +132,25 @@ void GroupController::update(uint32_t nowMs) {
     }
     if (operation_.running) {
         if (nowMs - operation_.startedMs >= commandTimeoutMs) {
-            for (size_t i = 0; i < operation_.count; ++i) {
-                auto& target = operation_.targets[i];
-                if (target.confirmation == Confirmation::Pending) {
-                    target.confirmation = Confirmation::Unconfirmed;
-                    target.result = Result::Timeout;
+            if (operation_.rollingBack) {
+                for (size_t i = 0; i < operation_.count; ++i) {
+                    auto& target = operation_.targets[i];
+                    if (target.rollbackRequired
+                        && target.rollbackConfirmation == Confirmation::Pending) {
+                        target.rollbackConfirmation = Confirmation::Unconfirmed;
+                        target.rollbackResult = Result::Timeout;
+                    }
+                }
+            } else {
+                for (size_t i = 0; i < operation_.count; ++i) {
+                    auto& target = operation_.targets[i];
+                    if (target.confirmation == Confirmation::Pending) {
+                        target.confirmation = Confirmation::Unconfirmed;
+                        target.result = Result::Timeout;
+                    }
                 }
             }
-            finishOperation();
+            finishOperation(nowMs);
         } else if (nowMs - operation_.lastSendMs >= retryMs) {
             sendOperation(nowMs);
         }
@@ -277,7 +288,7 @@ void GroupController::execute(Action action, const MacAddress& target, uint32_t 
     }
     operation_.running = true;
     sendOperation(nowMs);
-    finishOperation();
+    finishOperation(nowMs);
 }
 
 void GroupController::prepareSeries(uint32_t sessionId, const SeriesConfig& config,
@@ -294,6 +305,16 @@ void GroupController::prepareSeries(uint32_t sessionId, const SeriesConfig& conf
     if (role_ != Role::Leader || sessionId == 0) {
         operation_.result = role_ == Role::Leader ? Result::Invalid : Result::NotMember;
         return;
+    }
+    for (const auto& member : members_) {
+        ClockQuality quality{};
+        if (member.used && (!member.paired || !memberReachable(member, nowMs)
+            || !clockQuality(member.mac, nowMs, clockReadinessMaxAgeMs,
+                             clockReadinessMaxRoundTripMs,
+                             clockReadinessMaxUncertaintyMs, quality))) {
+            operation_.result = Result::Unavailable;
+            return;
+        }
     }
     SeriesEngine validator;
     if (!validator.configure(config)) {
@@ -318,7 +339,7 @@ void GroupController::prepareSeries(uint32_t sessionId, const SeriesConfig& conf
     }
     operation_.running = true;
     sendOperation(nowMs);
-    finishOperation();
+    finishOperation(nowMs);
 }
 
 void GroupController::cancelSeries(uint32_t sessionId, uint32_t requestId, uint32_t nowMs) {
@@ -352,7 +373,7 @@ void GroupController::cancelSeries(uint32_t sessionId, uint32_t requestId, uint3
     }
     operation_.running = true;
     sendOperation(nowMs);
-    finishOperation();
+    finishOperation(nowMs);
 }
 
 bool GroupController::synchronizeClocks(uint32_t nowMs) {
@@ -415,11 +436,14 @@ void GroupController::sendOperation(uint32_t nowMs) {
     operation_.lastSendMs = nowMs;
     for (size_t i = 0; i < operation_.count; ++i) {
         const auto& target = operation_.targets[i];
-        if (target.confirmation != Confirmation::Pending) {
+        if (operation_.rollingBack
+            ? !target.rollbackRequired || target.rollbackConfirmation != Confirmation::Pending
+            : target.confirmation != Confirmation::Pending) {
             continue;
         }
         GroupMessage message;
-        message.type = messageType(operation_.action);
+        message.type = operation_.rollingBack && operation_.action == Action::SeriesPrepare
+            ? MessageType::SeriesCancel : messageType(operation_.action);
         message.targetBoot = target.boot;
         message.group = operation_.group;
         message.sequence = operation_.sequence;
@@ -436,6 +460,12 @@ void GroupController::sendOperation(uint32_t nowMs) {
 
 void GroupController::applyAck(size_t index, Result result) {
     auto& target = operation_.targets[index];
+    if (operation_.rollingBack) {
+        target.rollbackResult = result;
+        target.rollbackConfirmation = result == Result::Ok
+            ? Confirmation::Confirmed : Confirmation::Rejected;
+        return;
+    }
     target.result = result;
     target.confirmation = result == Result::Ok ? Confirmation::Confirmed : Confirmation::Rejected;
     auto* member = findMember(target.mac);
@@ -452,12 +482,36 @@ void GroupController::applyAck(size_t index, Result result) {
     }
 }
 
-void GroupController::finishOperation() {
+void GroupController::finishOperation(uint32_t nowMs) {
+    if (operation_.rollingBack) {
+        bool complete = true;
+        for (size_t i = 0; i < operation_.count; ++i) {
+            const auto& target = operation_.targets[i];
+            if (target.rollbackRequired) {
+                if (target.rollbackConfirmation == Confirmation::Pending) return;
+                if (target.rollbackConfirmation != Confirmation::Confirmed) complete = false;
+            }
+        }
+        operation_.running = false;
+        operation_.rollingBack = false;
+        operation_.rollbackComplete = complete;
+        return;
+    }
+
     for (size_t i = 0; i < operation_.count; ++i) {
-        if (operation_.targets[i].confirmation == Confirmation::Pending) {
-            return;
+        if (operation_.targets[i].confirmation == Confirmation::Pending) return;
+    }
+    if (operation_.action == Action::SeriesPrepare) {
+        for (size_t i = 0; i < operation_.count; ++i) {
+            const auto& target = operation_.targets[i];
+            if (target.confirmation != Confirmation::Confirmed) {
+                operation_.result = target.result;
+                startSeriesRollback(nowMs);
+                return;
+            }
         }
     }
+
     operation_.running = false;
     for (size_t i = 0; i < operation_.count; ++i) {
         if (operation_.targets[i].confirmation != Confirmation::Confirmed) {
@@ -472,6 +526,36 @@ void GroupController::finishOperation() {
         }
         resetMembership();
     }
+}
+
+void GroupController::startSeriesRollback(uint32_t nowMs) {
+    operation_.rollbackAttempted = true;
+    operation_.rollingBack = true;
+    operation_.rollbackComplete = false;
+    operation_.sequence = nextSequence();
+    operation_.startedMs = nowMs;
+    for (size_t i = 0; i < operation_.count; ++i) {
+        auto& target = operation_.targets[i];
+        target.rollbackRequired = false;
+        target.rollbackConfirmation = Confirmation::Pending;
+        target.rollbackResult = Result::Ok;
+        if (i == 0) {
+            target.rollbackRequired = true;
+            if (seriesSession_.cancel(operation_.sessionId, nowMs)) {
+                target.rollbackConfirmation = Confirmation::Confirmed;
+            } else {
+                target.rollbackConfirmation = Confirmation::Unconfirmed;
+                target.rollbackResult = Result::Busy;
+            }
+        } else if (target.confirmation != Confirmation::Rejected) {
+            target.rollbackRequired = true;
+        } else {
+            target.rollbackConfirmation = Confirmation::Confirmed;
+        }
+    }
+    operation_.running = true;
+    sendOperation(nowMs);
+    finishOperation(nowMs);
 }
 
 Result GroupController::applyRequest(const MacAddress& source, const GroupMessage& message, uint32_t nowMs) {
@@ -588,10 +672,12 @@ void GroupController::receive(const MacAddress& source, const GroupMessage& mess
         }
         for (size_t i = 0; i < operation_.count; ++i) {
             const auto& target = operation_.targets[i];
+            const Confirmation confirmation = operation_.rollingBack
+                ? target.rollbackConfirmation : target.confirmation;
             if (target.mac == source && target.boot == message.boot
-                && target.confirmation == Confirmation::Pending) {
+                && confirmation == Confirmation::Pending) {
                 applyAck(i, static_cast<Result>(message.value));
-                finishOperation();
+                finishOperation(nowMs);
                 return;
             }
         }

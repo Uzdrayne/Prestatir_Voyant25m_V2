@@ -15,6 +15,7 @@ public:
     struct Command {
         Action action = Action::Create;
         MacAddress target;
+        SeriesConfig seriesConfig{0, 0, 0, 0};
         uint32_t requestId = 0;
     };
 
@@ -62,6 +63,7 @@ private:
     };
 
     void sendStatus(AsyncWebServerRequest* request);
+    void sendDisciplines(AsyncWebServerRequest* request);
     void handleOtherRequest(AsyncWebServerRequest* request);
     String statusJson();
     void appendOperation(String& json, const GroupOperation& operation);

@@ -31,7 +31,7 @@ private:
     void clear();
 
     SeriesEngine engine_;
-    SeriesConfig config_{7000, 7000, 10000, 1};
+    SeriesConfig config_{defaultReloadMs, 7000, 10000, 1};
     SeriesSessionState state_ = SeriesSessionState::Idle;
     uint32_t sessionId_ = 0;
     uint32_t localStartMs_ = 0;

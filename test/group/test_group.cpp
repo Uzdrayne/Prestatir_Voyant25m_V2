@@ -341,51 +341,118 @@ void testSeriesPreparationAndRetry() {
     const SeriesConfig config{1000, 2000, 3000, 2};
 
     n.leader.prepareSeries(700, config, 7, 2300);
+    assert(n.leader.operation().result == Result::Unavailable);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Idle);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Idle);
+
+    n.synchronizeClock(2400, 120, 6, 2, 6);
+    n.synchronizeClock(2500, 122, 6, 2, 6);
+    n.synchronizeClock(2600, 118, 6, 2, 6);
+    n.leader.prepareSeries(700, config, 8, 2700);
     assert(n.leader.operation().running);
     assert(n.leader.operation().count == 2);
-    n.pump(2300, true);
+    n.pump(2700, true);
     assert(n.node.seriesSession().state() == SeriesSessionState::Prepared);
     assert(n.leader.operation().running);
 
-    n.leader.update(2600);
-    n.pump(2600);
+    n.leader.update(3000);
+    n.pump(3000);
     assert(!n.leader.operation().running);
     assert(n.leader.operation().result == Result::Ok);
     assert(n.leader.seriesSession().state() == SeriesSessionState::Prepared);
     assert(n.node.seriesSession().sessionId() == 700);
     assert(n.node.seriesSession().engine().config().greenMs == 3000);
 
-    n.leader.prepareSeries(700, config, 8, 2700);
-    n.pump(2700);
+    n.leader.prepareSeries(700, config, 9, 3100);
+    n.pump(3100);
     assert(n.leader.operation().result == Result::Ok);
     assert(n.leader.seriesSession().sessionId() == 700);
     assert(n.node.seriesSession().sessionId() == 700);
 
-    n.leader.prepareSeries(700, {1000, 2000, 4000, 2}, 9, 2800);
+    n.leader.prepareSeries(700, {1000, 2000, 4000, 2}, 10, 3200);
     assert(n.leader.operation().result == Result::Busy);
-    n.leader.prepareSeries(701, {0, 0, 0, 1}, 10, 2900);
+    n.leader.prepareSeries(701, {0, 0, 0, 1}, 11, 3300);
     assert(n.leader.operation().result == Result::Invalid);
     assert(n.node.seriesSession().sessionId() == 700);
 
-    n.leader.cancelSeries(700, 11, 3000);
+    n.leader.cancelSeries(700, 12, 3400);
     assert(n.leader.operation().running);
-    n.pump(3000, true);
+    n.pump(3400, true);
     assert(n.node.seriesSession().state() == SeriesSessionState::Idle);
     assert(n.leader.operation().running);
-    n.leader.update(3300);
-    n.pump(3300);
+    n.leader.update(3700);
+    n.pump(3700);
     assert(!n.leader.operation().running);
     assert(n.leader.operation().result == Result::Ok);
     assert(n.leader.seriesSession().state() == SeriesSessionState::Idle);
 
-    n.leader.prepareSeries(702, config, 12, 3400);
-    n.pump(3400);
+    n.leader.prepareSeries(702, config, 13, 4000);
+    n.pump(4000);
     assert(n.node.seriesSession().state() == SeriesSessionState::Prepared);
-    n.leader.execute(Action::Dissolve, {}, 13, 3500);
-    n.pump(3500);
+    n.leader.execute(Action::Dissolve, {}, 14, 4100);
+    n.pump(4100);
     assert(n.leader.role() == Role::Free && n.node.role() == Role::Free);
     assert(n.leader.seriesSession().state() == SeriesSessionState::Idle);
     assert(n.node.seriesSession().state() == SeriesSessionState::Idle);
+}
+
+void testSeriesPreparationRollsBackUncertainTargets() {
+    Network n;
+    n.pair();
+    n.synchronizeClock(2300, 120, 6, 2, 6);
+    n.synchronizeClock(2400, 122, 6, 2, 6);
+    n.synchronizeClock(2500, 118, 6, 2, 6);
+
+    n.leader.prepareSeries(701, {1000, 2000, 3000, 2}, 7, 2600);
+    n.pump(2600, true);
+    assert(n.leader.operation().running);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Prepared);
+
+    n.leader.update(5600);
+    assert(n.leader.operation().running && n.leader.operation().rollingBack);
+    assert(n.leader.operation().rollbackAttempted);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Idle);
+    n.pump(5600);
+
+    const auto& operation = n.leader.operation();
+    assert(!operation.running && !operation.rollingBack);
+    assert(operation.result == Result::Timeout && operation.rollbackComplete);
+    assert(operation.targets[1].confirmation == Confirmation::Unconfirmed);
+    assert(operation.targets[1].rollbackConfirmation == Confirmation::Confirmed);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Idle);
+}
+
+void testSeriesPreparationDoesNotCancelAnotherSession() {
+    Network n;
+    n.pair();
+    n.synchronizeClock(2300, 120, 6, 2, 6);
+    n.synchronizeClock(2400, 122, 6, 2, 6);
+    n.synchronizeClock(2500, 118, 6, 2, 6);
+    // Keep the injected request newer than the clock-sync receipt, but older than the next prepare.
+    n.leader.execute(Action::Create, {}, 99, 2540);
+    assert(n.leader.operation().result == Result::Busy);
+    GroupMessage occupiedSession;
+    occupiedSession.type = MessageType::SeriesPrepare;
+    occupiedSession.boot = n.leader.boot();
+    occupiedSession.targetBoot = n.node.boot();
+    occupiedSession.group = n.leader.group();
+    occupiedSession.sequence = 6;
+    occupiedSession.owner = n.leader.self();
+    occupiedSession.sessionId = 999;
+    occupiedSession.seriesConfig = {1000, 1000, 2000, 1};
+    n.node.receive(n.a, occupiedSession, 2550);
+    n.frames.clear();
+    assert(n.node.seriesSession().sessionId() == 999);
+
+    n.leader.prepareSeries(701, {1000, 2000, 3000, 2}, 7, 2600);
+    n.pump(2600);
+
+    const auto& operation = n.leader.operation();
+    assert(!operation.running && operation.result == Result::Busy);
+    assert(operation.rollbackAttempted && operation.rollbackComplete);
+    assert(!operation.targets[1].rollbackRequired);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Idle);
+    assert(n.node.seriesSession().sessionId() == 999);
 }
 
 void testClockSyncExchangeAndQuality() {
@@ -437,6 +504,8 @@ int main() {
     testReleaseAckLossAndLateAck();
     testRejectedRebootDoesNotResetSequenceBarrier();
     testSeriesPreparationAndRetry();
+    testSeriesPreparationRollsBackUncertainTargets();
+    testSeriesPreparationDoesNotCancelAnotherSession();
     testClockSyncExchangeAndQuality();
     puts("Group protocol tests passed");
 }

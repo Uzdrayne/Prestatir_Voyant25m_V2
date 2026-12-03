@@ -17,6 +17,15 @@
   const byMac = (a, b) => (a.mac < b.mac ? -1 : a.mac > b.mac ? 1 : 0);
   const shortId = mac => api.name(mac).split(' ').pop();
 
+  function groupReadyForSeries(s) {
+    const operation = s && s.operation;
+    const prepared = Boolean(operation && operation.action === 'series-prepare'
+      && operation.result === 'ok' && !operation.running);
+    const rollbackUncertain = Boolean(operation && operation.action === 'series-prepare'
+      && operation.rollbackAttempted && !operation.rollbackComplete);
+    return Boolean(ready(s) && s.role === 'leader' && !s.busy && !prepared && !rollbackUncertain
+      && s.members.every(member => member.paired && member.reachable && member.clockReady));
+  }
   function showToast(text, isError) {
     toast.textContent = text;
     toast.className = isError ? 'err' : '';
@@ -107,10 +116,10 @@
     sheetBody.replaceChildren();
     if (!current) return;
     const s = api.status, mac = current.mac;
-    const actions = el('div', 'stack'), extra = [];
+    const actions = el('div', 'stack');
     const close = bigButton('Fermer', 'secondary', closeSheet);
     const add = (...nodes) => sheetBody.append(...nodes);
-    if (!ready(s)) {
+    if (!ready(s) && current.kind !== 'session') {
       add(el('h3', '', 'Groupe inconnu'), el('p', 'muted', 'Connexion ou radio indisponible. Nouvelle tentative automatique.'));
       actions.append(close);
     } else if (current.kind === 'device') {
@@ -149,25 +158,8 @@
         api.command('dissolve');
       }, !api.canCommand() || s.role !== 'leader'),
         bigButton('Annuler', 'secondary', closeSheet));
-    } else if (current.kind === 'test') {
-      const blocked = s.members.some(m => !m.paired || !m.reachable);
-      add(el('h3', '', 'Test du vert'),
-        el('p', 'muted', s.role === 'leader' ? 'Cibles : ce voyant et ' + s.members.length + ' autre(s) voyant(s).' : 'Cible : ce voyant seul (le groupe sera créé automatiquement).'),
-        el('p', 'muted', 'Consigne verte locale : ' + (s.green ? 'allumée' : 'non allumée') + ' (hors identification).'));
-      if (blocked) add(el('p', 'warn-text', 'Allumage bloqué : un voyant du groupe n’est pas appairé ou n’a pas été vu récemment.'));
-      actions.append(
-        bigButton('Allumer le vert', '', () => runInGroup('green-on'), !api.canCommand() || blocked || s.role === 'follower'),
-        bigButton('Éteindre le vert', 'secondary', () => api.command('green-off'), s.role !== 'leader' || !api.canCommand()),
-        close);
-      const last = el('div', 'last-op');
-      const state = $('operation-state');
-      last.append(el('p', state.dataset.state === 'error' ? 'error-text' : '', state.textContent));
-      const list = el('ul');
-      for (const item of $('operation-targets').children) list.append(item.cloneNode(true));
-      last.append(list, el('p', '', 'Ces tests éteignent le rouge. « Éteindre » met les deux sorties à zéro. Les ordres ne sont pas synchronisés : vérifier chaque confirmation et l’affichage réel. Pour retrouver l’affichage d’attente, libérer le groupe.'));
-      extra.push(last);
     }
-    add(actions, ...extra);
+    add(actions);
   }
   function computeSheetKey() {
     const s = api.status, mac = current ? current.mac : '';
@@ -229,7 +221,20 @@
       return;
     }
     if (s.busy) {
-      state.textContent = 'Commande en cours ; disponibilité réévaluée ensuite.';
+      state.textContent = s.operation.rollingBack
+        ? 'Préparation partielle : annulation des séances préparées en cours.'
+        : 'Commande en cours ; disponibilité réévaluée ensuite.';
+      return;
+    }
+    if (s.operation.action === 'series-prepare' && s.operation.result === 'ok'
+        && !s.operation.running) {
+      state.textContent = 'Séance préparée sur les voyants ; elle n’a pas démarré.';
+      return;
+    }
+    if (s.operation.action === 'series-prepare' && s.operation.rollbackAttempted
+        && !s.operation.rollbackComplete) {
+      state.textContent = 'Échec de préparation : au moins une annulation n’est pas confirmée.';
+      return;
       return;
     }
     const unpaired = s.members.find(member => !member.paired);
@@ -249,8 +254,8 @@
       return;
     }
     state.textContent = s.members.length
-      ? 'Liaison et synchronisation prêtes. La discipline reste à choisir.'
-      : 'Voyant seul prêt côté liaison et horloge. La discipline reste à choisir.';
+      ? 'Liaison et synchronisation prêtes. Vous pouvez choisir une discipline.'
+      : 'Voyant seul prêt côté liaison et horloge. Vous pouvez choisir une discipline.';
   }
 
   function deviceCard(device, available) {
@@ -310,7 +315,7 @@
       renderReadiness(s, ok);
       renderNearby(s, ok);
     }
-    $('open-test').disabled = !ok;
+    $('open-session').disabled = !groupReadyForSeries(s) || !api.canCommand();
     $('open-dissolve').hidden = !(ok && s.role === 'leader');
     $('open-dissolve').disabled = !api.canCommand();
     $('drops').textContent = s ? 'Débordements de la file locale : ' + s.droppedEvents : 'Compteur de débordements indisponible.';
@@ -321,7 +326,9 @@
   }
   function update() { render(); advanceChain(); ensureDefaultGroup(); mirrorOperation(); }
 
-  $('open-test').addEventListener('click', () => openSheet('test'));
+  $('open-session').addEventListener('click', () => {
+    if (groupReadyForSeries(api.status) && api.canCommand()) location.assign('/session.html');
+  });
   $('open-dissolve').addEventListener('click', () => openSheet('dissolve'));
   document.addEventListener('prestatir-update', update);
   update();
