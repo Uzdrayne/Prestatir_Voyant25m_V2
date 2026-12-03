@@ -65,7 +65,7 @@ Conserver le fonctionnement du moteur actuel, indépendamment de son ancien méc
 - Les disciplines existantes et la partie personnalisée restent disponibles ; les durées, répétitions et réglages existants sont à préserver.
 - Le temps de rechargement est configurable et constitue la seule phase que l'utilisateur peut passer.
 - Les phases rouge et verte, ainsi que les répétitions, sont exécutées par chaque voyant.
-- À la fin normale de la série, le voyant passe au rouge et attend une réinitialisation par l'utilisateur avant une nouvelle série.
+- À la fin normale de la série, le voyant passe au rouge. L'utilisateur peut recommencer la même discipline, ce qui re-prépare les voyants et attend un nouveau clic de départ, ou revenir à l'attente selon la page de gestion du groupe.
 - Au démarrage, l'affichage d'attente souhaité est rouge et vert ensemble à faible luminosité. Une intervention est requise après un redémarrage imprévu : ne pas rejoindre automatiquement une série déjà commencée.
 - La luminosité rouge et la luminosité verte du maître s'appliquent à tous les voyants du groupe. Elles n'ont pas besoin d'être enregistrées dans la mémoire permanente de chaque voyant associé.
 
@@ -99,7 +99,7 @@ L'interface web doit rester utilisable sur un petit écran et proposer au minimu
 - état de connexion du téléphone et liste des voyants : nom, disponibilité, état de liaison et défauts ;
 - identification d'un voyant, association, libération et demande de libération ;
 - choix de la discipline, configuration personnalisée, temps de rechargement et luminosités ;
-- démarrage, passage du rechargement, arrêt et réinitialisation ;
+- démarrage, passage du rechargement, arrêt et possibilité de recommencer la même discipline sans départ automatique ;
 - affichage de la phase, du temps et des répétitions, ainsi que des actions non confirmées ;
 - avertissement explicite en cas de départ impossible, perte de liaison ou divergence d'état.
 
@@ -123,11 +123,11 @@ Téléphone -- Wi-Fi et navigateur --> voyant maître
 - Wi-Fi en point d'accès sur les voyants pour l'accès aux pages web.
 - Liaison entre ESP32 : ESP-NOW pour la découverte, l'association, les commandes, les confirmations et la mesure d'horloge. La coexistence avec le Wi-Fi et le serveur web reste à valider.
 - Identifiants de groupe et de séance, gestion exclusive de l'association et numéros de commande afin d'éviter les confusions entre groupes et les commandes périmées.
-- Synchronisation des horloges, préparation de la série, confirmations et programmation d'un départ futur ; chaque voyant gère ensuite ses échéances localement. Les ordres exceptionnels, notamment Passer et Stop, nécessitent leur propre gestion de confirmation.
+- Synchronisation des horloges, préparation de la série, confirmations et programmation d'un départ futur ; chaque voyant gère ensuite ses échéances localement. Passer et Stop disposent d'ordres et confirmations dédiés dans le prototype ; leur fiabilité temporelle et leur comportement en perte radio restent à valider sur matériel.
 - Éviter la dérive cumulative des phases : calculer et vérifier les échéances sur la durée totale de la série, plutôt que supposer qu'un départ synchronisé suffit.
 - Séparer les responsabilités : matériel LED, moteur de série, gestion du groupe et de la synchronisation, transport radio, interface web et stockage des réglages.
 
-Un premier contrôleur portable dans `src/Group/` propose un groupe temporaire de cinq voyants, l'identification et un test manuel du vert avec confirmations applicatives. Il ne lance aucune série et ne garantit aucune simultanéité. Les demandes de libération, la phase rouge de libération, le Stop de séance et la synchronisation restent à réaliser ; les commandes de test ne constituent pas leur implémentation.
+Le contrôleur portable dans `src/Group/` gère un groupe temporaire de cinq voyants, l'identification, la préparation, le départ programmé, Passer et Stop avec confirmations applicatives. Le protocole est actuellement en version 5 ; les versions précédentes sont incompatibles. Ces fonctions logicielles ne garantissent pas encore la simultanéité physique. Les demandes de libération et la phase rouge de libération restent à réaliser ; aucun essai lumineux des nouvelles commandes n'a été effectué sur matériel.
 
 Les points d'accès et le transport retenu doivent être compatibles en pratique, notamment sur le canal radio. La disponibilité d'un voyant occupé via son propre point d'accès, la portée, la charge de deux groupes, les limites de pairs et les accusés de réception doivent être vérifiés sur la version réellement utilisée par PlatformIO et sur les PCB existants. Un premier [outil de mesure](../experiments/transport_probe/README.md) compare ESP-NOW et TCP brut ; il ne valide pas encore l'interface web, l'association ou la synchronisation physique.
 
@@ -174,8 +174,8 @@ Pour la synchronisation, privilégier une mesure simultanée des sorties LED, pa
 - Procédure précise de connexion au premier voyant : nom Wi-Fi, adresse de la page, éventuel portail captif et comportement Android/iPhone.
 - Seuils et délais de détection d'une liaison perdue, de préparation, de lancement et de confirmation des commandes.
 - Gestion de deux maîtres demandant presque simultanément le même voyant, et information présentée à chacun.
-- Comportement détaillé si une libération, un Passer ou un Stop est accepté mais que la liaison se coupe avant confirmation.
-- Conduite à tenir pour une nouvelle série lorsqu'un ancien Stop n'a pas encore été confirmé et que le voyant n'est plus joignable.
+- Validation sur matériel du comportement si Passer ou Stop est accepté puis que la liaison se coupe avant confirmation, notamment le délai et la précision d'une nouvelle tentative.
+- Procédure opérateur si un voyant ne revient pas ou redémarre avant la confirmation du Stop ; dans le prototype, une nouvelle préparation reste bloquée.
 - Durée maximale des séries à couvrir, nombre d'essais de recette et méthode de mesure permettant de vérifier les 100 ms.
 - Besoin éventuel de contrôle d'accès, de chiffrement, de mise à jour firmware et d'indicateur de batterie dans une version ultérieure.
 - Avertissement visuel après une longue absence du téléphone : fonctionnalité reportée.

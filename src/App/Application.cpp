@@ -51,6 +51,10 @@ void Application::update() {
                 group_.prepareSeries(command.requestId, command.seriesConfig, command.requestId, nowMs);
             } else if (command.action == Action::SeriesStart) {
                 group_.startSeries(command.requestId, nowMs);
+            } else if (command.action == Action::SeriesSkipReload) {
+                group_.skipSeriesReload(command.requestId, nowMs);
+            } else if (command.action == Action::SeriesStop) {
+                group_.stopSeries(command.requestId, nowMs);
             } else {
                 group_.execute(command.action, command.target, command.requestId, nowMs);
             }

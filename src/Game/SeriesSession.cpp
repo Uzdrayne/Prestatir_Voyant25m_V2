@@ -85,9 +85,11 @@ bool SeriesSession::skipReload(uint32_t sessionId, uint32_t nowMs) {
 
 bool SeriesSession::stop(uint32_t sessionId, uint32_t nowMs) {
     update(nowMs);
-    if (!matches(sessionId) || !engine_.stop()) {
+    if (!matches(sessionId)) {
         return false;
     }
+    if (state_ == SeriesSessionState::Finished) return true;
+    if (!engine_.stop()) return false;
     update(nowMs);
     return true;
 }

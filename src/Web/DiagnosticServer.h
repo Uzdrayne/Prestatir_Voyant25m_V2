@@ -31,9 +31,13 @@ private:
         bool reachable[GroupController::maxMembers - 1]{};
         bool clockReady[GroupController::maxMembers - 1]{};
         GroupOperation operation;
+        SeriesConfig seriesConfig{defaultReloadMs, 7000, 10000, 1};
         uint32_t seriesSessionId = 0;
         uint32_t seriesStartAtMs = 0;
+        uint32_t seriesRemainingMs = 0;
         SeriesSessionState seriesState = SeriesSessionState::Idle;
+        SeriesState seriesPhase = SeriesState::Idle;
+        uint8_t seriesRepetition = 0;
         bool seriesPreparedConfirmed = false;
         bool seriesUncertain = false;
         MacAddress self;

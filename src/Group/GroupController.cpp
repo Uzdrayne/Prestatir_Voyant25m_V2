@@ -4,6 +4,7 @@ namespace prestatir {
 namespace {
 constexpr uint32_t retryMs = 300;
 constexpr uint32_t commandTimeoutMs = 3000;
+constexpr uint32_t stopRetryMs = 1000;
 constexpr uint32_t clockExchangeTimeoutMs = 1000;
 constexpr uint32_t clockSyncMinIntervalMs = 100;
 const MacAddress broadcast{0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
@@ -26,6 +27,8 @@ MessageType messageType(Action action) {
         case Action::SeriesPrepare: return MessageType::SeriesPrepare;
         case Action::SeriesCancel: return MessageType::SeriesCancel;
         case Action::SeriesStart: return MessageType::SeriesStart;
+        case Action::SeriesSkipReload: return MessageType::SeriesSkipReload;
+        case Action::SeriesStop: return MessageType::SeriesStop;
         default: return MessageType::Announcement;
     }
 }
@@ -123,6 +126,10 @@ void GroupController::resetMembership(uint32_t nowMs) {
     output_ = Output::Waiting;
     identifying_ = false;
     seriesPreparedConfirmed_ = false;
+    seriesUncertain_ = false;
+    seriesStopUncertain_ = false;
+    uncertainSessionId_ = 0;
+    for (auto& pending : pendingSeriesStops_) pending = PendingSeriesStop{};
 }
 
 void GroupController::update(uint32_t nowMs) {
@@ -178,6 +185,7 @@ void GroupController::update(uint32_t nowMs) {
             sendOperation(nowMs);
         }
     }
+    if (!operation_.running) retryPendingSeriesStops(nowMs);
 }
 
 bool GroupController::memberReachable(const GroupMember& member, uint32_t nowMs) const {
@@ -205,7 +213,8 @@ void GroupController::execute(Action action, const MacAddress& target, uint32_t 
         return;
     }
     if (action == Action::SeriesPrepare || action == Action::SeriesCancel
-        || action == Action::SeriesStart) {
+        || action == Action::SeriesStart || action == Action::SeriesSkipReload
+        || action == Action::SeriesStop) {
         operation_.result = Result::Invalid;
         return;
     }
@@ -366,6 +375,7 @@ void GroupController::prepareSeries(uint32_t sessionId, const SeriesConfig& conf
         return;
     }
     seriesPreparedConfirmed_ = false;
+    uncertainSessionId_ = sessionId;
     output_ = Output::Waiting;
     identifying_ = false;
 
@@ -426,6 +436,7 @@ void GroupController::startSeries(uint32_t requestId, uint32_t nowMs) {
         return;
     }
     seriesPreparedConfirmed_ = false;
+    uncertainSessionId_ = operation_.sessionId;
     output_ = Output::Waiting;
     identifying_ = false;
     auto& local = operation_.targets[operation_.count++];
@@ -469,7 +480,107 @@ void GroupController::cancelSeries(uint32_t sessionId, uint32_t requestId, uint3
         return;
     }
     seriesPreparedConfirmed_ = false;
+    uncertainSessionId_ = 0;
 
+    auto& local = operation_.targets[operation_.count++];
+    local.mac = self_;
+    local.boot = boot_;
+    local.confirmation = Confirmation::Confirmed;
+    for (const auto& member : members_) {
+        if (member.used) {
+            auto& target = operation_.targets[operation_.count++];
+            target.mac = member.mac;
+            target.boot = member.boot;
+        }
+    }
+    operation_.running = true;
+    sendOperation(nowMs);
+    finishOperation(nowMs);
+}
+
+void GroupController::skipSeriesReload(uint32_t requestId, uint32_t nowMs) {
+    operation_ = GroupOperation{};
+    operation_.requestId = requestId;
+    operation_.action = Action::SeriesSkipReload;
+    operation_.sequence = nextSequence();
+    operation_.group = group_;
+    operation_.sessionId = seriesSession_.sessionId();
+    operation_.startedMs = nowMs;
+
+    if (seriesUncertain_) {
+        operation_.result = Result::Unavailable;
+        return;
+    }
+    if (role_ != Role::Leader) {
+        operation_.result = Result::NotMember;
+        return;
+    }
+    if (operation_.sessionId == 0 || seriesSession_.state() != SeriesSessionState::Running
+        || seriesSession_.engine().state() != SeriesState::Reloading) {
+        operation_.result = Result::Busy;
+        return;
+    }
+    for (const auto& member : members_) {
+        if (member.used && (!member.paired || !memberReachable(member, nowMs))) {
+            operation_.result = Result::Unavailable;
+            return;
+        }
+    }
+    if (!seriesSession_.skipReload(operation_.sessionId, nowMs)) {
+        operation_.result = Result::Busy;
+        return;
+    }
+
+    uncertainSessionId_ = operation_.sessionId;
+    auto& local = operation_.targets[operation_.count++];
+    local.mac = self_;
+    local.boot = boot_;
+    local.confirmation = Confirmation::Confirmed;
+    for (const auto& member : members_) {
+        if (member.used) {
+            auto& target = operation_.targets[operation_.count++];
+            target.mac = member.mac;
+            target.boot = member.boot;
+        }
+    }
+    operation_.running = true;
+    sendOperation(nowMs);
+    finishOperation(nowMs);
+}
+
+void GroupController::stopSeries(uint32_t requestId, uint32_t nowMs) {
+    operation_ = GroupOperation{};
+    operation_.requestId = requestId;
+    operation_.action = Action::SeriesStop;
+    operation_.sequence = nextSequence();
+    operation_.group = group_;
+    operation_.sessionId = seriesSession_.sessionId();
+    if (operation_.sessionId == 0) operation_.sessionId = uncertainSessionId_;
+    operation_.startedMs = nowMs;
+
+    if (role_ != Role::Leader) {
+        operation_.result = Result::NotMember;
+        return;
+    }
+    if (operation_.sessionId == 0) {
+        operation_.result = Result::Busy;
+        return;
+    }
+    if (seriesSession_.state() == SeriesSessionState::Running
+        || seriesSession_.state() == SeriesSessionState::Scheduled) {
+        if (!seriesSession_.stop(operation_.sessionId, nowMs)) {
+            operation_.result = Result::Busy;
+            return;
+        }
+    } else if (seriesSession_.state() != SeriesSessionState::Finished
+               && seriesSession_.state() != SeriesSessionState::Idle) {
+        operation_.result = Result::Busy;
+        return;
+    }
+
+    seriesPreparedConfirmed_ = false;
+    output_ = Output::Waiting;
+    identifying_ = false;
     auto& local = operation_.targets[operation_.count++];
     local.mac = self_;
     local.boot = boot_;
@@ -561,7 +672,9 @@ void GroupController::sendOperation(uint32_t nowMs) {
         message.sequence = operation_.sequence;
         message.owner = self_;
         if (operation_.action == Action::SeriesPrepare || operation_.action == Action::SeriesCancel
-            || operation_.action == Action::SeriesStart) {
+            || operation_.action == Action::SeriesStart
+            || operation_.action == Action::SeriesSkipReload
+            || operation_.action == Action::SeriesStop) {
             message.sessionId = operation_.sessionId;
         }
         if (operation_.action == Action::SeriesStart && !operation_.rollingBack) {
@@ -611,12 +724,59 @@ void GroupController::finishOperation(uint32_t nowMs) {
         operation_.running = false;
         operation_.rollingBack = false;
         operation_.rollbackComplete = complete;
-        if (!complete) seriesUncertain_ = true;
+        if (!complete) {
+            seriesUncertain_ = true;
+            uncertainSessionId_ = operation_.sessionId;
+        } else {
+            uncertainSessionId_ = 0;
+        }
         return;
     }
 
     for (size_t i = 0; i < operation_.count; ++i) {
         if (operation_.targets[i].confirmation == Confirmation::Pending) return;
+    }
+    if (operation_.action == Action::SeriesSkipReload) {
+        operation_.running = false;
+        for (size_t i = 0; i < operation_.count; ++i) {
+            const auto& target = operation_.targets[i];
+            if (target.confirmation != Confirmation::Confirmed) {
+                operation_.result = target.result;
+                seriesUncertain_ = true;
+                uncertainSessionId_ = operation_.sessionId;
+                break;
+            }
+        }
+        return;
+    }
+    if (operation_.action == Action::SeriesStop) {
+        operation_.running = false;
+        clearPendingSeriesStops(operation_.sessionId);
+        bool confirmed = true;
+        for (size_t i = 0; i < operation_.count; ++i) {
+            auto& target = operation_.targets[i];
+            if (target.confirmation == Confirmation::Confirmed) continue;
+            confirmed = false;
+            operation_.result = target.result;
+            if (target.confirmation != Confirmation::Unconfirmed || i == 0) continue;
+            for (auto& pending : pendingSeriesStops_) {
+                if (!pending.used) {
+                    pending.mac = target.mac;
+                    pending.boot = target.boot;
+                    pending.group = operation_.group;
+                    pending.sessionId = operation_.sessionId;
+                    pending.sequence = operation_.sequence;
+                    pending.lastSendMs = nowMs;
+                    pending.used = true;
+                    break;
+                }
+            }
+        }
+        seriesStopUncertain_ = !confirmed;
+        seriesUncertain_ = !confirmed;
+        if (confirmed) uncertainSessionId_ = 0;
+        else uncertainSessionId_ = operation_.sessionId;
+        return;
     }
     if (operation_.action == Action::SeriesPrepare || operation_.action == Action::SeriesStart) {
         for (size_t i = 0; i < operation_.count; ++i) {
@@ -650,6 +810,7 @@ void GroupController::finishOperation(uint32_t nowMs) {
 
 void GroupController::startSeriesRollback(uint32_t nowMs) {
     seriesPreparedConfirmed_ = false;
+    uncertainSessionId_ = operation_.sessionId;
     operation_.rollbackAttempted = true;
     operation_.rollingBack = true;
     operation_.rollbackComplete = false;
@@ -680,6 +841,67 @@ void GroupController::startSeriesRollback(uint32_t nowMs) {
     finishOperation(nowMs);
 }
 
+void GroupController::clearPendingSeriesStops(uint32_t sessionId) {
+    for (auto& pending : pendingSeriesStops_) {
+        if (pending.used && (sessionId == 0 || pending.sessionId == sessionId)) {
+            pending = PendingSeriesStop{};
+        }
+    }
+}
+
+void GroupController::retryPendingSeriesStops(uint32_t nowMs) {
+    if (!seriesStopUncertain_) return;
+    for (auto& pending : pendingSeriesStops_) {
+        if (!pending.used || nowMs - pending.lastSendMs < stopRetryMs) continue;
+        const auto* member = findMember(pending.mac);
+        if (!member || !member->paired || member->boot != pending.boot
+            || !memberReachable(*member, nowMs)) continue;
+
+        GroupMessage message;
+        message.type = MessageType::SeriesStop;
+        message.targetBoot = pending.boot;
+        message.group = pending.group;
+        message.sequence = pending.sequence;
+        message.owner = self_;
+        message.sessionId = pending.sessionId;
+        transmit(pending.mac, message);
+        pending.lastSendMs = nowMs;
+    }
+}
+
+void GroupController::resolvePendingSeriesStop(const MacAddress& source,
+                                              const GroupMessage& message, Result result) {
+    for (auto& pending : pendingSeriesStops_) {
+        if (!pending.used || pending.mac != source || pending.boot != message.boot
+            || pending.group != message.group || pending.sequence != message.sequence) continue;
+
+        const uint32_t sessionId = pending.sessionId;
+        pending = PendingSeriesStop{};
+        if (operation_.action != Action::SeriesStop || operation_.sequence != message.sequence
+            || operation_.sessionId != sessionId) return;
+
+        for (size_t i = 0; i < operation_.count; ++i) {
+            auto& target = operation_.targets[i];
+            if (target.mac != source || target.boot != message.boot
+                || target.confirmation != Confirmation::Unconfirmed) continue;
+            target.result = result;
+            target.confirmation = result == Result::Ok
+                ? Confirmation::Confirmed : Confirmation::Rejected;
+            break;
+        }
+
+        if (result != Result::Ok) return;
+        for (size_t i = 0; i < operation_.count; ++i) {
+            if (operation_.targets[i].confirmation != Confirmation::Confirmed) return;
+        }
+        operation_.result = Result::Ok;
+        seriesStopUncertain_ = false;
+        seriesUncertain_ = false;
+        uncertainSessionId_ = 0;
+        return;
+    }
+}
+
 Result GroupController::applyRequest(const MacAddress& source, const GroupMessage& message, uint32_t nowMs) {
     const bool ownLeader = role_ == Role::Follower && owner_ == source
         && leaderBoot_ == message.boot && group_ == message.group;
@@ -690,6 +912,8 @@ Result GroupController::applyRequest(const MacAddress& source, const GroupMessag
         && message.type != MessageType::SeriesPrepare
         && message.type != MessageType::SeriesStart
         && message.type != MessageType::SeriesCancel
+        && message.type != MessageType::SeriesSkipReload
+        && message.type != MessageType::SeriesStop
         && message.type != MessageType::ClockSyncRequest) {
         seriesSession_.reset(seriesSession_.sessionId(), nowMs);
     }
@@ -697,6 +921,8 @@ Result GroupController::applyRequest(const MacAddress& source, const GroupMessag
         && message.type != MessageType::SeriesPrepare
         && message.type != MessageType::SeriesStart
         && message.type != MessageType::SeriesCancel
+        && message.type != MessageType::SeriesSkipReload
+        && message.type != MessageType::SeriesStop
         && message.type != MessageType::ClockSyncRequest) {
         return Result::Busy;
     }
@@ -757,6 +983,32 @@ Result GroupController::applyRequest(const MacAddress& source, const GroupMessag
         if (!seriesSession_.schedule(message.sessionId, nowMs, message.startAtMs)) {
             return Result::Busy;
         }
+        output_ = Output::Waiting;
+        identifying_ = false;
+        lastLeaderMs_ = nowMs;
+        return Result::Ok;
+    }
+    if (message.type == MessageType::SeriesSkipReload) {
+        if (!ownLeader) {
+            return Result::NotMember;
+        }
+        if (!seriesSession_.skipReload(message.sessionId, nowMs)) {
+            return Result::Busy;
+        }
+        lastLeaderMs_ = nowMs;
+        return Result::Ok;
+    }
+    if (message.type == MessageType::SeriesStop) {
+        if (!ownLeader) {
+            return Result::NotMember;
+        }
+        const auto state = seriesSession_.state();
+        const bool stopped = state == SeriesSessionState::Idle
+            || state == SeriesSessionState::Finished
+            || (state == SeriesSessionState::Prepared
+                ? seriesSession_.cancel(message.sessionId, nowMs)
+                : seriesSession_.stop(message.sessionId, nowMs));
+        if (!stopped) return Result::Busy;
         output_ = Output::Waiting;
         identifying_ = false;
         lastLeaderMs_ = nowMs;
@@ -838,20 +1090,21 @@ void GroupController::receive(const MacAddress& source, const GroupMessage& mess
         if (operation_.running && nowMs - operation_.startedMs >= operationTimeoutMs(operation_)) {
             update(nowMs);
         }
-        if (!operation_.running || message.sequence != operation_.sequence || message.group != operation_.group) {
-            return;
-        }
-        for (size_t i = 0; i < operation_.count; ++i) {
-            const auto& target = operation_.targets[i];
-            const Confirmation confirmation = operation_.rollingBack
-                ? target.rollbackConfirmation : target.confirmation;
-            if (target.mac == source && target.boot == message.boot
-                && confirmation == Confirmation::Pending) {
-                applyAck(i, static_cast<Result>(message.value));
-                finishOperation(nowMs);
-                return;
+        if (operation_.running && message.sequence == operation_.sequence
+            && message.group == operation_.group) {
+            for (size_t i = 0; i < operation_.count; ++i) {
+                const auto& target = operation_.targets[i];
+                const Confirmation confirmation = operation_.rollingBack
+                    ? target.rollbackConfirmation : target.confirmation;
+                if (target.mac == source && target.boot == message.boot
+                    && confirmation == Confirmation::Pending) {
+                    applyAck(i, static_cast<Result>(message.value));
+                    finishOperation(nowMs);
+                    return;
+                }
             }
         }
+        resolvePendingSeriesStop(source, message, static_cast<Result>(message.value));
         return;
     }
     if (message.sequence == 0 || message.owner != source) {

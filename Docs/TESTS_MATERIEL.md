@@ -2,9 +2,9 @@
 
 ## Objectif et état actuel
 
-Ce plan décrit la recette sur cartes physiques, à réaliser après flash du firmware contenant la page [Séance](../web/session.html). Les derniers changements ont été compilés, mais pas flashés ni validés sur voyants.
+Ce plan décrit la recette sur cartes physiques, à réaliser après flash du firmware contenant les pages [Séance](../web/session.html) et [Jeu](../web/game.html). Les derniers changements ont été compilés, mais pas flashés ni validés sur voyants.
 
-La version actuelle permet de créer un groupe, vérifier l'appairage/la liaison/la synchronisation, choisir une discipline, préparer la configuration et demander un départ synchronisé. **Le départ et le pilotage des LED n'ont pas été validés sur cartes.** Les essais ci-dessous sont à réaliser lorsque les voyants seront disponibles.
+Le firmware inclut le parcours groupe → sélection/préparation → jeu, ainsi que les commandes Passer, Stop et Recommencer. Tous les voyants du groupe doivent être flashés avec le même firmware v5. **Aucune de ces fonctions de jeu ni le pilotage des LED n'ont été validés sur cartes.** Les essais ci-dessous sont à réaliser lorsque les voyants seront disponibles.
 
 Tous les essais se font sur table ou dans une zone contrôlée, sans arme ni munition. Une confirmation logicielle n'est pas une preuve du comportement lumineux ou temporel.
 
@@ -20,12 +20,12 @@ Tous les essais se font sur table ou dans une zone contrôlée, sans arme ni mun
 
 ### M-01 — Démarrage et ressources embarquées
 
-1. Flasher la même version sur le maître et le membre.
+1. Flasher la même version v5 sur le maître et le membre.
 2. Connecter le téléphone au Wi-Fi du maître et ouvrir `http://192.168.4.1/`.
 3. Vérifier la page du groupe, la connexion WebSocket et la liste des voyants à proximité.
-4. Depuis le maître, ouvrir directement `/session.html`, puis revenir à la page d'accueil.
+4. Depuis le maître, ouvrir directement `/session.html`, puis `/game.html`, et revenir à la page d'accueil.
 
-**Attendu :** les pages et scripts sont servis par le voyant ; le membre apparaît comme compatible. Aucun fichier ne dépend d'Internet.
+**Attendu :** les pages et scripts sont servis par le voyant ; le membre v5 apparaît comme compatible et un voyant v4 est signalé incompatible. Aucun fichier ne dépend d'Internet.
 
 ### M-02 — Ordre des étapes et disponibilité du groupe
 
@@ -33,7 +33,7 @@ Tous les essais se font sur table ou dans une zone contrôlée, sans arme ni mun
 2. Attendre la création du groupe maître, appairer le membre depuis « À proximité » et vérifier son état.
 3. Attendre les mesures d'horloge nécessaires.
 4. Vérifier que le bouton reste désactivé si le membre est injoignable, non appairé ou pas encore synchronisé.
-5. Une fois tous les états prêts, ouvrir la page de séance depuis le bouton du bas.
+5. Une fois tous les états prêts, ouvrir la page de sélection depuis le bouton du bas.
 
 **Attendu :** la discipline ne peut être choisie qu'après la préparation du groupe ; l'écran de séance explique explicitement tout état qui bloque.
 
@@ -54,7 +54,7 @@ Tous les essais se font sur table ou dans une zone contrôlée, sans arme ni mun
 4. Vérifier dans l'état détaillé que le maître et chaque membre ont confirmé.
 5. Observer les sorties LED pendant l'opération et après la confirmation.
 
-**Attendu :** chaque voyant confirme la même configuration ; la préparation ne démarre pas la série. La page passe à l'étape suivante dès que toutes les confirmations OK sont reçues, sans attendre la limite de 10 s. Elle annule une éventuelle consigne manuelle de vert et doit revenir à l'attente, sans enchaîner les phases de la série. Le bouton de nouvelle préparation est bloqué tant que cette séance reste préparée.
+**Attendu :** chaque voyant confirme la même configuration ; la préparation ne démarre pas la série. La page Jeu s'ouvre dès que toutes les confirmations OK sont reçues, sans attendre la limite de 10 s. Elle annule une éventuelle consigne manuelle de vert et doit revenir à l'attente, sans enchaîner les phases de la série. La page Jeu affiche la durée de rechargement prévue sans lancer son compte à rebours ; celui-ci reste arrêté tant que l'utilisateur n'a pas cliqué sur « Lancer la partie » et confirmé.
 
 ### M-05 — Perte de liaison avant préparation
 
@@ -86,21 +86,22 @@ Cet essai peut laisser le membre dans un état incertain. Le réaliser seulement
 
 1. Refaire M-01 à M-04 avec un téléphone Android, puis iPhone si disponible.
 2. Ouvrir le portail captif automatiquement et aussi en saisissant `http://192.168.4.1/`.
-3. Vérifier la navigation groupe ↔ séance, la lisibilité des contrôles, les dialogues, le défilement et l'usage en fenêtre captive.
+3. Vérifier la navigation groupe ↔ sélection ↔ jeu, la lisibilité des contrôles, les dialogues, le défilement et l'usage en fenêtre captive.
 
 **Attendu :** pas de débordement horizontal ; les commandes restent accessibles et leurs états ne sont pas masqués par la barre fixe ou le clavier mobile.
 
 ## Essais du départ coordonné et du moteur LED
 
-À exécuter uniquement après les essais de préparation, sur les voyants disponibles et en environnement contrôlé. Les commandes Passer, Stop et reset ne sont pas encore disponibles.
+À exécuter uniquement après les essais de préparation, sur les voyants disponibles et en environnement contrôlé.
 
 ### M-09 — Départ coordonné et chronométrage
 
 1. Vérifier qu'un départ est impossible sans préparation confirmée et horloges qualifiées.
-2. Préparer une configuration courte sur deux voyants à courte distance, puis utiliser « Programmer le départ » et confirmer.
-3. Mesurer les transitions lumineuses des deux cartes avec photodiodes et oscilloscope/logiqueur, ou un dispositif équivalent suffisamment rapide. Une vidéo ordinaire ne suffit pas à valider un écart de l'ordre de 100 ms.
-4. Mesurer séparément le délai de rechargement, les durées rouge/vert, le nombre de répétitions et l'écart de départ entre cartes.
-5. Répéter plusieurs fois, puis augmenter progressivement la distance et ajouter les obstacles représentatifs.
+2. Préparer une configuration sur deux voyants à courte distance et vérifier que la page Jeu reste en attente sans clic.
+3. Vérifier que le compte à rebours de rechargement n'a pas commencé ; utiliser « Lancer la partie » et confirmer.
+4. Mesurer les transitions lumineuses des deux cartes avec photodiodes et oscilloscope/logiqueur, ou un dispositif équivalent suffisamment rapide. Une vidéo ordinaire ne suffit pas à valider un écart de l'ordre de 100 ms.
+5. Mesurer séparément la marge de synchronisation, le rechargement à partir de son échéance, les durées rouge/vert, le nombre de répétitions et l'écart de départ entre cartes.
+6. Répéter plusieurs fois, puis augmenter progressivement la distance et ajouter les obstacles représentatifs.
 
 **Attendu :** les transitions sont dans les tolérances définies par le cahier des charges ; les mesures et la méthode d'instrumentation sont consignées. Le délai provisoire de départ est de 3 s et devra être vérifié sur matériel.
 
@@ -110,22 +111,24 @@ Sur table, avec accès physique aux deux voyants :
 
 1. Préparer une séance puis provoquer une perte radio pendant la demande de départ.
 2. Relever les confirmations individuelles de départ et d'annulation ; si l'annulation est confirmée, vérifier que les deux voyants ne démarrent pas.
-3. Répéter en empêchant une confirmation d'annulation. Vérifier que l'interface indique l'état incertain et bloque les nouvelles commandes.
-4. Arrêter les essais et vérifier physiquement tous les voyants avant de redémarrer le maître. Un redémarrage du maître ne prouve pas l'état des membres.
+3. Répéter en empêchant une confirmation d'annulation. Vérifier que l'interface indique l'état incertain et bloque les nouvelles opérations, sauf Stop.
+4. Utiliser Stop et vérifier que les membres joignables passent au rouge. Si un membre reste absent, ne pas redémarrer la série ; attendre son retour et la nouvelle tentative, puis vérifier les confirmations.
+5. Si le membre ne revient pas ou a redémarré, arrêter les essais et vérifier physiquement tous les voyants. Un redémarrage du maître ne prouve pas l'état des membres.
 
 **Attendu :** aucune confirmation manquante n'est présentée comme une réussite ; un membre peut rester programmé si l'annulation ne lui parvient pas.
 
-### M-10 — Commandes et incidents pendant une série
+### M-10 — Passer, Stop et Recommencer
 
-Après implémentation de ces commandes :
+1. Pendant le rechargement, choisir Passer et confirmer. Vérifier les accusés individuels et mesurer le passage en phase rouge.
+2. Déconnecter un membre **avant** de demander Passer. Vérifier que le bouton est bloqué et que le calendrier initial de chaque voyant continue.
+3. Rétablir la liaison, puis refaire Passer. Couper un membre pendant l'envoi et vérifier l'état incertain et le blocage des nouvelles commandes.
+4. Utiliser Stop pendant une partie ; vérifier que le maître et les membres passent au rouge et que chacun confirme.
+5. Couper un membre au moment de Stop. Vérifier que les joignables passent au rouge, que le membre absent est signalé et que le redémarrage reste bloqué.
+6. Rallumer/rétablir le membre sans le redémarrer. Vérifier que le maître renvoie Stop et ne débloque la préparation qu'après confirmation.
+7. Depuis une partie terminée par Stop ou naturellement, choisir Recommencer. Vérifier la re-préparation de la même configuration, sans compte à rebours ni départ automatique. Un nouveau clic explicite doit rester nécessaire.
+8. Refaire les cas de perte/reconnexion en conservant la page Jeu ouverte, puis la recharger ; vérifier qu'aucun ordre n'est émis automatiquement.
 
-- tester Passer, Stop et reset, avec confirmations individuelles ;
-- couper un membre avant le départ, puis après le départ ;
-- interrompre puis rétablir la liaison et vérifier qu'aucune reprise non demandée ne se produit ;
-- redémarrer un voyant et contrôler le traitement de l'ancienne séance ;
-- vérifier qu'un ordre retardé ou appartenant à une autre séance ne modifie pas la série courante.
-
-**Attendu :** chaque état inconnu ou partiellement confirmé est affiché par voyant ; aucun membre ne repart implicitement après une reconnexion ou un redémarrage.
+**Attendu :** Passer est bloqué si un voyant est déjà injoignable. Les confirmations manquantes de Passer ou Stop restent explicites ; un Stop non confirmé est retenté au retour du voyant et empêche Recommencer jusqu'à résolution. Recommencer prépare uniquement la configuration précédente, sans démarrer la série.
 
 ### M-11 — Taille du groupe et environnement
 

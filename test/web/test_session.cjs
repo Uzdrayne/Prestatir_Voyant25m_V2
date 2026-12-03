@@ -31,60 +31,59 @@ function harness() {
   const commands = [];
   const status = {
     discoveryReady: true, role: 'leader', busy: false,
-    series: {state: 'prepared', sessionId: 7, preparedConfirmed: true, uncertain: false},
+    series: {state: 'idle', sessionId: 0, preparedConfirmed: false, uncertain: false},
     members: [{mac: 'AA:BB:CC:DD:EE:FF', paired: true, reachable: true, clockReady: true}],
-    operation: {action: 'series-prepare', result: 'ok', running: false}
+    operation: {action: 'create', result: 'ok', running: false}
   };
   const api = {status, canCommand: () => !status.busy && !status.series.uncertain,
     name: () => 'Voyant', command: (...args) => commands.push(args)};
+  const redirects = [];
   const fetch = async () => ({ok: true, json: async () => ({
     defaultReloadMs: 60000,
     presets: [{id: 1, name: 'Test', redMs: 1000, greenMs: 1000, repetitions: 1}]
   })});
   const code = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'session.js'), 'utf8');
-  vm.runInNewContext(code, {window: {prestatir: api}, document, fetch, console});
-  return {status, commands, node: id => document.getElementById(id), update: () => listeners['prestatir-update']()};
+  vm.runInNewContext(code, {
+    window: {prestatir: api, location: {replace: path => redirects.push(path)}},
+    document, fetch, console
+  });
+  return {
+    status, commands, redirects, node: id => document.getElementById(id),
+    update: () => listeners['prestatir-update']()
+  };
 }
 
-test('start requires a confirmed preparation and rechecks readiness on confirmation', () => {
+test('confirmed preparation opens the game page without starting the series', () => {
   const h = harness();
-  assert.equal(h.node('start-session').disabled, false);
-  h.node('start-session').click();
-  assert.equal(h.node('start-confirmation').open, true);
-  h.status.members[0].clockReady = false;
-  h.update();
-  h.node('confirm-start').click();
-  assert.equal(h.commands.length, 0);
-  h.status.members[0].clockReady = true;
-  h.update();
-  h.node('start-session').click();
-  h.node('confirm-start').click();
-  assert.equal(h.commands.length, 1);
-  assert.equal(h.commands[0][0], 'series-start');
-});
-
-test('an uncertain cancellation remains visible and blocks starting', () => {
-  const h = harness();
-  h.status.series.uncertain = true;
-  h.status.series.state = 'idle';
-  h.update();
-  assert.equal(h.node('start-session').disabled, true);
-  assert.match(h.node('start-status').textContent, /non confirmée/);
-  assert.equal(h.node('prepare-session').disabled, true);
-});
-
-test('preparation and member readiness are required before scheduling', () => {
-  const h = harness();
-  h.status.series.preparedConfirmed = false;
-  h.update();
-  assert.equal(h.node('start-session').disabled, true);
+  h.status.series.state = 'prepared';
+  h.status.series.sessionId = 7;
   h.status.series.preparedConfirmed = true;
+  h.update();
+  h.update();
+  assert.deepEqual(h.redirects, ['/game.html']);
+  assert.equal(h.commands.length, 0);
+});
+
+test('discipline preparation requires explicit confirmation', async () => {
+  const h = harness();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.node('prepare-session').disabled, false);
+  h.node('prepare-session').click();
+  assert.equal(h.node('prepare-confirmation').open, true);
+  assert.equal(h.commands.length, 0);
+  h.node('confirm-prepare').click();
+  assert.equal(h.commands.length, 1);
+  assert.equal(h.commands[0][0], 'series-prepare');
+  assert.equal(h.commands[0][2].reloadMs, 60000);
+});
+
+test('discipline selection stays blocked while a group member is not ready', () => {
+  const h = harness();
   h.status.members[0].reachable = false;
   h.update();
-  assert.equal(h.node('start-session').disabled, true);
+  assert.equal(h.node('prepare-session').disabled, true);
   h.status.members[0].reachable = true;
   h.status.series.state = 'scheduled';
   h.update();
-  assert.equal(h.node('start-session').disabled, true);
-  assert.match(h.node('start-status').textContent, /programmé/);
+  assert.equal(h.node('prepare-session').disabled, true);
 });

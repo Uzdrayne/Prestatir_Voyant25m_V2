@@ -258,7 +258,8 @@ void DiagnosticServer::handleMessage(Session& session) {
     bool known = false;
     for (Action action : {Action::Create, Action::Pair, Action::Unpair, Action::Identify,
                           Action::GreenOn, Action::GreenOff, Action::Dissolve,
-                          Action::SeriesPrepare, Action::SeriesStart}) {
+                          Action::SeriesPrepare, Action::SeriesStart,
+                          Action::SeriesSkipReload, Action::SeriesStop}) {
         if (strcmp(name, actionName(action)) == 0) {
             command.action = action;
             known = true;
@@ -306,7 +307,13 @@ bool DiagnosticServer::changed(const Snapshot& a, const Snapshot& b) const {
     if (a.self != b.self || a.owner != b.owner || a.role != b.role || a.group != b.group
         || a.boot != b.boot || a.droppedEvents != b.droppedEvents || a.green != b.green || a.busy != b.busy
         || a.seriesSessionId != b.seriesSessionId || a.seriesStartAtMs != b.seriesStartAtMs
-        || a.seriesState != b.seriesState || a.seriesPreparedConfirmed != b.seriesPreparedConfirmed
+        || a.seriesState != b.seriesState || a.seriesPhase != b.seriesPhase
+        || a.seriesConfig.reloadMs != b.seriesConfig.reloadMs
+        || a.seriesConfig.redMs != b.seriesConfig.redMs
+        || a.seriesConfig.greenMs != b.seriesConfig.greenMs
+        || a.seriesConfig.repetitions != b.seriesConfig.repetitions
+        || a.seriesRepetition != b.seriesRepetition
+        || a.seriesPreparedConfirmed != b.seriesPreparedConfirmed
         || a.seriesUncertain != b.seriesUncertain) return true;
     for (size_t i = 0; i < GroupController::maxPeers; ++i) {
         const auto& x = a.devices[i];

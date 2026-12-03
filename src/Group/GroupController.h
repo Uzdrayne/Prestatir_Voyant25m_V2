@@ -20,16 +20,17 @@ struct MacAddress {
 enum class Role : uint8_t { Free, Leader, Follower };
 enum class MessageType : uint8_t {
     Announcement, Pair, Release, Identify, GreenOn, GreenOff, Ack,
-    SeriesPrepare, SeriesCancel, ClockSyncRequest, ClockSyncReply, SeriesStart
+    SeriesPrepare, SeriesCancel, ClockSyncRequest, ClockSyncReply, SeriesStart,
+    SeriesSkipReload, SeriesStop
 };
 enum class Action : uint8_t {
     Create, Pair, Unpair, Identify, GreenOn, GreenOff, Dissolve, SeriesPrepare, SeriesCancel,
-    SeriesStart
+    SeriesStart, SeriesSkipReload, SeriesStop
 };
 enum class Result : uint8_t { Ok, Busy, NotMember, Unavailable, Full, Stale, Invalid, Timeout };
 enum class Confirmation : uint8_t { Pending, Confirmed, Rejected, Unconfirmed };
 
-constexpr uint8_t groupProtocolVersion = 4;
+constexpr uint8_t groupProtocolVersion = 5;
 
 struct GroupMessage {
     MessageType type = MessageType::Announcement;
@@ -130,6 +131,8 @@ public:
                        uint32_t requestId, uint32_t nowMs);
     void startSeries(uint32_t requestId, uint32_t nowMs);
     void cancelSeries(uint32_t sessionId, uint32_t requestId, uint32_t nowMs);
+    void skipSeriesReload(uint32_t requestId, uint32_t nowMs);
+    void stopSeries(uint32_t requestId, uint32_t nowMs);
     bool synchronizeClocks(uint32_t nowMs);
     bool clockQuality(const MacAddress& member, uint32_t nowMs, uint32_t maxAgeMs,
                       uint32_t maxRoundTripMs, uint32_t maxUncertaintyMs,
@@ -159,6 +162,15 @@ private:
         Result result = Result::Ok;
         bool used = false;
     };
+    struct PendingSeriesStop {
+        MacAddress mac;
+        uint32_t boot = 0;
+        uint32_t group = 0;
+        uint32_t sessionId = 0;
+        uint32_t sequence = 0;
+        uint32_t lastSendMs = 0;
+        bool used = false;
+    };
 
     GroupPeer* findPeer(const MacAddress& mac);
     GroupMember* findMember(const MacAddress& mac);
@@ -168,6 +180,10 @@ private:
     void finishOperation(uint32_t nowMs);
     void startSeriesRollback(uint32_t nowMs);
     void applyAck(size_t index, Result result);
+    void retryPendingSeriesStops(uint32_t nowMs);
+    void resolvePendingSeriesStop(const MacAddress& source, const GroupMessage& message,
+                                  Result result);
+    void clearPendingSeriesStops(uint32_t sessionId);
     Result applyRequest(const MacAddress& source, const GroupMessage& message, uint32_t nowMs);
     void resetMembership(uint32_t nowMs);
     uint32_t nextSequence();
@@ -183,16 +199,19 @@ private:
     uint32_t lastLeaderMs_ = 0;
     uint32_t lastClockSyncMs_ = 0;
     uint32_t identifyStartedMs_ = 0;
+    uint32_t uncertainSessionId_ = 0;
     SeriesSession seriesSession_;
     bool identifying_ = false;
     bool clockSyncStarted_ = false;
     bool seriesPreparedConfirmed_ = false;
     bool seriesUncertain_ = false;
+    bool seriesStopUncertain_ = false;
     Role role_ = Role::Free;
     Output output_ = Output::Waiting;
     GroupPeer peers_[maxPeers]{};
     GroupMember members_[maxMembers - 1]{};
     Receipt receipts_[maxPeers]{};
+    PendingSeriesStop pendingSeriesStops_[maxMembers - 1]{};
     GroupOperation operation_;
 };
 

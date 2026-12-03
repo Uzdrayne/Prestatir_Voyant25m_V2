@@ -48,6 +48,9 @@ void encodeGroupMessage(const GroupMessage& message, uint8_t* data) {
     } else if (message.type == MessageType::SeriesStart) {
         write32(data + 30, message.sessionId);
         write32(data + 34, message.startAtMs);
+    } else if (message.type == MessageType::SeriesSkipReload
+               || message.type == MessageType::SeriesStop) {
+        write32(data + 30, message.sessionId);
     } else if (message.type == MessageType::ClockSyncRequest) {
         write32(data + 30, message.clockT1Ms);
     } else if (message.type == MessageType::ClockSyncReply) {
@@ -60,9 +63,11 @@ void encodeGroupMessage(const GroupMessage& message, uint8_t* data) {
 
 bool decodeGroupMessage(const uint8_t* data, size_t size, GroupMessage& message) {
     if (size != groupPacketSize || memcmp(data, magic, sizeof(magic)) != 0
-        || (data[4] != 3 && data[4] != groupProtocolVersion)
+        || (data[4] != 3 && data[4] != 4 && data[4] != groupProtocolVersion)
         || data[5] > static_cast<uint8_t>(data[4] == 3
-            ? MessageType::ClockSyncReply : MessageType::SeriesStart) || data[7] != 0
+            ? MessageType::ClockSyncReply
+            : data[4] == 4 ? MessageType::SeriesStart : MessageType::SeriesStop)
+        || data[7] != 0
         || data[47] != 0 || data[48] != 0 || data[49] != 0) {
         return false;
     }
@@ -98,6 +103,13 @@ bool decodeGroupMessage(const uint8_t* data, size_t size, GroupMessage& message)
             && message.boot != 0 && message.value == 0 && message.sessionId != 0
             && message.sequence != 0 && message.group != 0
             && read32(data + 38) == 0 && read32(data + 42) == 0 && data[46] == 0;
+    }
+    if (message.type == MessageType::SeriesSkipReload || message.type == MessageType::SeriesStop) {
+        message.sessionId = read32(data + 30);
+        return message.protocolVersion == groupProtocolVersion && message.boot != 0
+            && message.value == 0 && message.sessionId != 0 && message.sequence != 0
+            && message.group != 0 && read32(data + 34) == 0 && read32(data + 38) == 0
+            && read32(data + 42) == 0 && data[46] == 0;
     }
     if (message.type == MessageType::ClockSyncRequest) {
         message.clockT1Ms = read32(data + 30);
@@ -156,6 +168,8 @@ const char* actionName(Action action) {
         case Action::SeriesPrepare: return "series-prepare";
         case Action::SeriesCancel: return "series-cancel";
         case Action::SeriesStart: return "series-start";
+        case Action::SeriesSkipReload: return "series-skip-reload";
+        case Action::SeriesStop: return "series-stop";
     }
     return "invalid";
 }

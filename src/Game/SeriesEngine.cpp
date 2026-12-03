@@ -94,4 +94,46 @@ void SeriesEngine::update(uint32_t nowMs) {
         : SeriesState::Green;
 }
 
+uint32_t SeriesEngine::remainingMs(uint32_t nowMs) const {
+    if (state_ == SeriesState::Scheduled) {
+        const uint32_t remaining = startMs_ - nowMs;
+        return remaining <= INT32_MAX ? remaining : 0;
+    }
+
+    if (state_ == SeriesState::Reloading) {
+        const uint32_t elapsedMs = nowMs - startMs_;
+        return elapsedMs <= INT32_MAX && elapsedMs < reloadMs_
+            ? reloadMs_ - elapsedMs : 0;
+    }
+
+    if (state_ != SeriesState::Red && state_ != SeriesState::Green) {
+        return 0;
+    }
+
+    const uint32_t elapsedMs = nowMs - startMs_;
+    const uint32_t cycleMs = config_.redMs + config_.greenMs;
+    if (elapsedMs > INT32_MAX || elapsedMs < reloadMs_ || cycleMs == 0) {
+        return 0;
+    }
+    const uint32_t cyclePositionMs = (elapsedMs - reloadMs_) % cycleMs;
+    if (state_ == SeriesState::Red) {
+        return cyclePositionMs < config_.redMs
+            ? config_.redMs - cyclePositionMs : 0;
+    }
+    return cyclePositionMs >= config_.redMs
+        ? cycleMs - cyclePositionMs : config_.greenMs;
+}
+
+const char* seriesEngineStateName(SeriesState state) {
+    switch (state) {
+        case SeriesState::Idle: return "idle";
+        case SeriesState::Scheduled: return "scheduled";
+        case SeriesState::Reloading: return "reloading";
+        case SeriesState::Red: return "red";
+        case SeriesState::Green: return "green";
+        case SeriesState::Finished: return "finished";
+    }
+    return "invalid";
+}
+
 } // namespace prestatir

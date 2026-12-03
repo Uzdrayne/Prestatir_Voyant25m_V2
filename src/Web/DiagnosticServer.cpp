@@ -85,9 +85,15 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
     next.boot = group.boot();
     next.green = group.greenOn();
     next.operation = group.operation();
-    next.seriesSessionId = group.seriesSession().sessionId();
-    next.seriesStartAtMs = group.seriesSession().localStartMs();
-    next.seriesState = group.seriesSession().state();
+    const auto& series = group.seriesSession();
+    const auto& engine = series.engine();
+    next.seriesSessionId = series.sessionId();
+    next.seriesStartAtMs = series.localStartMs();
+    next.seriesState = series.state();
+    next.seriesPhase = engine.state();
+    next.seriesConfig = engine.config();
+    next.seriesRepetition = engine.repetition();
+    next.seriesRemainingMs = engine.remainingMs(nowMs);
     next.seriesPreparedConfirmed = group.seriesPreparedConfirmed();
     next.seriesUncertain = group.seriesUncertain();
     next.droppedEvents = droppedEvents;
@@ -110,7 +116,11 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
     }
     if (nowMs - lastCheckMs_ >= 50) {
         lastCheckMs_ = nowMs;
-        if (changed(next, lastPublished_) || nowMs - lastPushMs_ >= 5000) {
+        const bool seriesActive = next.seriesState == SeriesSessionState::Scheduled
+            || next.seriesState == SeriesSessionState::Running;
+        if (changed(next, lastPublished_)
+            || (seriesActive && nowMs - lastPushMs_ >= 500)
+            || nowMs - lastPushMs_ >= 5000) {
             lastPublished_ = next;
             lastPushMs_ = nowMs;
             sendState();
@@ -140,7 +150,21 @@ String DiagnosticServer::statusJson() {
     json += String(snapshot.seriesSessionId);
     json += ",\"state\":\"";
     json += seriesSessionStateName(snapshot.seriesState);
-    json += "\",\"startAtMs\":";
+    json += "\",\"phase\":\"";
+    json += seriesEngineStateName(snapshot.seriesPhase);
+    json += "\",\"remainingMs\":";
+    json += String(snapshot.seriesRemainingMs);
+    json += ",\"reloadMs\":";
+    json += String(snapshot.seriesConfig.reloadMs);
+    json += ",\"redMs\":";
+    json += String(snapshot.seriesConfig.redMs);
+    json += ",\"greenMs\":";
+    json += String(snapshot.seriesConfig.greenMs);
+    json += ",\"repetitions\":";
+    json += String(static_cast<unsigned int>(snapshot.seriesConfig.repetitions));
+    json += ",\"repetition\":";
+    json += String(static_cast<unsigned int>(snapshot.seriesRepetition));
+    json += ",\"startAtMs\":";
     json += String(snapshot.seriesStartAtMs);
     json += ",\"preparedConfirmed\":";
     json += snapshot.seriesPreparedConfirmed ? "true" : "false";

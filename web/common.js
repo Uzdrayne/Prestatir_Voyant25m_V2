@@ -12,7 +12,9 @@
     create: 'Cr\u00e9ation du groupe', pair: 'Appairage', unpair: 'Lib\u00e9ration du voyant',
     identify: 'Identification', 'green-on': 'Allumage du vert', 'green-off': 'Extinction du vert',
     dissolve: 'Lib\u00e9ration du groupe', 'series-prepare': 'Pr\u00e9paration de la s\u00e9ance',
-    'series-start': 'D\u00e9part synchronis\u00e9'
+    'series-start': 'D\u00e9part synchronis\u00e9',
+    'series-skip-reload': 'Passage du rechargement',
+    'series-stop': 'Arr\u00eat de la partie'
   };
   let status = null;
   let link = null;
@@ -63,6 +65,16 @@
       if (operation.running) return 'confirmations de d\u00e9part en cours...';
       if (operation.result === 'ok') return 'd\u00e9part programm\u00e9 ; attente de l\u2019\u00e9ch\u00e9ance';
     }
+    if (operation.action === 'series-skip-reload') {
+      if (operation.running) return 'confirmations du passage en cours...';
+      if (operation.result === 'ok') return 'rechargement pass\u00e9 sur tous les voyants';
+      return 'passage non confirm\u00e9 sur tous les voyants';
+    }
+    if (operation.action === 'series-stop') {
+      if (operation.running) return 'confirmations de l\u2019arr\u00eat en cours...';
+      if (operation.result === 'ok') return 'arr\u00eat confirm\u00e9 sur tous les voyants';
+      return 'arr\u00eat non confirm\u00e9 sur tous les voyants';
+    }
     return operation.running ? 'confirmations en cours...'
       : operation.result === 'ok' ? 'terminée' : results[operation.result];
   }
@@ -75,6 +87,11 @@
         || !unsigned(value.groupId) || !unsigned(value.bootId) || typeof value.green !== 'boolean'
         || typeof value.busy !== 'boolean' || !unsigned(value.droppedEvents)
         || !value.series || !unsigned(value.series.sessionId) || !unsigned(value.series.startAtMs)
+        || !['idle', 'scheduled', 'reloading', 'red', 'green', 'finished'].includes(value.series.phase)
+        || !unsigned(value.series.remainingMs) || !unsigned(value.series.reloadMs)
+        || !unsigned(value.series.redMs) || !unsigned(value.series.greenMs)
+        || !Number.isInteger(value.series.repetitions) || value.series.repetitions < 1
+        || !Number.isInteger(value.series.repetition) || value.series.repetition < 0
         || typeof value.series.preparedConfirmed !== 'boolean'
         || typeof value.series.uncertain !== 'boolean'
         || !['idle', 'prepared', 'scheduled', 'running', 'finished'].includes(value.series.state)
@@ -106,7 +123,9 @@
     if (!status) {
       operationState.textContent = 'R\u00e9sultat inconnu : connexion interrompue.';
     } else {
-      const operation = lastReport && lastReport.operation ? lastReport.operation : status.operation;
+      const operation = lastReport && lastReport.operation
+        && lastReport.operation.requestId !== status.operation.requestId
+        ? lastReport.operation : status.operation;
       document.getElementById('report-title').textContent = lastReport
         ? 'R\u00e9sultat de votre derni\u00e8re demande' : 'Derni\u00e8re commande sur ce voyant';
       operationState.textContent = lastReport && lastReport.phase === 'unknown' ? 'R\u00e9sultat inconnu. Ne pas supposer que la commande a \u00e9chou\u00e9.'
@@ -129,7 +148,12 @@
             : 'non nécessaire'
           : '';
         item.textContent = (target.mac === status.self ? 'Ce voyant' : window.prestatir.name(target.mac))
-          + (operation.action === 'series-start' ? ' : départ ' : ' : préparation ') + preparation
+          + ' : ' + ({
+            'series-start': 'départ ',
+            'series-skip-reload': 'passage ',
+            'series-stop': 'arrêt ',
+            'series-prepare': 'préparation '
+          })[operation.action] + preparation
           + (operation.rollbackAttempted ? ' ; annulation ' + rollback : '');
         item.className = target.confirmation === 'unconfirmed' || target.confirmation === 'rejected'
           || (target.rollbackRequired && target.rollbackConfirmation !== 'confirmed') ? 'error-text' : '';
@@ -153,7 +177,7 @@
   }
 
   function command(action, mac, config) {
-    if (!window.prestatir.canCommand()) return;
+    if (!window.prestatir.canCommand(action)) return;
     showError('');
     lastReport = null;
     try {
@@ -167,7 +191,8 @@
   window.prestatir = {
     get status() { return status; },
     command,
-    canCommand: () => Boolean(status && status.discoveryReady && !status.busy && !status.series.uncertain
+    canCommand: action => Boolean(status && status.discoveryReady && !status.busy
+      && (!status.series.uncertain || action === 'series-stop')
       && link && link.ready && !link.pending),
     name: mac => 'Voyant ' + mac.replaceAll(':', '').slice(-6)
   };

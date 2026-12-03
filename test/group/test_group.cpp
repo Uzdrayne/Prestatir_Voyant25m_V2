@@ -158,6 +158,20 @@ void testProtocol() {
     bytes[4] = 3;
     assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
     assert(decoded.protocolVersion == 3 && decoded.type == MessageType::Announcement);
+    bytes[4] = 4;
+    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    assert(decoded.protocolVersion == 4 && decoded.type == MessageType::Announcement);
+
+    message.protocolVersion = groupProtocolVersion;
+    message.type = MessageType::SeriesSkipReload;
+    message.sessionId = 99;
+    encodeGroupMessage(message, bytes);
+    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    assert(decoded.type == MessageType::SeriesSkipReload && decoded.sessionId == 99);
+    message.type = MessageType::SeriesStop;
+    encodeGroupMessage(message, bytes);
+    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    assert(decoded.type == MessageType::SeriesStop && decoded.sessionId == 99);
 }
 
 void testPairingAndExclusivity() {
@@ -180,6 +194,10 @@ void testOldProtocolIsVisibleButCannotJoin() {
     oldAnnouncement.boot = n.node.boot();
     oldAnnouncement.value = static_cast<uint8_t>(Role::Free);
     n.leader.receive(n.b, oldAnnouncement, 1000);
+    assert(n.leader.peers()[0].active);
+    assert(!n.leader.peers()[0].compatible);
+    oldAnnouncement.protocolVersion = 4;
+    n.leader.receive(n.b, oldAnnouncement, 1001);
     assert(n.leader.peers()[0].active);
     assert(!n.leader.peers()[0].compatible);
 
@@ -662,6 +680,99 @@ void testSeriesStartRequiresFreshClockAndPreparedSession() {
     assert(n.node.seriesSession().state() == SeriesSessionState::Prepared);
 }
 
+void prepareAndStart(Network& n, uint32_t now) {
+    n.pair(now - 1600);
+    n.synchronizeClock(now - 400, 120, 6, 2, 6);
+    n.synchronizeClock(now - 300, 122, 6, 2, 6);
+    n.synchronizeClock(now - 200, 118, 6, 2, 6);
+    n.leader.prepareSeries(701, {60000, 2000, 3000, 2}, 7, now - 100);
+    n.pump(now - 100);
+    n.leader.startSeries(8, now);
+    n.pump(now);
+    assert(n.leader.operation().result == Result::Ok);
+}
+
+void testSkipReloadRequiresReachableMembersAndConfirmsAll() {
+    Network n;
+    prepareAndStart(n, 2700);
+    const uint32_t startAt = n.leader.operation().startAtMs;
+    n.leader.update(startAt);
+    n.node.update(n.leader.operation().targets[1].startAtMs);
+    assert(n.leader.seriesSession().engine().state() == SeriesState::Reloading);
+    assert(n.node.seriesSession().engine().state() == SeriesState::Reloading);
+
+    n.leader.skipSeriesReload(9, startAt + 200);
+    n.pump(startAt + 200);
+    assert(!n.leader.operation().running && n.leader.operation().result == Result::Ok);
+    assert(n.leader.seriesSession().engine().state() == SeriesState::Red);
+    assert(n.node.seriesSession().engine().state() == SeriesState::Red);
+    assert(!n.leader.seriesUncertain());
+
+    Network offline;
+    prepareAndStart(offline, 2700);
+    const uint32_t offlineStart = offline.leader.operation().startAtMs;
+    offline.leader.update(offlineStart);
+    offline.leader.update(offlineStart + 11000);
+    assert(offline.leader.seriesSession().engine().state() == SeriesState::Reloading);
+    offline.leader.skipSeriesReload(9, offlineStart + 11000);
+    assert(offline.leader.operation().result == Result::Unavailable);
+    assert(offline.leader.seriesSession().engine().state() == SeriesState::Reloading);
+}
+
+void testStopAndReprepareSameDiscipline() {
+    Network n;
+    prepareAndStart(n, 2700);
+    n.leader.stopSeries(9, 3000);
+    n.pump(3000);
+    assert(!n.leader.operation().running && n.leader.operation().result == Result::Ok);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Finished);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Finished);
+    assert(!n.leader.seriesUncertain());
+
+    n.leader.prepareSeries(702, {60000, 2000, 3000, 2}, 10, 3100);
+    n.pump(3100);
+    assert(n.leader.operation().result == Result::Ok);
+    assert(n.leader.seriesPreparedConfirmed());
+    assert(n.leader.seriesSession().sessionId() == 702);
+    assert(n.node.seriesSession().sessionId() == 702);
+    assert(n.leader.seriesSession().state() == SeriesSessionState::Prepared);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Prepared);
+}
+
+void testUnconfirmedStopRetriesWhenMemberReturns() {
+    Network n;
+    prepareAndStart(n, 2700);
+    n.leader.stopSeries(9, 3000);
+    n.frames.clear();
+    n.leader.update(6000);
+    assert(!n.leader.operation().running);
+    assert(n.leader.operation().targets[1].confirmation == Confirmation::Unconfirmed);
+    assert(n.leader.seriesUncertain());
+
+    n.leader.update(13000);
+    n.frames.clear();
+    assert(n.leader.seriesUncertain());
+    GroupMessage announcement;
+    announcement.type = MessageType::Announcement;
+    announcement.boot = n.node.boot();
+    announcement.value = static_cast<uint8_t>(Role::Follower);
+    announcement.group = n.leader.group();
+    announcement.owner = n.leader.self();
+    n.leader.receive(n.b, announcement, 13100);
+    n.leader.update(13100);
+    bool resentStop = false;
+    for (const auto& frame : n.frames) {
+        if (frame.target == n.b && frame.message.type == MessageType::SeriesStop) {
+            resentStop = true;
+        }
+    }
+    assert(resentStop);
+    n.pump(13100);
+    assert(n.node.seriesSession().state() == SeriesSessionState::Finished);
+    assert(!n.leader.seriesUncertain());
+    assert(n.leader.operation().targets[1].confirmation == Confirmation::Confirmed);
+}
+
 void testClockSyncExchangeAndQuality() {
     Network n;
     n.pair();
@@ -720,6 +831,9 @@ int main() {
     testUnconfirmedRollbackBlocksFurtherCommands();
     testLateStartAcknowledgementDoesNotConfirmStart();
     testSeriesStartRequiresFreshClockAndPreparedSession();
+    testSkipReloadRequiresReachableMembersAndConfirmsAll();
+    testStopAndReprepareSameDiscipline();
+    testUnconfirmedStopRetriesWhenMemberReturns();
     testClockSyncExchangeAndQuality();
     puts("Group protocol tests passed");
 }

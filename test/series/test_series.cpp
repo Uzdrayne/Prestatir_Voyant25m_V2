@@ -18,12 +18,17 @@ static void phasesAndAbsoluteDeadlines() {
     assert(series.configure({1000, 2000, 3000, 2}));
     assert(series.schedule(100, 200));
     assert(series.state() == SeriesState::Scheduled);
+    assert(series.remainingMs(100) == 100);
+    assert(series.remainingMs(199) == 1);
     series.update(200);
     assert(series.state() == SeriesState::Reloading && series.repetition() == 1);
+    assert(series.remainingMs(200) == 1000);
     series.update(1200);
     assert(series.state() == SeriesState::Red && series.repetition() == 1);
+    assert(series.remainingMs(1200) == 2000);
     series.update(3207);
     assert(series.state() == SeriesState::Green && series.repetition() == 1);
+    assert(series.remainingMs(3207) == 2993);
     series.update(6200);
     assert(series.state() == SeriesState::Red && series.repetition() == 2);
     series.update(8200);
@@ -191,6 +196,7 @@ static void seriesSessionLifecycle() {
     assert(session.state() == SeriesSessionState::Running);
     assert(session.stop(42, 350));
     assert(session.state() == SeriesSessionState::Finished);
+    assert(session.stop(42, 351));
     assert(!session.prepare(42, config));
     assert(session.prepare(43, config));
     assert(session.state() == SeriesSessionState::Prepared);

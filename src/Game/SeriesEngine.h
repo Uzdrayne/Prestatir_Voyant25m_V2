@@ -30,6 +30,7 @@ public:
     bool stop();
     bool reset();
     void update(uint32_t nowMs);
+    uint32_t remainingMs(uint32_t nowMs) const;
 
     SeriesState state() const { return state_; }
     uint8_t repetition() const { return repetition_; }
@@ -42,5 +43,7 @@ private:
     uint32_t reloadMs_ = 0;
     uint8_t repetition_ = 0;
 };
+
+const char* seriesEngineStateName(SeriesState state);
 
 } // namespace prestatir
