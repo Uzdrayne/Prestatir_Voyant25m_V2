@@ -17,7 +17,7 @@ bool WifiAccessPoint::begin() {
              static_cast<unsigned>((mac >> 24) & 0xff),
              static_cast<unsigned>((mac >> 32) & 0xff),
              static_cast<unsigned>((mac >> 40) & 0xff));
-    if (!WiFi.softAP(ssid_, nullptr, 1, 0, 5)) {
+    if (!WiFi.softAP(ssid_, nullptr, 1, 0, 1)) {
         Serial.println("ERROR: Wi-Fi access point failed");
         return false;
     }

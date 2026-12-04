@@ -1,0 +1,97 @@
+[
+  {
+    "file": "serial-COM3.log",
+    "bytes": 120361,
+    "sha256": "83cb0429935d9745352eda509a1fb373ce79d60c4d26e32a3f366bbf23a3a71a"
+  },
+  {
+    "file": "after-flash.json",
+    "bytes": 754,
+    "sha256": "bea62f20f0310ac02e699492f6709f19853aef25c5c245fb04f5508313c33223"
+  },
+  {
+    "file": "before-flash.json",
+    "bytes": 945,
+    "sha256": "122cd6da357a52a571c0203e26011f9b32bbdbc468a747534a0239bd48f1ad16"
+  },
+  {
+    "file": "browser-checks.json",
+    "bytes": 1515,
+    "sha256": "19929b6493293ebeb5dadbe556d9467e8cbb8b53c5517cab6e9d768285b526e9"
+  },
+  {
+    "file": "final-follower.json",
+    "bytes": 776,
+    "sha256": "39286351fd6d19709aab2c475755e457533100accf26d31c00a98f521d1eee16"
+  },
+  {
+    "file": "final-master.json",
+    "bytes": 998,
+    "sha256": "72d1bc562a20b67b108688b143ecd65f644d7c899d041328c231c1cb9713aa6c"
+  },
+  {
+    "file": "log-probes.json",
+    "bytes": 278,
+    "sha256": "58f43587a183a24cde0646e824e2ee57d6cc280637cc852a9db055ab3f0d7a64"
+  },
+  {
+    "file": "member-absent.json",
+    "bytes": 1081,
+    "sha256": "1a2aac922f68afd2996128edbe3d63a8e6bf5e133b2cfb170b5aa6ccbd910989"
+  },
+  {
+    "file": "member-bootloader.log",
+    "bytes": 736,
+    "sha256": "05f2e632c4d5cc2719fd2c0960ab050aed0d1f656a3b1fe6a8a1b6bdf5b17ba7"
+  },
+  {
+    "file": "member-restart-A.log",
+    "bytes": 590,
+    "sha256": "e9f922b9e3c352de11864eba781ca0cc8059d63e7874851b4be35ae737c275ea"
+  },
+  {
+    "file": "member-restart-B.log",
+    "bytes": 590,
+    "sha256": "e9f922b9e3c352de11864eba781ca0cc8059d63e7874851b4be35ae737c275ea"
+  },
+  {
+    "file": "member-restart-B2.log",
+    "bytes": 590,
+    "sha256": "e9f922b9e3c352de11864eba781ca0cc8059d63e7874851b4be35ae737c275ea"
+  },
+  {
+    "file": "recovered-A.json",
+    "bytes": 981,
+    "sha256": "b46630ca34e9269b3da8406100d608d8e0952b0d653d470383e2fc3743e4e9e2"
+  },
+  {
+    "file": "recovered-B-after-natural-finish.json",
+    "bytes": 994,
+    "sha256": "f43278378338bf24d1b6f168085c305c842a7495dc12d107471aec2d730e4961"
+  },
+  {
+    "file": "recovered-B2-during-green.json",
+    "bytes": 997,
+    "sha256": "f5e70458c7fac72cf59387701386e02e2939ba2918cb43d68cc0a03d90e5e741"
+  },
+  {
+    "file": "summary.json",
+    "bytes": 3124,
+    "sha256": "26a134ac5aa9fd0407c092e2ec1ce69edc02e989b99a9897887f2718f9770b3c"
+  },
+  {
+    "file": "upload-COM3.log",
+    "bytes": 9558,
+    "sha256": "0386c74f9d550c85e5c69b33889b07d2c7d332768996599f8222ff5da056c56b"
+  },
+  {
+    "file": "upload-COM7.log",
+    "bytes": 9560,
+    "sha256": "199cedcdf7559d34183c031377c3cc44492cfc767884818c9ee9c3349131782e"
+  },
+  {
+    "file": "websocket-recovery.jsonl",
+    "bytes": 220172,
+    "sha256": "322123f022d6d2f8aff4a80d924f46a1fd4ade4298c467e053fd4d03c23c1d5c"
+  }
+]

@@ -15,6 +15,14 @@ String macText(const MacAddress& mac) {
     return String(text);
 }
 
+// Les noms ont déjà été validés (pas de caractère de contrôle) : seuls " et \ doivent être échappés.
+void appendEscaped(String& json, const char* text) {
+    for (const char* c = text; *c; ++c) {
+        if (*c == '"' || *c == '\\') json += '\\';
+        json += *c;
+    }
+}
+
 }
 
 bool DiagnosticServer::begin(const IPAddress& address, const char* ssid, bool discoveryReady) {
@@ -69,6 +77,9 @@ bool DiagnosticServer::begin(const IPAddress& address, const char* ssid, bool di
 void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEvents, uint32_t nowMs) {
     Snapshot next;
     memcpy(next.devices, group.peers(), sizeof(next.devices));
+    for (size_t i = 0; i < GroupController::maxPeers; ++i) {
+        next.batteryFresh[i] = next.devices[i].active && nowMs - next.devices[i].lastSeenMs < 3000;
+    }
     memcpy(next.members, group.members(), sizeof(next.members));
     for (size_t i = 0; i < GroupController::maxMembers - 1; ++i) {
         next.reachable[i] = group.memberReachable(next.members[i], nowMs);
@@ -83,6 +94,10 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
     next.role = group.role();
     next.group = group.group();
     next.boot = group.boot();
+    next.battery = group.batteryStatus();
+    next.settings = settings_;
+    next.settingsRevision = settingsRevision_;
+    next.settingsSaveFailed = settingsSaveFailed_;
     next.green = group.greenOn();
     next.operation = group.operation();
     const auto& series = group.seriesSession();
@@ -96,6 +111,7 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
     next.seriesRemainingMs = engine.remainingMs(nowMs);
     next.seriesPreparedConfirmed = group.seriesPreparedConfirmed();
     next.seriesUncertain = group.seriesUncertain();
+    next.seriesRecoveryAvailable = group.seriesRecoveryAvailable(nowMs);
     next.droppedEvents = droppedEvents;
     const WebReceipt* completed = nullptr;
     if (commandInFlight_ && next.operation.requestId == pendingRequestId_ && !next.operation.running) {
@@ -120,7 +136,7 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
             || next.seriesState == SeriesSessionState::Running;
         if (changed(next, lastPublished_)
             || (seriesActive && nowMs - lastPushMs_ >= 500)
-            || nowMs - lastPushMs_ >= 5000) {
+            || nowMs - lastPushMs_ >= 1000) {
             lastPublished_ = next;
             lastPushMs_ = nowMs;
             sendState();
@@ -146,6 +162,15 @@ String DiagnosticServer::statusJson() {
     json += snapshot.green ? "true" : "false";
     json += ",\"busy\":";
     json += snapshot.busy ? "true" : "false";
+    json += ",\"battery\":";
+    appendBattery(json, snapshot.battery, 0);
+    json += ",\"settings\":{\"name\":\"";
+    appendEscaped(json, snapshot.settings.name);
+    json += "\",\"redPercent\":" + String(snapshot.settings.redPercent)
+        + ",\"greenPercent\":" + String(snapshot.settings.greenPercent)
+        + ",\"revision\":" + String(snapshot.settingsRevision)
+        + ",\"saveFailed\":" + String(snapshot.settingsSaveFailed ? "true" : "false")
+        + ",\"firmware\":\"v" + String(groupProtocolVersion) + " \\u00b7 " + __DATE__ + "\"}";
     json += ",\"series\":{\"sessionId\":";
     json += String(snapshot.seriesSessionId);
     json += ",\"state\":\"";
@@ -170,9 +195,12 @@ String DiagnosticServer::statusJson() {
     json += snapshot.seriesPreparedConfirmed ? "true" : "false";
     json += ",\"uncertain\":";
     json += snapshot.seriesUncertain ? "true" : "false";
+    json += ",\"recoveryAvailable\":";
+    json += snapshot.seriesRecoveryAvailable ? "true" : "false";
     json += '}';
     json += ",\"members\":[";
     bool first = true;
+    const uint32_t nowMs = millis();
     for (size_t i = 0; i < GroupController::maxMembers - 1; ++i) {
         const auto& member = snapshot.members[i];
         if (!member.used) {
@@ -185,11 +213,22 @@ String DiagnosticServer::statusJson() {
         json += ",\"reachable\":";
         json += snapshot.reachable[i] ? "true" : "false";
         json += ",\"clockReady\":";
-        json += snapshot.clockReady[i] ? "true}" : "false}";
+        json += snapshot.clockReady[i] ? "true" : "false";
+        json += ",\"battery\":";
+        const GroupPeer* peer = nullptr;
+        for (const auto& device : snapshot.devices) {
+            if (device.mac == member.mac && device.boot == member.boot
+                && device.protocolVersion == groupProtocolVersion) {
+                peer = &device;
+                break;
+            }
+        }
+        if (peer) appendBattery(json, peer->battery, nowMs - peer->lastSeenMs);
+        else json += "null";
+        json += '}';
     }
     json += "],\"devices\":[";
     first = true;
-    const uint32_t nowMs = millis();
     for (const auto& device : snapshot.devices) {
         if (!device.active) {
             continue;
@@ -207,6 +246,12 @@ String DiagnosticServer::statusJson() {
         json += ",\"role\":\"";
         json += roleName(device.role);
         json += '"';
+        json += ",\"name\":\"";
+        if (device.compatible) appendEscaped(json, device.name);
+        json += '"';
+        json += ",\"battery\":";
+        if (device.compatible) appendBattery(json, device.battery, nowMs - device.lastSeenMs);
+        else json += "null";
         json += '}';
     }
     json += "],\"droppedEvents\":";
@@ -215,6 +260,18 @@ String DiagnosticServer::statusJson() {
     appendOperation(json, snapshot.operation);
     json += '}';
     return json;
+}
+
+void DiagnosticServer::appendBattery(String& json, const BatteryStatus& battery, uint32_t ageMs) {
+    json += "{\"state\":\"";
+    json += batteryStateName(battery.state);
+    json += "\",\"millivolts\":";
+    json += batteryMeasured(battery) ? String(battery.millivolts) : String("null");
+    json += ",\"percent\":";
+    json += batteryMeasured(battery) ? String(battery.percent) : String("null");
+    json += ",\"ageMs\":";
+    json += String(ageMs);
+    json += '}';
 }
 
 void DiagnosticServer::appendOperation(String& json, const GroupOperation& operation) {
@@ -228,6 +285,10 @@ void DiagnosticServer::appendOperation(String& json, const GroupOperation& opera
     json += String(operation.startAtMs);
     json += ",\"running\":";
     json += operation.running ? "true" : "false";
+    json += ",\"scheduled\":";
+    json += operation.scheduled ? "true" : "false";
+    json += ",\"recoveryPairing\":";
+    json += operation.recoveryPairing ? "true" : "false";
     json += ",\"rollbackAttempted\":";
     json += operation.rollbackAttempted ? "true" : "false";
     json += ",\"rollingBack\":";
@@ -300,7 +361,8 @@ void DiagnosticServer::handleOtherRequest(AsyncWebServerRequest* request) {
             if (assetPath == asset.path) {
                 AsyncWebServerResponse* response = request->beginResponse(
                     200, asset.contentType, asset.data, asset.size);
-                response->addHeader("Cache-Control", "no-store");
+                response->addHeader("Cache-Control", strncmp(asset.contentType, "font/", 5) == 0
+                    ? "public, max-age=31536000, immutable" : "no-store");
                 request->send(response);
                 return;
             }

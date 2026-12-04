@@ -36,7 +36,7 @@ function harness() {
     operation: {action: 'create', result: 'ok', running: false}
   };
   const api = {status, canCommand: () => !status.busy && !status.series.uncertain,
-    name: () => 'Voyant', command: (...args) => commands.push(args)};
+    name: () => 'Voyant', returnToStandby() {}, command: (...args) => commands.push(args)};
   const redirects = [];
   const fetch = async () => ({ok: true, json: async () => ({
     defaultReloadMs: 60000,
@@ -52,6 +52,11 @@ function harness() {
     update: () => listeners['prestatir-update']()
   };
 }
+
+test('discipline page back link returns to the group page', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'session.html'), 'utf8');
+  assert.match(html, /<a class="back" href="\/">← Groupe<\/a>/);
+});
 
 test('confirmed preparation opens the game page without starting the series', () => {
   const h = harness();

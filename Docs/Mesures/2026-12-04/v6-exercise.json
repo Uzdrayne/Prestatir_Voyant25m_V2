@@ -1,0 +1,3359 @@
+[
+  {
+    "at": "2026-12-04T09:07:18.066Z",
+    "event": "initial",
+    "status": {
+      "ap": "Prestatir-test-4B6654",
+      "discoveryReady": true,
+      "self": "AC:EB:E6:4B:66:54",
+      "role": "leader",
+      "owner": "AC:EB:E6:4B:66:54",
+      "groupId": 1,
+      "bootId": 1390159504,
+      "green": false,
+      "busy": false,
+      "series": {
+        "sessionId": 0,
+        "state": "idle",
+        "phase": "idle",
+        "remainingMs": 0,
+        "reloadMs": 60000,
+        "redMs": 7000,
+        "greenMs": 10000,
+        "repetitions": 1,
+        "repetition": 0,
+        "startAtMs": 0,
+        "preparedConfirmed": false,
+        "uncertain": false
+      },
+      "members": [],
+      "devices": [
+        {
+          "mac": "E4:B3:23:C2:41:44",
+          "ageMs": 775,
+          "compatible": true,
+          "role": "free"
+        }
+      ],
+      "droppedEvents": 0,
+      "operation": {
+        "requestId": 1,
+        "action": "create",
+        "sessionId": 0,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": []
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:18.082Z",
+    "event": "command",
+    "action": "pair",
+    "durationMs": 15.185000000000002,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 1,
+      "requestId": 2,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 2,
+        "action": "pair",
+        "sessionId": 0,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:19.850Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 36.55799999999999,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 2,
+      "requestId": 3,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 3,
+        "action": "series-prepare",
+        "sessionId": 3,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:20.422Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 515.6192000000001,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 3,
+      "requestId": 4,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 4,
+        "action": "series-start",
+        "sessionId": 3,
+        "startAtMs": 20987,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:20.966Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 515.5227,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 4,
+      "requestId": 5,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 5,
+        "action": "series-skip-reload",
+        "sessionId": 3,
+        "startAtMs": 21533,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:21.503Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 512.3186999999998,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 5,
+      "requestId": 6,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 6,
+        "action": "series-stop",
+        "sessionId": 3,
+        "startAtMs": 22070,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:22.093Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 19.979699999999866,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 6,
+      "requestId": 7,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 7,
+        "action": "series-prepare",
+        "sessionId": 7,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:22.672Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 512.8037999999997,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 7,
+      "requestId": 8,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 8,
+        "action": "series-start",
+        "sessionId": 7,
+        "startAtMs": 23239,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:23.206Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 513.8404,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 8,
+      "requestId": 9,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 9,
+        "action": "series-skip-reload",
+        "sessionId": 7,
+        "startAtMs": 23773,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:23.777Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 512.4151999999995,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 9,
+      "requestId": 10,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 10,
+        "action": "series-stop",
+        "sessionId": 7,
+        "startAtMs": 24344,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:24.352Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 39.67270000000008,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 10,
+      "requestId": 11,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 11,
+        "action": "series-prepare",
+        "sessionId": 11,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:24.917Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 511.0688,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 11,
+      "requestId": 12,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 12,
+        "action": "series-start",
+        "sessionId": 11,
+        "startAtMs": 25484,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:25.454Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 512.3971000000001,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 12,
+      "requestId": 13,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 13,
+        "action": "series-skip-reload",
+        "sessionId": 11,
+        "startAtMs": 26021,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:26.025Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 513.2262999999994,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 13,
+      "requestId": 14,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 14,
+        "action": "series-stop",
+        "sessionId": 11,
+        "startAtMs": 26592,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:26.587Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 17.61329999999907,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 14,
+      "requestId": 15,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 15,
+        "action": "series-prepare",
+        "sessionId": 15,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:27.153Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 511.9488000000001,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 15,
+      "requestId": 16,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 16,
+        "action": "series-start",
+        "sessionId": 15,
+        "startAtMs": 27720,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:27.720Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 512.0463999999993,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 16,
+      "requestId": 17,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 17,
+        "action": "series-skip-reload",
+        "sessionId": 15,
+        "startAtMs": 28287,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:28.262Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 512.8752000000004,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 17,
+      "requestId": 18,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 18,
+        "action": "series-stop",
+        "sessionId": 15,
+        "startAtMs": 28829,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:28.815Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 18.1237000000001,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 18,
+      "requestId": 19,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 19,
+        "action": "series-prepare",
+        "sessionId": 19,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:29.356Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 515.2401999999984,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 19,
+      "requestId": 20,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 20,
+        "action": "series-start",
+        "sessionId": 19,
+        "startAtMs": 29921,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:30.245Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 827.9182999999994,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 20,
+      "requestId": 21,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 21,
+        "action": "series-skip-reload",
+        "sessionId": 19,
+        "startAtMs": 30803,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:30.919Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 519.2376999999997,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 21,
+      "requestId": 22,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 22,
+        "action": "series-stop",
+        "sessionId": 19,
+        "startAtMs": 31486,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:31.469Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 18.556800000000294,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 22,
+      "requestId": 23,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 23,
+        "action": "series-prepare",
+        "sessionId": 23,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:32.014Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 520.8479000000007,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 23,
+      "requestId": 24,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 24,
+        "action": "series-start",
+        "sessionId": 23,
+        "startAtMs": 32580,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:32.578Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 508.85419999999976,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 24,
+      "requestId": 25,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 25,
+        "action": "series-skip-reload",
+        "sessionId": 23,
+        "startAtMs": 33147,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:33.162Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 511.4537999999993,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 25,
+      "requestId": 26,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 26,
+        "action": "series-stop",
+        "sessionId": 23,
+        "startAtMs": 33731,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:33.709Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 19.55739999999969,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 26,
+      "requestId": 27,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 27,
+        "action": "series-prepare",
+        "sessionId": 27,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:34.277Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 509.1475999999984,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 27,
+      "requestId": 28,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 28,
+        "action": "series-start",
+        "sessionId": 27,
+        "startAtMs": 34846,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:34.842Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 509.0546999999988,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 28,
+      "requestId": 29,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 29,
+        "action": "series-skip-reload",
+        "sessionId": 27,
+        "startAtMs": 35411,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:35.412Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 513.265199999998,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 29,
+      "requestId": 30,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 30,
+        "action": "series-stop",
+        "sessionId": 27,
+        "startAtMs": 35981,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:35.999Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 14.632799999999406,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 30,
+      "requestId": 31,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 31,
+        "action": "series-prepare",
+        "sessionId": 31,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:36.572Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 509.7432000000008,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 31,
+      "requestId": 32,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 32,
+        "action": "series-start",
+        "sessionId": 31,
+        "startAtMs": 37141,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:37.114Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 509.3432999999968,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 32,
+      "requestId": 33,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 33,
+        "action": "series-skip-reload",
+        "sessionId": 31,
+        "startAtMs": 37683,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:37.674Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 528.9965999999986,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 33,
+      "requestId": 34,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 34,
+        "action": "series-stop",
+        "sessionId": 31,
+        "startAtMs": 38240,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:38.218Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 16.15860000000248,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 34,
+      "requestId": 35,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 35,
+        "action": "series-prepare",
+        "sessionId": 35,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:38.759Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 510.5534000000007,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 35,
+      "requestId": 36,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 36,
+        "action": "series-start",
+        "sessionId": 35,
+        "startAtMs": 39328,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:39.294Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 510.2472000000016,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 36,
+      "requestId": 37,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 37,
+        "action": "series-skip-reload",
+        "sessionId": 35,
+        "startAtMs": 39863,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:39.848Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 508.7029000000002,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 37,
+      "requestId": 38,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 38,
+        "action": "series-stop",
+        "sessionId": 35,
+        "startAtMs": 40417,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:40.439Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 20.157599999998638,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 38,
+      "requestId": 39,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 39,
+        "action": "series-prepare",
+        "sessionId": 39,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:41.006Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 508.9537999999993,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 39,
+      "requestId": 40,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 40,
+        "action": "series-start",
+        "sessionId": 39,
+        "startAtMs": 41575,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:41.544Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 509.2314000000006,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 40,
+      "requestId": 41,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 41,
+        "action": "series-skip-reload",
+        "sessionId": 39,
+        "startAtMs": 42113,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:42.121Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 511.077699999998,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 41,
+      "requestId": 42,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 42,
+        "action": "series-stop",
+        "sessionId": 39,
+        "startAtMs": 42690,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:42.697Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 28.881399999998393,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 42,
+      "requestId": 43,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 43,
+        "action": "series-prepare",
+        "sessionId": 43,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:43.274Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 512.7171000000017,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 43,
+      "requestId": 44,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 44,
+        "action": "series-start",
+        "sessionId": 43,
+        "startAtMs": 43843,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:43.812Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 508.40139999999883,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 44,
+      "requestId": 45,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 45,
+        "action": "series-skip-reload",
+        "sessionId": 43,
+        "startAtMs": 44381,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:44.344Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 509.2542999999969,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 45,
+      "requestId": 46,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 46,
+        "action": "series-stop",
+        "sessionId": 43,
+        "startAtMs": 44913,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:44.967Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 13.431800000002113,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 46,
+      "requestId": 47,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 47,
+        "action": "series-prepare",
+        "sessionId": 47,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:45.508Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 509.1928000000007,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 47,
+      "requestId": 48,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 48,
+        "action": "series-start",
+        "sessionId": 47,
+        "startAtMs": 46077,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:46.051Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 510.15480000000025,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 48,
+      "requestId": 49,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 49,
+        "action": "series-skip-reload",
+        "sessionId": 47,
+        "startAtMs": 46620,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:46.624Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 508.7543000000005,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 49,
+      "requestId": 50,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 50,
+        "action": "series-stop",
+        "sessionId": 47,
+        "startAtMs": 47193,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:47.198Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 29.083999999998923,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 50,
+      "requestId": 51,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 51,
+        "action": "series-prepare",
+        "sessionId": 51,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:47.772Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 508.8188000000009,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 51,
+      "requestId": 52,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 52,
+        "action": "series-start",
+        "sessionId": 51,
+        "startAtMs": 48341,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:48.305Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 509.40750000000116,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 52,
+      "requestId": 53,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 53,
+        "action": "series-skip-reload",
+        "sessionId": 51,
+        "startAtMs": 48873,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:48.846Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 509.40200000000186,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 53,
+      "requestId": 54,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 54,
+        "action": "series-stop",
+        "sessionId": 51,
+        "startAtMs": 49414,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:49.411Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 12.096400000002177,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 54,
+      "requestId": 55,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 55,
+        "action": "series-prepare",
+        "sessionId": 55,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:49.961Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 515.1148999999969,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 55,
+      "requestId": 56,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 56,
+        "action": "series-start",
+        "sessionId": 55,
+        "startAtMs": 50530,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:50.496Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 507.48259999999937,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 56,
+      "requestId": 57,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 57,
+        "action": "series-skip-reload",
+        "sessionId": 55,
+        "startAtMs": 51066,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:51.057Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 507.9460999999974,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 57,
+      "requestId": 58,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 58,
+        "action": "series-stop",
+        "sessionId": 55,
+        "startAtMs": 51627,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:51.600Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 18.50749999999971,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 58,
+      "requestId": 59,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 59,
+        "action": "series-prepare",
+        "sessionId": 59,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:52.168Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 508.5239999999976,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 59,
+      "requestId": 60,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 60,
+        "action": "series-start",
+        "sessionId": 59,
+        "startAtMs": 52738,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:52.701Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 511.3614000000016,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 60,
+      "requestId": 61,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 61,
+        "action": "series-skip-reload",
+        "sessionId": 59,
+        "startAtMs": 53268,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:53.239Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 507.8616000000038,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 61,
+      "requestId": 62,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 62,
+        "action": "series-stop",
+        "sessionId": 59,
+        "startAtMs": 53809,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:53.819Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 13.269000000000233,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 62,
+      "requestId": 63,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 63,
+        "action": "series-prepare",
+        "sessionId": 63,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:54.364Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 510.4340999999986,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 63,
+      "requestId": 64,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 64,
+        "action": "series-start",
+        "sessionId": 63,
+        "startAtMs": 54931,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:54.906Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 508.7966000000015,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 64,
+      "requestId": 65,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 65,
+        "action": "series-skip-reload",
+        "sessionId": 63,
+        "startAtMs": 55476,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:55.468Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 507.60950000000594,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 65,
+      "requestId": 66,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 66,
+        "action": "series-stop",
+        "sessionId": 63,
+        "startAtMs": 56038,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:56.018Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 13.378199999999197,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 66,
+      "requestId": 67,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 67,
+        "action": "series-prepare",
+        "sessionId": 67,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:56.558Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 508.95560000000114,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 67,
+      "requestId": 68,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 68,
+        "action": "series-start",
+        "sessionId": 67,
+        "startAtMs": 57128,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:57.122Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 511.15140000000247,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 68,
+      "requestId": 69,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 69,
+        "action": "series-skip-reload",
+        "sessionId": 67,
+        "startAtMs": 57692,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:57.652Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 507.7957999999999,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 69,
+      "requestId": 70,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 70,
+        "action": "series-stop",
+        "sessionId": 67,
+        "startAtMs": 58222,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:58.225Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 12.427199999998265,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 70,
+      "requestId": 71,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 71,
+        "action": "series-prepare",
+        "sessionId": 71,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:58.761Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 508.3004000000001,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 71,
+      "requestId": 72,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 72,
+        "action": "series-start",
+        "sessionId": 71,
+        "startAtMs": 59331,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:59.327Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 509.1542999999947,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 72,
+      "requestId": 73,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 73,
+        "action": "series-skip-reload",
+        "sessionId": 71,
+        "startAtMs": 59896,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:07:59.870Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 508.1281999999992,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 73,
+      "requestId": 74,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 74,
+        "action": "series-stop",
+        "sessionId": 71,
+        "startAtMs": 60440,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:08:00.450Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 45.28160000000207,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 74,
+      "requestId": 75,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 75,
+        "action": "series-prepare",
+        "sessionId": 75,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:08:01.021Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 508.25160000000324,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 75,
+      "requestId": 76,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 76,
+        "action": "series-start",
+        "sessionId": 75,
+        "startAtMs": 61590,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:08:01.564Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 507.416999999994,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 76,
+      "requestId": 77,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 77,
+        "action": "series-skip-reload",
+        "sessionId": 75,
+        "startAtMs": 62133,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:08:02.094Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 508.773199999996,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 77,
+      "requestId": 78,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 78,
+        "action": "series-stop",
+        "sessionId": 75,
+        "startAtMs": 62663,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:08:02.671Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 12.314800000000105,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 78,
+      "requestId": 79,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 79,
+        "action": "series-prepare",
+        "sessionId": 79,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:08:03.214Z",
+    "event": "command",
+    "action": "series-start",
+    "durationMs": 508.0397000000012,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 79,
+      "requestId": 80,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 80,
+        "action": "series-start",
+        "sessionId": 79,
+        "startAtMs": 63783,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:08:03.743Z",
+    "event": "command",
+    "action": "series-skip-reload",
+    "durationMs": 507.9325000000026,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 80,
+      "requestId": 81,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 81,
+        "action": "series-skip-reload",
+        "sessionId": 79,
+        "startAtMs": 64312,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:08:04.301Z",
+    "event": "command",
+    "action": "series-stop",
+    "durationMs": 508.2812000000049,
+    "observedScheduled": true,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 1390159504,
+      "seq": 81,
+      "requestId": 82,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 82,
+        "action": "series-stop",
+        "sessionId": 79,
+        "startAtMs": 64870,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:08:04.862Z",
+    "event": "complete",
+    "status": {
+      "ap": "Prestatir-test-4B6654",
+      "discoveryReady": true,
+      "self": "AC:EB:E6:4B:66:54",
+      "role": "leader",
+      "owner": "AC:EB:E6:4B:66:54",
+      "groupId": 1,
+      "bootId": 1390159504,
+      "green": false,
+      "busy": false,
+      "series": {
+        "sessionId": 79,
+        "state": "finished",
+        "phase": "finished",
+        "remainingMs": 0,
+        "reloadMs": 60000,
+        "redMs": 7000,
+        "greenMs": 10000,
+        "repetitions": 1,
+        "repetition": 1,
+        "startAtMs": 63783,
+        "preparedConfirmed": false,
+        "uncertain": false
+      },
+      "members": [
+        {
+          "mac": "E4:B3:23:C2:41:44",
+          "paired": true,
+          "reachable": true,
+          "clockReady": true
+        }
+      ],
+      "devices": [
+        {
+          "mac": "E4:B3:23:C2:41:44",
+          "ageMs": 47,
+          "compatible": true,
+          "role": "follower"
+        }
+      ],
+      "droppedEvents": 0,
+      "operation": {
+        "requestId": 82,
+        "action": "series-stop",
+        "sessionId": 79,
+        "startAtMs": 64870,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

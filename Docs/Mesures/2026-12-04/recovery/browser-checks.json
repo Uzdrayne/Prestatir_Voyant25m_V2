@@ -1,0 +1,49 @@
+{
+  "cancelRecoverySentCommand": false,
+  "recoveryRequests": [6, 9, 12],
+  "noAutomaticReplayWaitMsPerRecovery": 5000,
+  "reloadedAfterRecoveryAWithoutReplay": true,
+  "firstGreenAttempt": {
+    "sessionId": 7,
+    "recoveryRequestId": 9,
+    "phaseAtRecoveryRequest": "finished",
+    "note": "The member was restarted during green, but recovery was requested after natural finish. Not counted as interrupting green."
+  },
+  "verifiedGreenInterruption": {
+    "sessionId": 10,
+    "recoveryRequestId": 12,
+    "phaseBeforeRecovery": "green",
+    "remainingMsBeforeRecovery": 14913,
+    "phaseAfterRecovery": "finished",
+    "uncertainAfterRecovery": false
+  },
+  "manualRestart": {
+    "preparedSessionId": 13,
+    "waitedPreparedMs": 2500,
+    "remainedPrepared": true,
+    "startRequestId": 14,
+    "stopRequestId": 15,
+    "finalPhase": "finished",
+    "finalStopTargetsConfirmed": 2
+  },
+  "layout": {
+    "viewportWidth": 390,
+    "viewportHeight": 844,
+    "documentWidth": 375,
+    "dialogWidth": 375,
+    "dialogHeight": 424.9375,
+    "dialogClientWidth": 373,
+    "dialogScrollWidth": 373,
+    "note": "Layout only: dialog temporarily opened through DOM without sending a command, then closed; original viewport restored. Not a real phone test."
+  },
+  "finalBrowser": {
+    "role": "leader",
+    "bootId": 23346292,
+    "groupId": 1,
+    "sessionId": 13,
+    "phase": "finished",
+    "requestId": 15,
+    "uncertain": false,
+    "memberReady": true
+  }
+}

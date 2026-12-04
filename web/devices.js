@@ -12,15 +12,41 @@
   const CHAIN_MS = 12000;
   const sheet = $('sheet'), sheetBody = $('sheet-body'), toast = $('toast');
   let current = null, sheetKey = '', groupKey = '', nearKey = '', chain = null, lastOp = null, toastTimer = 0;
+  // « Libéré » est retenu par voyant dans le navigateur : un voyant libéré n'est pas repris tout seul
+  // au rechargement de la page.
   let autoCreateSuppressed = false;
+  let releaseLoaded = false;
+  const releaseKey = () => 'prestatir-released:' + (api.status ? api.status.self : '');
+  function setSuppressed(value) {
+    autoCreateSuppressed = value;
+    try {
+      if (value) sessionStorage.setItem(releaseKey(), '1');
+      else sessionStorage.removeItem(releaseKey());
+    } catch (error) { /* stockage indisponible : l'état reste en mémoire */ }
+  }
+  function loadRelease() {
+    if (releaseLoaded || !api.status) return;
+    releaseLoaded = true;
+    try {
+      autoCreateSuppressed = sessionStorage.getItem(releaseKey()) === '1';
+    } catch (error) { /* stockage indisponible */ }
+  }
   const ready = s => Boolean(s && s.discoveryReady);
   const byMac = (a, b) => (a.mac < b.mac ? -1 : a.mac > b.mac ? 1 : 0);
-  const shortId = mac => api.name(mac).split(' ').pop();
+  const seconds = ms => Math.round(ms / 1000);
+  // Les âges reçus datent de l'envoi de l'état : on y ajoute le temps écoulé depuis sa réception.
+  let stampedStatus = null, stampedAt = 0;
+  const aged = ms => ms + Math.max(0, Date.now() - stampedAt);
 
   function groupReadyForSeries(s) {
     return Boolean(ready(s) && s.role === 'leader' && !s.busy
+      && api.canCommand('series-prepare')
       && s.series && !s.series.uncertain && (s.series.state === 'idle' || s.series.state === 'finished')
       && s.members.every(member => member.paired && member.reachable && member.clockReady));
+  }
+  function shouldViewSession(s) {
+    return Boolean(s && s.series
+      && (s.series.uncertain || ['prepared', 'scheduled', 'running'].includes(s.series.state)));
   }
   function canOpenSession(s) {
     return Boolean(ready(s) && s.role === 'leader' && s.series
@@ -39,7 +65,7 @@
     toastTimer = setTimeout(() => {
       toast.hidden = true;
       try { toast.hidePopover(); } catch (e) { /* ignoré */ }
-    }, isError ? 8000 : 4000);
+    }, isError ? 8000 : 2500);
   }
 
   // Reprend le texte calculé par common.js ("Appairage : terminé"...) sans toast au chargement.
@@ -57,7 +83,7 @@
     if (!chain) return;
     const s = api.status;
     if (Date.now() - chain.since > CHAIN_MS || (ready(s) && s.role === 'follower')) {
-      if (chain.automatic) autoCreateSuppressed = true;
+      if (chain.automatic) setSuppressed(true);
       chain = null;
       showToast('Création du groupe non confirmée. Réessayer.', true);
       render();
@@ -92,7 +118,7 @@
       advanceChain();
       return;
     }
-    autoCreateSuppressed = false;
+    setSuppressed(false);
     chain = { action, mac, automatic: false, created: false, since: Date.now() };
     setTimeout(advanceChain, CHAIN_MS + 500);
     advanceChain();
@@ -102,8 +128,9 @@
     const s = api.status;
     if (!ready(s) || s.role === 'follower' || seriesInProgress(s) || !api.canCommand()) return false;
     if (mac === s.self) return true;
+    if (s.members.some(m => m.mac === mac)) return true;
     const device = s.devices.find(d => d.mac === mac);
-    return Boolean(device && device.compatible && (device.role === 'free' || s.members.some(m => m.mac === mac)));
+    return Boolean(device && device.compatible && device.role === 'free');
   }
   const identify = mac => { if (canIdentify(mac)) api.command('identify', mac); };
 
@@ -129,7 +156,7 @@
     } else if (current.kind === 'device') {
       const member = s.members.find(m => m.mac === mac), device = s.devices.find(d => d.mac === mac);
       const full = s.members.length >= MAX_MEMBERS;
-      add(el('h3', '', api.name(mac)), el('p', 'mono', mac));
+      add(el('h3', '', api.label(mac)), el('p', 'mono', mac));
       if (member) { add(el('p', 'muted', 'Ce voyant fait maintenant partie du groupe.')); actions.append(close); }
       else if (!device) { add(el('p', 'muted', 'Ce voyant n’est plus détecté.')); actions.append(close); }
       else {
@@ -152,13 +179,23 @@
         actions.append(bigButton('Retirer du groupe', 'danger', () => { closeSheet(); api.command('unpair', mac); }, !api.canCommand() || seriesInProgress(s)), close);
       }
     } else if (current.kind === 'self') {
-      add(el('h3', '', 'Ce voyant'), el('p', 'mono', s.self), el('p', 'muted', 'Maître du groupe.'));
-      actions.append(bigButton('Identifier ce voyant', '', () => { closeSheet(); identify(s.self); }, !canIdentify(s.self)), close);
+      const free = s.role === 'free';
+      add(el('h3', '', 'Ce voyant'), el('p', 'mono', s.self),
+        el('p', 'muted', free ? 'Voyant libre : un autre utilisateur peut le prendre.' : 'Maître du groupe.'));
+      if (free) {
+        actions.append(bigButton('Réutiliser dans mon groupe', '', () => {
+          closeSheet();
+          setSuppressed(false);
+          update();
+        }, !ready(s) || !api.canCommand() || s.role !== 'free'));
+      }
+      actions.append(bigButton('Identifier ce voyant', free ? 'secondary' : '', () => { closeSheet(); identify(s.self); }, !canIdentify(s.self)),
+        bigButton('Réglages du voyant', 'secondary', () => { closeSheet(); location.assign('/settings.html'); }), close);
     } else if (current.kind === 'dissolve') {
       add(el('h3', '', 'Libérer le groupe ?'), el('p', 'muted', 'Tous les voyants redeviennent libres et reprennent l’affichage d’attente.'));
       actions.append(bigButton('Oui, libérer le groupe', 'danger', () => {
         closeSheet();
-        autoCreateSuppressed = true;
+        setSuppressed(true);
         api.command('dissolve');
       }, !api.canCommand() || seriesInProgress(s) || s.role !== 'leader'),
         bigButton('Annuler', 'secondary', closeSheet));
@@ -182,34 +219,109 @@
   sheet.addEventListener('click', event => { if (event.target === sheet) closeSheet(); });
   sheet.addEventListener('close', () => { current = null; sheetKey = ''; });
 
-  function slot(kind, icon, name, state, onTap) {
-    const node = el('button', 'slot ' + kind);
+  // État d'un voyant du groupe : ready, sync, lost ou warn.
+  function memberState(member) {
+    if (!member.paired) return 'warn';
+    if (!member.reachable) return 'lost';
+    if (!member.clockReady) return 'sync';
+    if (member.battery && !['disabled', 'normal'].includes(member.battery.state)) return 'warn';
+    return 'ready';
+  }
+  function memberMeta(member, state) {
+    const id = api.label(member.mac);
+    if (state === 'warn') return id + ' · ' + (member.paired ? 'alimentation à vérifier' : 'appairage à retenter');
+    if (state === 'lost') {
+      return id + ' · perdu' + (member.battery ? ' · ' + seconds(aged(member.battery.ageMs)) + ' s' : '') + ' · dernière valeur';
+    }
+    if (state === 'sync') return id + ' · synchronisation…';
+    return id + ' · prêt' + (api.batteryInfo(member.battery).stale ? ' · mesure périmée' : '');
+  }
+  function selfState(s, isLeader, isCreating) {
+    if (!isLeader) return isCreating ? 'sync' : 'off';
+    return !s.battery || ['disabled', 'normal'].includes(s.battery.state) ? 'ready' : 'warn';
+  }
+
+  function voyantRow(rank, name, meta, state, battery, onTap) {
+    const node = el('button', 'voyant');
     node.type = 'button';
-    const iconNode = el('span', 'slot-icon', icon);
-    iconNode.setAttribute('aria-hidden', 'true');
-    node.append(iconNode, el('span', 'slot-name', name), el('span', 'slot-state', state));
+    node.dataset.state = state;
+    const info = api.batteryInfo(battery);
+    const text = el('span');
+    text.append(el('span', 'name', name), el('span', 'meta', meta));
+    const level = el('span', 'battery');
+    level.dataset.level = info.level;
+    const bar = el('span', 'bar');
+    const fill = el('i');
+    fill.setAttribute('style', '--level:' + (info.percent === null ? 0 : info.percent) + '%');
+    bar.append(fill);
+    level.append(el('span', '', info.text), bar);
+    node.append(el('span', 'rank', String(rank)), text, level);
     node.addEventListener('click', onTap);
     return node;
   }
+
   function renderGroup(s, ok) {
     const isLeader = ok && s.role === 'leader';
     const isCreating = ok && s.role === 'free' && !autoCreateSuppressed;
-    $('group-count').textContent = isLeader ? (s.members.length + 1) + ' / 5' : isCreating ? 'Création…' : '—';
+    const members = isLeader ? s.members : [];
+    const states = members.map(memberState);
+    const own = ok ? selfState(s, isLeader, isCreating) : 'off';
+    const total = members.length + 1;
+    const readyCount = states.filter(state => state === 'ready').length + (own === 'ready' ? 1 : 0);
+    const heading = $('group-heading');
+    let tone = 'amber', text;
+    if (!ok) text = 'Groupe inconnu · radio indisponible';
+    else if (isCreating) text = 'Création du groupe…';
+    else if (!isLeader) { text = 'Voyant libéré'; tone = ''; }
+    else if (states.some(state => state === 'lost' || state === 'warn') || own === 'warn') {
+      text = 'Groupe incomplet · ' + readyCount + ' sur ' + total;
+    } else if (states.includes('sync')) text = 'Synchronisation · ' + readyCount + ' sur ' + total;
+    else if (!members.length) { text = 'Voyant seul · prêt'; tone = 'green'; }
+    else { text = 'Prêt · ' + total + ' sur ' + total; tone = 'green'; }
+    heading.textContent = text;
+    heading.dataset.tone = tone;
+
+    $('group-count').textContent = isLeader ? total + ' / 5' : isCreating ? 'Création…' : '—';
     $('group-state').textContent = !ok ? 'Groupe inconnu : connexion ou radio indisponible.'
-      : isLeader && s.members.length ? 'Touchez un voyant du groupe pour l’identifier, le retenter ou le retirer.'
+      : isLeader && members.length ? 'Touchez un voyant du groupe pour l’identifier, le retenter ou le retirer.'
       : isCreating ? 'Création automatique du groupe…'
-      : autoCreateSuppressed ? 'Groupe libéré. Touchez un voyant à proximité pour l’ajouter.'
+      : autoCreateSuppressed ? 'Voyant libéré : un autre utilisateur peut le prendre. Touchez-le pour le réutiliser.'
       : 'Touchez un voyant à proximité pour l’ajouter à votre groupe.';
-    const key = ok ? JSON.stringify([s.role, autoCreateSuppressed, s.members.map(m => [m.mac, m.paired, m.reachable])]) : 'unknown';
+
+    // Bandeau d'incident : premier voyant perdu ou non appairé.
+    const problem = members.find((member, index) => states[index] === 'lost' || !member.paired);
+    const alert = $('group-alert');
+    alert.hidden = !problem;
+    if (problem) {
+      const lost = problem.paired;
+      const running = seriesInProgress(s);
+      $('group-alert-title').textContent = api.name(problem.mac) + (lost ? ' injoignable' : ' non appairé');
+      $('group-alert-text').textContent = !lost ? 'Appairage non confirmé. Départ impossible.'
+        : (problem.battery ? 'Dernier signal il y a ' + seconds(aged(problem.battery.ageMs)) + ' s. ' : 'Dernier signal inconnu. ')
+          + (running ? 'Le voyant poursuit sa séquence ; état non confirmé.' : 'Départ impossible.');
+      const retry = $('group-alert-retry');
+      retry.hidden = lost ? !canIdentify(problem.mac) : running;
+      retry.disabled = !api.canCommand();
+      retry.dataset.mac = problem.mac;
+      retry.dataset.kind = lost ? 'identify' : 'pair';
+    }
+
+    const key = ok ? JSON.stringify([s.role, autoCreateSuppressed, own, s.battery, s.settings && s.settings.name,
+      members.map((m, index) => [m.mac, states[index], memberMeta(m, states[index]), api.batteryInfo(m.battery)])])
+      : 'unknown';
     if (key === groupKey) return;
     groupKey = key;
     const box = $('groupbox');
-    box.replaceChildren(slot('self', '★', 'Moi', isLeader ? 'Maître' : isCreating ? 'Création…' : ok ? 'Libre' : 'Inconnu', () => openSheet('self')));
-    if (!ok) return;
-    for (const m of s.members) {
-      box.append(slot(!m.paired ? 'warn' : m.reachable ? 'ok' : 'off', !m.paired ? '⚠' : m.reachable ? '●' : '○',
-        shortId(m.mac), !m.paired ? 'À retenter' : m.reachable ? 'Appairé' : 'Injoignable', () => openSheet('member', m.mac)));
-    }
+    const rows = [voyantRow(1, isLeader ? 'Maître' : isCreating ? 'Création…' : ok ? 'Libre' : 'Inconnu',
+      (ok ? api.label(s.self) + ' · ' : '')
+        + (own === 'ready' ? 'prêt' : own === 'warn' ? 'alimentation à vérifier'
+        : isCreating ? 'création du groupe' : 'en attente'),
+      own, ok ? s.battery : null, () => openSheet('self'))];
+    members.forEach((m, index) => {
+      rows.push(voyantRow(index + 2, api.name(m.mac), memberMeta(m, states[index]), states[index],
+        m.battery, () => openSheet('member', m.mac)));
+    });
+    box.replaceChildren(...rows);
   }
 
   function renderReadiness(s, ok) {
@@ -220,7 +332,7 @@
     }
     if (s.role !== 'leader') {
       state.textContent = s.role === 'follower' ? 'Ce voyant est piloté par le maître.'
-        : autoCreateSuppressed ? 'Groupe libéré ; une action de groupe le recréera.'
+        : autoCreateSuppressed ? 'Voyant libéré ; le réutiliser ou ajouter un voyant le remet dans votre groupe.'
         : 'Création automatique du groupe…';
       return;
     }
@@ -235,7 +347,7 @@
       return;
     }
     if (s.series.state === 'prepared') {
-      state.textContent = 'Séance préparée sur les voyants ; elle n’a pas démarré.';
+      state.textContent = 'Séance préparée mais non démarrée. Annulez-la pour modifier le groupe.';
       return;
     }
     if (s.operation.action === 'series-prepare' && s.operation.rollbackAttempted
@@ -271,24 +383,34 @@
         + ' en cours de mesure ou qualité insuffisante.';
       return;
     }
+    if (!api.canCommand('series-prepare')) {
+      state.textContent = 'Préparation indisponible : vérifiez la batterie et les commandes en attente.';
+      return;
+    }
     state.textContent = s.members.length
       ? 'Liaison et synchronisation prêtes. Vous pouvez choisir une discipline.'
       : 'Voyant seul prêt côté liaison et horloge. Vous pouvez choisir une discipline.';
   }
 
-  function deviceCard(device, available) {
-    const item = el('li');
-    const card = el('button', 'card' + (available ? '' : ' unavailable'));
-    card.type = 'button';
-    const text = el('div');
+  function nearRow(device, available) {
+    const row = el('div', 'near-row');
+    const id = el('div', 'id', api.label(device.mac));
     const age = el('small', 'device-age');
     age.dataset.mac = device.mac;
-    text.append(el('b', '', api.name(device.mac)), el('small', '', device.mac), age);
-    card.append(text, el('span', 'tag', available ? 'Libre' : !device.compatible ? 'Mise à jour requise' : 'Occupé'));
-    if (available) card.addEventListener('click', () => openSheet('device', device.mac));
-    else card.disabled = true;
-    item.append(card);
-    return item;
+    id.append(age);
+    const info = api.batteryInfo(device.battery);
+    const pct = el('span', 'pct', info.text);
+    pct.dataset.level = info.level;
+    row.append(id, pct);
+    if (available) {
+      const add = el('button', 'big secondary small', 'Ajouter');
+      add.type = 'button';
+      add.addEventListener('click', () => openSheet('device', device.mac));
+      row.append(add);
+    } else {
+      row.append(el('span', 'hint', !device.compatible ? 'Mise à jour requise' : 'Occupé'));
+    }
+    return row;
   }
   function renderNearby(s, ok) {
     const near = $('near'), na = $('na'), empty = $('near-empty');
@@ -296,7 +418,7 @@
     const others = ok ? s.devices.filter(d => !members.has(d.mac)) : [];
     const avail = others.filter(d => d.compatible && d.role === 'free').sort(byMac);
     const unavail = others.filter(d => !(d.compatible && d.role === 'free')).sort(byMac);
-    $('device-count').textContent = ok ? String(avail.length) : '—';
+    $('device-count').textContent = ok ? avail.length + (avail.length > 1 ? ' libres' : ' libre') : '—';
     empty.hidden = avail.length > 0;
     empty.textContent = !ok ? 'Liste indisponible. Nouvelle tentative automatique...'
       : s.devices.length === 0 ? 'Aucun autre voyant détecté.'
@@ -304,29 +426,30 @@
       : 'Aucun voyant libre détecté.';
     $('na-box').hidden = unavail.length === 0;
     $('na-summary').textContent = 'Non disponibles (' + unavail.length + ')';
-    const key = JSON.stringify([avail.map(d => d.mac), unavail.map(d => [d.mac, d.compatible, d.role])]);
+    const key = JSON.stringify([avail.map(d => [d.mac, api.batteryInfo(d.battery)]),
+      unavail.map(d => [d.mac, d.compatible, d.role, api.batteryInfo(d.battery)])]);
     if (key !== nearKey) {
       nearKey = key;
-      near.replaceChildren(...avail.map(d => deviceCard(d, true)));
-      na.replaceChildren(...unavail.map(d => deviceCard(d, false)));
+      near.replaceChildren(...avail.map(d => nearRow(d, true)));
+      na.replaceChildren(...unavail.map(d => nearRow(d, false)));
     }
     for (const node of document.querySelectorAll('.device-age')) {
       const d = ok && s.devices.find(x => x.mac === node.dataset.mac);
-      node.textContent = d ? 'dernière annonce il y a ' + (d.ageMs / 1000).toFixed(1) + ' s' : '';
+      node.textContent = d ? 'annonce il y a ' + (aged(d.ageMs) / 1000).toFixed(1) + ' s' : '';
     }
   }
 
   function render() {
     const s = api.status, ok = ready(s), follower = ok && s.role === 'follower';
     const pill = $('link-pill');
-    pill.textContent = !s ? 'Connexion…' : !ok ? 'Radio indisponible' : 'En ligne';
+    pill.textContent = !s ? 'Connexion…' : !ok ? 'Radio indisponible' : 'Connecté';
     pill.dataset.state = ok ? 'ok' : 'warn';
     $('follower').hidden = !follower;
     $('group-section').hidden = follower;
     $('near-section').hidden = follower;
     $('bottombar').hidden = follower;
     if (follower) {
-      $('follower-text').textContent = 'Ce voyant est piloté par ' + api.name(s.owner) + '. Utiliser le Wi-Fi du maître.';
+      $('follower-text').textContent = 'Piloté par le maître ' + api.label(s.owner) + '. Utiliser son Wi-Fi.';
       closeSheet();
     } else {
       renderGroup(s, ok);
@@ -334,23 +457,45 @@
       renderNearby(s, ok);
     }
     $('open-session').disabled = !canOpenSession(s);
-    $('open-session').textContent = s && s.series
-      && (s.series.uncertain || ['prepared', 'scheduled', 'running'].includes(s.series.state))
+    $('open-session').textContent = shouldViewSession(s)
       ? 'Voir la séance' : 'Choisir une discipline';
     $('open-dissolve').hidden = !(ok && s.role === 'leader');
     $('open-dissolve').disabled = !api.canCommand() || seriesInProgress(s);
+    const canCancelPreparation = Boolean(ok && s.role === 'leader' && s.series.state === 'prepared'
+      && !s.series.uncertain);
+    $('cancel-preparation').hidden = !canCancelPreparation;
+    $('cancel-preparation').disabled = !canCancelPreparation || !api.canCommand('series-stop');
     $('drops').textContent = s ? 'Débordements de la file locale : ' + s.droppedEvents : 'Compteur de débordements indisponible.';
     if (sheet.open) {
       const key = computeSheetKey();
       if (key !== sheetKey) { sheetKey = key; buildSheet(); }
     }
   }
-  function update() { render(); advanceChain(); ensureDefaultGroup(); mirrorOperation(); }
+  function update() {
+    if (api.status !== stampedStatus) { stampedStatus = api.status; stampedAt = Date.now(); }
+    loadRelease(); render(); advanceChain(); ensureDefaultGroup(); mirrorOperation(); api.returnToStandby();
+  }
 
   $('open-session').addEventListener('click', () => {
-    if (canOpenSession(api.status)) location.assign('/session.html');
+    const s = api.status;
+    if (canOpenSession(s)) location.assign(shouldViewSession(s) ? '/game.html' : '/session.html');
   });
   $('open-dissolve').addEventListener('click', () => openSheet('dissolve'));
+  $('group-alert-retry').addEventListener('click', event => {
+    const { mac, kind } = event.currentTarget.dataset;
+    if (kind === 'identify') identify(mac);
+    else if (api.canCommand() && !seriesInProgress(api.status)) api.command('pair', mac);
+  });
+  $('cancel-preparation').addEventListener('click', () => {
+    const s = api.status;
+    if (!ready(s) || s.role !== 'leader' || !s.series || s.series.state !== 'prepared'
+        || s.series.uncertain || !api.canCommand('series-stop')) {
+      render();
+      return;
+    }
+    api.command('series-stop');
+  });
   document.addEventListener('prestatir-update', update);
+  setInterval(() => { if (api.status) render(); }, 500);
   update();
 })();

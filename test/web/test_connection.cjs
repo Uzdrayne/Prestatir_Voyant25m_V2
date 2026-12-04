@@ -84,6 +84,18 @@ test('recovers a completed command after loss without resending it', () => {
   assert.equal(h.reports.at(-1).operation.result, 'ok');
 });
 
+test('settings frames carry the boot id, never create a pending command and need a ready link', () => {
+  const h = harness();
+  assert.throws(() => h.link.sendSettings({mode: 'preview', red: 50, green: 60}), /not-ready/);
+  const socket = h.handshake();
+  h.link.sendSettings({mode: 'save', name: 'Poste 1', red: 50, green: 60});
+  const frame = socket.sent.find(item => item.type === 'settings');
+  assert.deepEqual({...frame}, {v: 1, type: 'settings', bootId: 10, mode: 'save', name: 'Poste 1', red: 50, green: 60});
+  assert.equal(h.link.pending, null);
+  socket.receive({v: 1, type: 'error', bootId: 10, seq: 0, code: 'series-active'});
+  assert.equal(h.warnings.at(-1), 'series-active');
+});
+
 test('sends a complete series configuration as part of the journaled command', () => {
   const h = harness();
   const socket = h.handshake();

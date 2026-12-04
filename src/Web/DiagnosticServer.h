@@ -1,11 +1,13 @@
 #pragma once
 
 #include <DNSServer.h>
+#include <ArduinoJson.h>
 #include <ESPAsyncWebServer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 
 #include "../Group/GroupController.h"
+#include "../Hardware/DeviceSettings.h"
 #include "CommandJournal.h"
 
 namespace prestatir {
@@ -18,19 +20,34 @@ public:
         SeriesConfig seriesConfig{0, 0, 0, 0};
         uint32_t requestId = 0;
     };
+    // Demande de réglages locaux : l'aperçu est temporaire, seul « Save » est persistant.
+    struct SettingsRequest {
+        enum class Mode : uint8_t { Preview, PreviewEnd, Save };
+        Mode mode = Mode::Preview;
+        bool previewRed = false;    // couleurs allumées par l'aperçu
+        bool previewGreen = false;
+        DeviceSettings settings;
+    };
 
     bool begin(const IPAddress& address, const char* ssid, bool discoveryReady);
     void publish(const GroupController& group, uint32_t droppedEvents, uint32_t nowMs);
+    void setSettings(const DeviceSettings& settings, uint32_t revision, bool saveFailed);
     bool takeCommand(Command& command) { return xQueueReceive(commands_, &command, 0) == pdTRUE; }
+    bool takeSettings(SettingsRequest& request);
     void update();
 
 private:
     struct Snapshot {
         GroupPeer devices[GroupController::maxPeers]{};
+        bool batteryFresh[GroupController::maxPeers]{};
         GroupMember members[GroupController::maxMembers - 1]{};
         bool reachable[GroupController::maxMembers - 1]{};
         bool clockReady[GroupController::maxMembers - 1]{};
         GroupOperation operation;
+        BatteryStatus battery;
+        DeviceSettings settings;
+        uint32_t settingsRevision = 0;
+        bool settingsSaveFailed = false;
         SeriesConfig seriesConfig{defaultReloadMs, 7000, 10000, 1};
         uint32_t seriesSessionId = 0;
         uint32_t seriesStartAtMs = 0;
@@ -40,6 +57,7 @@ private:
         uint8_t seriesRepetition = 0;
         bool seriesPreparedConfirmed = false;
         bool seriesUncertain = false;
+        bool seriesRecoveryAvailable = false;
         MacAddress self;
         MacAddress owner;
         Role role = Role::Free;
@@ -76,9 +94,11 @@ private:
     void handleOtherRequest(AsyncWebServerRequest* request);
     String statusJson();
     void appendOperation(String& json, const GroupOperation& operation);
+    void appendBattery(String& json, const BatteryStatus& battery, uint32_t ageMs);
     bool changed(const Snapshot& left, const Snapshot& right) const;
     void socketEvent(AsyncWebSocketClient* client, AwsEventType type, void* arg, uint8_t* data, size_t length);
     void handleMessage(Session& session);
+    void handleSettings(Session& session, JsonDocument& document);
     void detach(Session& session);
     void sendFrame(uint32_t client, const String& frame);
     void sendState(uint32_t client = 0);
@@ -101,6 +121,11 @@ private:
     uint32_t nextRequestId_ = 0;
     uint32_t pendingRequestId_ = 0;
     bool commandInFlight_ = false;
+    DeviceSettings settings_;
+    uint32_t settingsRevision_ = 0;
+    bool settingsSaveFailed_ = false;
+    SettingsRequest pendingSettings_;
+    bool settingsPending_ = false;
     uint32_t lastPushMs_ = 0;
     uint32_t lastCheckMs_ = 0;
     uint32_t revision_ = 0;

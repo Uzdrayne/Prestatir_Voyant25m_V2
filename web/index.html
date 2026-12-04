@@ -4,42 +4,51 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <title>Prestatir - Voyants</title>
-  <link rel="stylesheet" href="styles.css">
+  <meta name="theme-color" content="#0e0e0e">
+  <title>Prestatir - Groupe</title>
+  <link rel="stylesheet" href="/styles.css">
   <script src="/connection.js" defer></script>
   <script src="/common.js" defer></script>
   <script src="/devices.js" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="container bar">
-      <a class="brand" href="/">PRESTATIR</a>
+  <p id="action-error" role="alert" hidden></p>
+  <div class="page">
+    <header class="top">
+      <a class="brand" href="/">Prestatir</a>
       <span id="link-pill" class="pill" data-state="warn">Connexion…</span>
-    </div>
-    <p id="action-error" role="alert" hidden></p>
-  </header>
-  <main class="container">
-    <section id="follower" class="panel" hidden>
-      <h2>Voyant piloté</h2>
-      <p id="follower-text"></p>
+    </header>
+    <p id="battery-warning" role="alert" hidden></p>
+    <section id="follower" hidden>
+      <h1 class="title">Voyant piloté</h1>
+      <p id="follower-text" class="subtitle"></p>
     </section>
     <section id="group-section" aria-labelledby="group-title">
-      <h2 id="group-title">Mon groupe <span id="group-count" class="badge">—</span></h2>
-      <div id="groupbox" class="groupbox" role="group" aria-label="Voyants du groupe"></div>
+      <h1 id="group-title" class="title">Mon groupe</h1>
+      <p id="group-heading" class="subtitle" role="status">Connexion…</p>
+      <div id="group-alert" class="alert" role="alert" hidden>
+        <h2 id="group-alert-title"></h2>
+        <p id="group-alert-text"></p>
+        <button id="group-alert-retry" class="big amber small" type="button">Réessayer</button>
+      </div>
+      <div id="groupbox" class="list" role="group" aria-label="Voyants du groupe"></div>
       <p id="group-state" class="hint"></p>
       <p id="readiness-state" class="hint" role="status"></p>
+      <p id="group-count" hidden></p>
+      <button id="cancel-preparation" class="big secondary" type="button" hidden>Annuler la préparation</button>
     </section>
     <section id="near-section" aria-labelledby="near-title">
-      <h2 id="near-title">À proximité <span id="device-count" class="badge" aria-label="Voyants libres détectés">—</span></h2>
-      <ul id="near" class="list"></ul>
-      <p id="near-empty" class="empty-state">En attente des premières annonces...</p>
-      <details id="na-box" hidden><summary id="na-summary"></summary><ul id="na" class="list"></ul></details>
+      <div class="section-head"><h2 id="near-title">À proximité</h2><span id="device-count" aria-label="Voyants libres détectés">—</span></div>
+      <div id="near"></div>
+      <p id="near-empty" class="empty">En attente des premières annonces...</p>
+      <details id="na-box" hidden class="diagnostics"><summary id="na-summary"></summary><div id="na"></div></details>
     </section>
     <details class="diagnostics">
       <summary>Diagnostic et accès</summary>
       <h3>Ce voyant</h3>
-      <p id="access-point" class="network-name">Identification en cours...</p>
+      <p id="access-point">Identification en cours...</p>
       <p id="connection" class="connection" role="status" data-state="pending">Connexion en cours...</p>
+      <p id="battery-state" role="status">Batterie inconnue</p>
       <h3 id="report-title">Dernière commande sur ce voyant</h3>
       <p id="operation-state" role="status">Aucune commande connue.</p>
       <ul id="operation-targets"></ul>
@@ -49,15 +58,13 @@
       <p>Fenêtre captive limitée ? Ouvrir <a href="http://192.168.4.1/">http://192.168.4.1/</a> dans le navigateur.</p>
     </details>
     <noscript><p class="notice">Activez JavaScript pour consulter la connexion et les voyants détectés.</p></noscript>
-  </main>
-  <footer>Interface locale · Aucune connexion Internet nécessaire</footer>
-  <nav id="bottombar" class="bottombar" aria-label="Actions du groupe">
-    <div class="container">
+    <footer>Interface locale · Aucune connexion Internet nécessaire</footer>
+    <nav id="bottombar" class="actions" aria-label="Actions du groupe">
       <button id="open-session" class="big" type="button" disabled>Choisir une discipline</button>
-      <button id="open-dissolve" class="big danger" type="button" hidden>Libérer le groupe</button>
-    </div>
-  </nav>
-  <dialog id="sheet"><div id="sheet-body"></div></dialog>
+      <button id="open-dissolve" class="big secondary" type="button" hidden>Libérer le groupe</button>
+    </nav>
+  </div>
+  <dialog id="sheet"><div id="sheet-body" class="sheet-body"></div></dialog>
   <div id="toast" popover="manual" role="status" hidden></div>
 </body>
 </html>

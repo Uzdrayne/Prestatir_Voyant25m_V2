@@ -213,7 +213,7 @@
       }
     }
 
-    command(action, mac) {
+    command(action, mac, config) {
       if (!this.ready || this.pending || !this.socket || this.socket.readyState !== WebSocket.OPEN) {
         throw new Error('not-ready');
       }
@@ -223,7 +223,8 @@
       this.record.report = null;
       this.pendingSinceMs = performance.now();
       this.save(); // Persist uncertainty before sending, including across page navigation.
-      if (!this.send({v: 1, type: 'command', bootId: this.boot, seq, action, ...(mac ? {mac} : {})})) {
+      if (!this.send({v: 1, type: 'command', bootId: this.boot, seq, action,
+        ...(mac ? {mac} : {}), ...(config ? {config} : {})})) {
         throw new Error('transport-error');
       }
       this.callbacks.onConnection('online');

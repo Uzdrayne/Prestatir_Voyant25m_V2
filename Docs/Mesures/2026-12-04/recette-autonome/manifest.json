@@ -1,0 +1,97 @@
+[
+  {
+    "name": "after-member-reboot.json",
+    "bytes": 1111,
+    "sha256": "08045ac4263a72bf129ceea9d687aabfee3ddb98d61a7e12a3570f3f98d4081e"
+  },
+  {
+    "name": "COM3-functional.log",
+    "bytes": 149476,
+    "sha256": "092d7d9dc9343eaea4c8af2e32558201f8177e73e790348c29d820561ab734c7"
+  },
+  {
+    "name": "COM3-incidents.log",
+    "bytes": 5248,
+    "sha256": "7301b241398c68dd60cd8b2a3218354a5626a7db9a33984f2d475cdbe9d5880b"
+  },
+  {
+    "name": "COM3-wifi.log",
+    "bytes": 23787,
+    "sha256": "6f083bd77f709f3078e000b406153a4cc7599c9dd087d3c66be35b3cdd02e98a"
+  },
+  {
+    "name": "COM7-functional.log",
+    "bytes": 149442,
+    "sha256": "c94277d5a61197626669820473bd6f6f81a924ccebdf48fb3e50f28502f7e150"
+  },
+  {
+    "name": "COM7-wifi.log",
+    "bytes": 24084,
+    "sha256": "faa816f458c0d813d5d609c04032c66923244b74b994f54d37254567f4f33495"
+  },
+  {
+    "name": "final-follower.json",
+    "bytes": 729,
+    "sha256": "da1851f75ba1d0e9b09fd7f83c30dfbc08b68994656ef9a481dfdf0c2f5de8c4"
+  },
+  {
+    "name": "final-master.json",
+    "bytes": 949,
+    "sha256": "7291c6854c7096a1ade14dda2d86d7cea28de43aa3a6f923a8105bf5173fb3a1"
+  },
+  {
+    "name": "follower-after-reboot.json",
+    "bytes": 714,
+    "sha256": "83bacf1c9a5a92867653e517f4fa153cb4cde88ee0d6ebdbe9c060ed37df908d"
+  },
+  {
+    "name": "follower-natural-finish.json",
+    "bytes": 732,
+    "sha256": "63d91ea183658364c66c0df1ea451e1b33fcf6a746a738c766f7d7f88dedc767"
+  },
+  {
+    "name": "initial.json",
+    "bytes": 4189,
+    "sha256": "ff2dd1925189038ed7f8b567ff208fb7d91f88fed0bab8f42f5113146193a562"
+  },
+  {
+    "name": "master-after-reset.json",
+    "bytes": 712,
+    "sha256": "665eab65e4f47c584235cb2fef1bb892bcd30c96c0eb14aceefe08c89590a315"
+  },
+  {
+    "name": "master-reset.log",
+    "bytes": 750,
+    "sha256": "899bcd1ca023a83e0c5e53ffceb3a6bac08394c8e428f7e9714fc51a42482c1d"
+  },
+  {
+    "name": "member-bootloader.log",
+    "bytes": 736,
+    "sha256": "05f2e632c4d5cc2719fd2c0960ab050aed0d1f656a3b1fe6a8a1b6bdf5b17ba7"
+  },
+  {
+    "name": "member-restart.log",
+    "bytes": 590,
+    "sha256": "e9f922b9e3c352de11864eba781ca0cc8059d63e7874851b4be35ae737c275ea"
+  },
+  {
+    "name": "uncertain-after-retry.json",
+    "bytes": 945,
+    "sha256": "cfbc7a68ffdd34d71f8222f52d787cc74f2ae89999f8e57d333e5df07621a177"
+  },
+  {
+    "name": "websocket-functional.jsonl",
+    "bytes": 228481,
+    "sha256": "cfa48b1e3f71dcec0adea998fb5f99ed3030a1590ebfe8411826c5a7c0775acf"
+  },
+  {
+    "name": "websocket-incidents.jsonl",
+    "bytes": 95468,
+    "sha256": "033d8512183acec4bb605004d38a9c8743a7c5f8526477a774dece7d8167ef79"
+  },
+  {
+    "name": "wifi-cut.json",
+    "bytes": 7880,
+    "sha256": "8ff0befee09b0ad95b9432b094ecb774a6f70fcd768372cd7d2b1d139786a6d6"
+  }
+]

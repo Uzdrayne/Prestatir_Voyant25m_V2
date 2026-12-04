@@ -1,0 +1,67 @@
+[
+  {
+    "file": "COM3-pause.log",
+    "bytes": 48870,
+    "sha256": "496aa873299dcfadc4934f379ad2c475bbc676423d9a8337a869df035130884d"
+  },
+  {
+    "file": "serial-COM3.log",
+    "bytes": 129891,
+    "sha256": "fffcf79ae5f8d56483d424f1279ea510c077c69ec8eb7a14bc10193740b19ad2"
+  },
+  {
+    "file": "browser-summary.json",
+    "bytes": 2216,
+    "sha256": "86bfc593623e39167a5d2ad038eb82fdd9eff3550cae80a9ac0d863f0af64dfc"
+  },
+  {
+    "file": "capture-ready.json",
+    "bytes": 63,
+    "sha256": "b02725f2b7d7e8e7722233b5636509a0349fa9f74ea3fbc25f4b299f1610095a"
+  },
+  {
+    "file": "final-master.json",
+    "bytes": 944,
+    "sha256": "041661ed09aefbfbe4b218836ea2c1b970ca78b9ad8101586c32e614f5789bb5"
+  },
+  {
+    "file": "freeze-control-ready.json",
+    "bytes": 40,
+    "sha256": "3bec1d4bcccf9e37a88b6deba8236436e03eeda7632f4dd2f1944aae5835c14e"
+  },
+  {
+    "file": "freeze-control.jsonl",
+    "bytes": 20498,
+    "sha256": "82ac104ddfd52f1e68bb6f39792963b7cf3ada3712e065c1c24e191f1f2513f7"
+  },
+  {
+    "file": "pause-control-ready.json",
+    "bytes": 40,
+    "sha256": "3034ae207e26ba07ef2315314cf71b719e5e12a026a46bfa596d1b8aa96e7df6"
+  },
+  {
+    "file": "pause-control.jsonl",
+    "bytes": 20503,
+    "sha256": "872959e1e0085296ea27c079fa6a9e20ad2128317afcb5c0e3c985c57a547815"
+  },
+  {
+    "file": "pause-serial-ready.json",
+    "bytes": 49,
+    "sha256": "2bbbd7823c57c63e2676115da857124662702a2bbe2452202c3e409633b56faa"
+  },
+  {
+    "file": "probe-summary.json",
+    "bytes": 2244,
+    "sha256": "845eecb8d2e9040ce0c668b7f7f3f7a8315746d90164b1147d670fe28365749e"
+  },
+  {
+    "file": "probes.jsonl",
+    "bytes": 58877,
+    "sha256": "0c246a22517a04682abeca75657545e7a0a3233be1977ae9d758fa333e8e2708"
+  },
+  {
+    "file": "summary.json",
+    "bytes": 5674,
+    "sha256": "0c1974648c6979141032eed7647fc4a894634fe817f2fc5f989c473536a8e4be"
+  }
+]

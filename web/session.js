@@ -32,6 +32,7 @@
   }
   function groupReady(status) {
     return Boolean(status && status.discoveryReady && status.role === 'leader' && !status.busy
+      && api.canCommand('series-prepare')
       && status.series && !status.series.uncertain
       && (status.series.state === 'idle' || status.series.state === 'finished')
       && status.members.every(member => member.paired && member.reachable && member.clockReady));
@@ -53,16 +54,21 @@
     if (unreachable) return 'Liaison non confirmée pour ' + api.name(unreachable.mac) + '.';
     const unsynchronized = status.members.find(member => !member.clockReady);
     if (unsynchronized) return 'Synchronisation de ' + api.name(unsynchronized.mac) + ' en cours ou insuffisante.';
+    if (!api.canCommand('series-prepare')) return 'Préparation indisponible : vérifiez la batterie et les commandes en attente.';
     return status.members.length
       ? 'Groupe prêt : tous les voyants sont appairés, joignables et synchronisés.'
       : 'Groupe prêt : le maître peut fonctionner seul.';
   }
   function range(parent, label, min, max, step, value, format, onInput) {
     const row = document.createElement('label');
-    row.className = 'session-slider';
+    row.className = 'slider';
+    const head = document.createElement('span');
+    head.className = 'slider-head';
     const title = document.createElement('span');
-    title.className = 'session-slider-title';
-    title.textContent = label + ' : ' + format(value);
+    title.textContent = label;
+    const output = document.createElement('span');
+    output.textContent = format(value);
+    head.append(title, output);
     const input = document.createElement('input');
     input.type = 'range';
     input.min = String(min);
@@ -71,11 +77,11 @@
     input.value = String(value);
     input.addEventListener('input', () => {
       const next = Number(input.value);
-      title.textContent = label + ' : ' + format(next);
+      output.textContent = format(next);
       onInput(next);
       update();
     });
-    row.append(title, input);
+    row.append(head, input);
     parent.append(row);
   }
   function choose(config) {
@@ -181,6 +187,7 @@
     } else {
       operationStatus.textContent = '';
     }
+    api.returnToStandby();
   }
   function loadCatalog() {
     fetch('/api/disciplines', { cache: 'no-store' }).then(response => {
@@ -221,6 +228,9 @@
     }
     const { reloadMs, redMs, greenMs, repetitions } = selectedConfig;
     dialog.close();
+    try {
+      sessionStorage.setItem('prestatir-discipline', JSON.stringify({ name: selectedConfig.name, reloadMs, redMs, greenMs, repetitions }));
+    } catch (error) { /* le nom de la discipline restera « non précisée » */ }
     api.command('series-prepare', null, { reloadMs, redMs, greenMs, repetitions });
   });
   document.addEventListener('prestatir-update', update);

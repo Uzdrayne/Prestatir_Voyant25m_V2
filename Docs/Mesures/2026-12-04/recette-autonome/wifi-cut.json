@@ -1,0 +1,150 @@
+﻿[
+    {
+        "at":  "2026-12-04T12:17:49.9570053+01:00",
+        "event":  "before",
+        "status":  {
+                       "ap":  "Prestatir-test-C24144",
+                       "discoveryReady":  true,
+                       "self":  "E4:B3:23:C2:41:44",
+                       "role":  "leader",
+                       "owner":  "E4:B3:23:C2:41:44",
+                       "groupId":  1,
+                       "bootId":  2231690386,
+                       "green":  false,
+                       "busy":  false,
+                       "series":  {
+                                      "sessionId":  4,
+                                      "state":  "running",
+                                      "phase":  "red",
+                                      "remainingMs":  2917,
+                                      "reloadMs":  5000,
+                                      "redMs":  5000,
+                                      "greenMs":  5000,
+                                      "repetitions":  2,
+                                      "repetition":  2,
+                                      "startAtMs":  71632,
+                                      "preparedConfirmed":  false,
+                                      "uncertain":  false
+                                  },
+                       "members":  [
+                                       {
+                                           "mac":  "AC:EB:E6:4B:66:54",
+                                           "paired":  true,
+                                           "reachable":  true,
+                                           "clockReady":  true
+                                       }
+                                   ],
+                       "devices":  [
+                                       {
+                                           "mac":  "AC:EB:E6:4B:66:54",
+                                           "ageMs":  1852,
+                                           "compatible":  true,
+                                           "role":  "follower"
+                                       }
+                                   ],
+                       "droppedEvents":  0,
+                       "operation":  {
+                                         "requestId":  5,
+                                         "action":  "series-start",
+                                         "sessionId":  4,
+                                         "startAtMs":  71632,
+                                         "running":  false,
+                                         "scheduled":  true,
+                                         "rollbackAttempted":  false,
+                                         "rollingBack":  false,
+                                         "rollbackComplete":  false,
+                                         "result":  "ok",
+                                         "targets":  [
+                                                         {
+                                                             "mac":  "E4:B3:23:C2:41:44",
+                                                             "confirmation":  "confirmed",
+                                                             "result":  "ok"
+                                                         },
+                                                         {
+                                                             "mac":  "AC:EB:E6:4B:66:54",
+                                                             "confirmation":  "confirmed",
+                                                             "result":  "ok"
+                                                         }
+                                                     ]
+                                     }
+                   }
+    },
+    {
+        "at":  "2026-12-04T12:17:50.0060042+01:00",
+        "event":  "disconnected"
+    },
+    {
+        "at":  "2026-12-04T12:17:58.1416329+01:00",
+        "event":  "reconnection-requested"
+    },
+    {
+        "at":  "2026-12-04T12:18:03.1810725+01:00",
+        "event":  "after",
+        "status":  {
+                       "ap":  "Prestatir-test-C24144",
+                       "discoveryReady":  true,
+                       "self":  "E4:B3:23:C2:41:44",
+                       "role":  "leader",
+                       "owner":  "E4:B3:23:C2:41:44",
+                       "groupId":  1,
+                       "bootId":  2231690386,
+                       "green":  false,
+                       "busy":  false,
+                       "series":  {
+                                      "sessionId":  4,
+                                      "state":  "finished",
+                                      "phase":  "finished",
+                                      "remainingMs":  0,
+                                      "reloadMs":  5000,
+                                      "redMs":  5000,
+                                      "greenMs":  5000,
+                                      "repetitions":  2,
+                                      "repetition":  2,
+                                      "startAtMs":  71632,
+                                      "preparedConfirmed":  false,
+                                      "uncertain":  false
+                                  },
+                       "members":  [
+                                       {
+                                           "mac":  "AC:EB:E6:4B:66:54",
+                                           "paired":  true,
+                                           "reachable":  true,
+                                           "clockReady":  true
+                                       }
+                                   ],
+                       "devices":  [
+                                       {
+                                           "mac":  "AC:EB:E6:4B:66:54",
+                                           "ageMs":  81,
+                                           "compatible":  true,
+                                           "role":  "follower"
+                                       }
+                                   ],
+                       "droppedEvents":  0,
+                       "operation":  {
+                                         "requestId":  5,
+                                         "action":  "series-start",
+                                         "sessionId":  4,
+                                         "startAtMs":  71632,
+                                         "running":  false,
+                                         "scheduled":  true,
+                                         "rollbackAttempted":  false,
+                                         "rollingBack":  false,
+                                         "rollbackComplete":  false,
+                                         "result":  "ok",
+                                         "targets":  [
+                                                         {
+                                                             "mac":  "E4:B3:23:C2:41:44",
+                                                             "confirmation":  "confirmed",
+                                                             "result":  "ok"
+                                                         },
+                                                         {
+                                                             "mac":  "AC:EB:E6:4B:66:54",
+                                                             "confirmation":  "confirmed",
+                                                             "result":  "ok"
+                                                         }
+                                                     ]
+                                     }
+                   }
+    }
+]

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Prestatir - Séance</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="/connection.js" defer></script>
+  <script src="/common.js" defer></script>
+  <script src="/session.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container bar">
+      <a class="brand" href="/">PRESTATIR</a>
+      <span id="link-pill" class="pill" data-state="warn">Connexion…</span>
+    </div>
+    <p id="action-error" role="alert" hidden></p>
+    <div class="container battery-panel">
+      <p id="battery-state" class="muted" role="status">Batterie inconnue</p>
+      <p id="battery-warning" class="error-text" role="alert" hidden></p>
+    </div>
+  </header>
+  <main class="container">
+    <a class="back-link" href="/">← Retour au groupe</a>
+    <h1>Choisir une discipline</h1>
+    <p id="group-readiness" class="hint" role="status">Vérification du groupe…</p>
+    <p id="session-state" class="hint" role="status"></p>
+    <p id="session-error" class="error-text" role="alert" hidden></p>
+    <section aria-labelledby="discipline-title">
+      <h2 id="discipline-title">Discipline</h2>
+      <fieldset id="discipline-fields" disabled>
+        <div id="discipline-options" class="discipline-grid"></div>
+        <div id="custom-controls"></div>
+      </fieldset>
+      <p id="selection-summary" class="muted"></p>
+    </section>
+    <section class="panel" aria-labelledby="preparation-title">
+      <h2 id="preparation-title">Préparation</h2>
+      <p>Cette étape charge la configuration sur chaque voyant, sans démarrer la partie ni le rechargement. Dès que tous les voyants ont confirmé, la page Jeu s’ouvre ; le départ y attendra votre clic.</p>
+      <p id="operation-status" role="status"></p>
+      <ul id="operation-targets" data-action-filter="series-prepare"></ul>
+    </section>
+    <details class="diagnostics">
+      <summary>Diagnostic et accès</summary>
+      <h3>Ce voyant</h3>
+      <p id="access-point" class="network-name">Identification en cours...</p>
+      <p id="connection" class="connection" role="status" data-state="pending">Connexion en cours...</p>
+      <h3 id="report-title">Dernière commande sur ce voyant</h3>
+      <p id="operation-state" role="status">Aucune commande connue.</p>
+      <p>Une confirmation signifie que le logiciel du voyant a traité l'ordre. Ce n'est pas une mesure physique des LED ni un état permanent de la liaison.</p>
+      <p id="drops">Compteur de débordements de la file locale : en attente.</p>
+      <p>Les débordements ne mesurent pas les pertes radio. Une annonce indique une présence récente, pas une disponibilité ni une synchronisation.</p>
+    </details>
+  </main>
+  <footer>Interface locale · Aucune connexion Internet nécessaire</footer>
+  <nav class="bottombar" aria-label="Préparation de la partie">
+    <div class="container">
+      <button id="prepare-session" class="big" type="button" disabled>Préparer les voyants</button>
+    </div>
+  </nav>
+  <dialog id="prepare-confirmation">
+    <div id="confirmation-body">
+      <h2>Confirmer la préparation</h2>
+      <p id="confirmation-config" class="muted"></p>
+      <p id="confirmation-targets" class="muted"></p>
+      <p>Cette action ne démarre pas la séance.</p>
+      <div class="stack">
+        <button id="confirm-prepare" class="big" type="button">Confirmer</button>
+        <button id="cancel-prepare" class="big secondary" type="button">Annuler</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

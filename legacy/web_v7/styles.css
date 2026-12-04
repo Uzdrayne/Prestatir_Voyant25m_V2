@@ -15,9 +15,11 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .pill::before{content:"● "}
 .pill[data-state="ok"]{color:var(--success)}
 .pill[data-state="warn"]{color:var(--warning)}
+.battery-panel{font-size:.8rem;overflow-wrap:anywhere}
 #action-error{margin:0;padding:.6rem 1rem;background:#3a2222;border-top:1px solid var(--error);color:var(--error);font-size:.9rem;overflow-wrap:anywhere}
 h2{font-size:1.1rem;margin:1.5rem 0 .6rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem}
 h3{margin:0 0 .3rem;font-size:1.2rem}
+h1{font-size:1.5rem;margin:1rem 0 .5rem}
 p{margin:.5rem 0}
 .muted,.hint,footer{color:var(--muted)}
 .hint{text-align:center}
@@ -55,12 +57,29 @@ footer{padding:2rem 0;font-size:.8rem;text-align:center}
 .big.danger{background:transparent;color:var(--error);border-color:var(--error)}
 .big:focus-visible{outline-color:var(--text)}
 .stack{display:grid;gap:.6rem;margin-top:1rem}
+.discipline-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:1rem}
+.discipline-choice{min-height:4.5rem;padding:.65rem;text-align:left;background:var(--surface-2);border:1px solid var(--border);border-radius:.7rem}
+.discipline-choice b,.discipline-choice small{display:block}
+.discipline-choice small{margin-top:.25rem;color:var(--muted);font-size:.78rem}
+.discipline-choice.selected{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.session-controls{display:grid;gap:.8rem;margin-top:1rem}
+.session-slider{display:grid;gap:.35rem}
+.session-slider-title{font-weight:600}
+.session-slider input{width:100%;min-height:2rem;accent-color:var(--accent)}
+.game-timer{margin:1rem 0;text-align:center;font:700 clamp(3rem,16vw,5rem)/1 ui-monospace,monospace;font-variant-numeric:tabular-nums;color:var(--accent)}
+.game-link{display:block;margin-top:1rem;text-align:center;text-decoration:none}
+fieldset{min-width:0;margin:0;padding:0;border:0}
+.back-link{display:inline-block;margin-top:1rem}
+.back-link[aria-disabled="true"]{opacity:.45;cursor:not-allowed;text-decoration:none}
 .bottombar{position:fixed;inset:auto 0 0 0;z-index:6;background:var(--surface);border-top:1px solid var(--border);padding:.6rem 0 calc(.6rem + env(safe-area-inset-bottom,0px))}
 .bottombar .container{display:flex;gap:.6rem}
 .bottombar .big{flex:1}
+#game-actions .big{min-width:0;font-size:.95rem}
 dialog{width:100%;max-width:none;max-height:90dvh;margin:auto 0 0;padding:0;overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:.9rem .9rem 0 0}
 dialog::backdrop{background:rgba(0,0,0,.65)}
+.game-confirmation-body{padding:1.25rem 1rem calc(1.25rem + env(safe-area-inset-bottom,0px))}
 #sheet-body{padding:1.25rem 1rem calc(1.25rem + env(safe-area-inset-bottom,0px))}
+#confirmation-body{padding:1.25rem 1rem calc(1.25rem + env(safe-area-inset-bottom,0px))}
 .last-op{margin-top:1.25rem;padding-top:.75rem;border-top:1px solid var(--border);font-size:.9rem;color:var(--muted)}
 .last-op ul{margin:.4rem 0;padding-left:1.2rem}
 .warn-text{color:var(--warning)}

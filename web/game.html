@@ -4,83 +4,68 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0e0e0e">
   <title>Prestatir - Partie</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="/styles.css">
   <script src="/connection.js" defer></script>
   <script src="/common.js" defer></script>
   <script src="/game.js" defer></script>
 </head>
-<body>
-  <header class="topbar">
-    <div class="container bar">
-      <a class="brand" href="/">PRESTATIR</a>
-      <span id="link-pill" class="pill" data-state="warn">Connexion…</span>
+<body id="game-body" class="game" data-tone="dark" data-screen="connecting">
+  <div id="incident-bar" class="hazard" hidden></div>
+  <div id="stale-banner" class="stale" role="status" hidden>
+    <div><strong>Écran non à jour</strong><span id="stale-text"></span></div>
+  </div>
+  <p id="action-error" role="alert" hidden></p>
+  <div class="page">
+    <header class="top">
+      <a id="game-brand" class="brand" href="/">Prestatir</a>
+      <span id="game-corner" class="corner"></span>
+      <span id="link-pill" hidden></span>
+    </header>
+    <a id="game-back-link" class="back" role="link" aria-disabled="true" tabindex="-1">← Retour au choix de la discipline</a>
+    <p id="battery-warning" role="alert" hidden></p>
+    <main class="stage">
+      <p id="game-warning" class="notice" role="alert" hidden></p>
+      <h1 id="game-word" class="stage-word"></h1>
+      <p id="game-timer" class="stage-number" role="timer" aria-live="off"></p>
+      <div id="game-dots" class="dots" aria-hidden="true" hidden><i></i><i></i></div>
+      <p id="game-detail" class="game-detail"></p>
+      <ul id="game-summary" class="kv" hidden></ul>
+      <p id="game-finish-note" class="finish-note" hidden><i></i>Voyants au rouge · tir interdit</p>
+      <ul id="game-members" class="kv" hidden></ul>
+      <p id="group-readiness" class="game-detail" role="status">Vérification du groupe…</p>
+      <p id="game-status" class="game-detail" role="status"></p>
+    </main>
+    <div id="game-foot" class="game-foot" hidden>
+      <span id="foot-sync"></span>
+      <span id="foot-config"></span>
     </div>
-    <p id="action-error" role="alert" hidden></p>
-  </header>
-  <main class="container">
-    <a class="back-link" href="/">← Retour au groupe</a>
-    <h1>Partie</h1>
-    <p id="group-readiness" class="hint" role="status">Vérification du groupe…</p>
-    <p id="game-warning" class="error-text" role="alert" hidden></p>
-    <section class="panel" aria-labelledby="game-state-title">
-      <h2 id="game-state-title">État de la partie</h2>
-      <p id="game-phase" role="status">État en attente…</p>
-      <p id="game-timer" class="game-timer" role="timer" aria-live="off">--:--</p>
-      <p id="game-detail" class="muted"></p>
-      <p id="game-progress" class="muted"></p>
-    </section>
-    <section aria-labelledby="game-members-title">
-      <h2 id="game-members-title">Voyants du groupe</h2>
-      <ul id="game-members" class="list"></ul>
-    </section>
-    <p id="game-status" class="hint" role="status"></p>
-    <a id="select-discipline" class="big game-link" href="/session.html" hidden>Choisir une discipline</a>
+    <nav id="game-actions" class="game-actions" aria-label="Commandes de la partie">
+      <button id="start-game" class="big" type="button" disabled hidden>Lancer la partie</button>
+      <button id="skip-reload" class="big" type="button" hidden disabled>Passer le rechargement</button>
+      <button id="stop-game" class="big danger" type="button" hidden disabled>Mettre fin à la partie</button>
+      <button id="restart-game" class="big" type="button" hidden disabled>Recommencer</button>
+      <button id="recover-group" class="big danger" type="button" hidden disabled>Récupérer le groupe</button>
+      <button id="game-reconnecting" class="big" type="button" disabled hidden>Reconnexion en cours…</button>
+      <a id="select-discipline" class="big" href="/session.html" hidden>Choisir une discipline</a>
+    </nav>
     <details class="diagnostics">
       <summary>Diagnostic et accès</summary>
       <h3>Ce voyant</h3>
-      <p id="access-point" class="network-name">Identification en cours...</p>
+      <p id="access-point">Identification en cours...</p>
       <p id="connection" class="connection" role="status" data-state="pending">Connexion en cours...</p>
+      <p id="battery-state" role="status">Batterie inconnue</p>
       <h3 id="report-title">Dernière commande sur ce voyant</h3>
       <p id="operation-state" role="status">Aucune commande connue.</p>
       <ul id="operation-targets"></ul>
       <p>Une confirmation signifie que le logiciel du voyant a traité l'ordre. Ce n'est pas une mesure physique des LED ni un état permanent de la liaison.</p>
       <p id="drops">Compteur de débordements de la file locale : en attente.</p>
     </details>
-  </main>
-  <footer>Interface locale · Aucune connexion Internet nécessaire</footer>
-  <nav id="game-actions" class="bottombar" aria-label="Commandes de la partie">
-    <div class="container">
-      <button id="start-game" class="big" type="button" disabled>Lancer la partie</button>
-      <button id="skip-reload" class="big" type="button" hidden disabled>Passer le rechargement</button>
-      <button id="stop-game" class="big danger" type="button" hidden disabled>Mettre fin à la partie</button>
-      <button id="restart-game" class="big" type="button" hidden disabled>Recommencer</button>
-    </div>
-  </nav>
-  <dialog id="start-confirmation">
-    <div class="game-confirmation-body">
-      <h2>Confirmer le départ</h2>
-      <p id="start-explanation" class="muted"></p>
-      <p id="start-targets" class="muted"></p>
-      <div class="stack">
-        <button id="confirm-start" class="big" type="button">Lancer le départ</button>
-        <button id="cancel-start" class="big secondary" type="button">Annuler</button>
-      </div>
-    </div>
-  </dialog>
-  <dialog id="skip-confirmation">
-    <div class="game-confirmation-body">
-      <h2>Passer le rechargement</h2>
-      <p id="skip-explanation" class="muted"></p>
-      <p id="skip-targets" class="muted"></p>
-      <div class="stack">
-        <button id="confirm-skip" class="big" type="button">Passer le rechargement</button>
-        <button id="cancel-skip" class="big secondary" type="button">Annuler</button>
-      </div>
-    </div>
-  </dialog>
+  </div>
+  <div id="toast" popover="manual" role="status" hidden></div>
   <dialog id="stop-confirmation">
-    <div class="game-confirmation-body">
+    <div class="sheet-body">
       <h2>Mettre fin à la partie</h2>
       <p id="stop-explanation" class="muted"></p>
       <p id="stop-targets" class="muted"></p>
@@ -91,12 +76,24 @@
     </div>
   </dialog>
   <dialog id="restart-confirmation">
-    <div class="game-confirmation-body">
+    <div class="sheet-body">
       <h2>Recommencer la même discipline ?</h2>
       <p id="restart-explanation" class="muted"></p>
       <div class="stack">
         <button id="confirm-restart" class="big" type="button">Re-préparer</button>
         <button id="cancel-restart" class="big secondary" type="button">Annuler</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="recovery-confirmation">
+    <div class="sheet-body">
+      <h2>Récupérer le groupe ?</h2>
+      <p>Vérifiez physiquement tous les voyants avant de confirmer. Cette action met fin à la séance ; elle ne la reprend pas.</p>
+      <p>Les voyants revenus libres seront réappairés et l’arrêt de tous devra être confirmé. Les horloges seront ensuite resynchronisées. Une nouvelle préparation et un clic sur « Lancer la partie » resteront nécessaires.</p>
+      <p id="recovery-targets" class="muted"></p>
+      <div class="stack">
+        <button id="confirm-recovery" class="big danger" type="button">J’ai vérifié : récupérer le groupe</button>
+        <button id="cancel-recovery" class="big secondary" type="button" autofocus>Annuler</button>
       </div>
     </div>
   </dialog>

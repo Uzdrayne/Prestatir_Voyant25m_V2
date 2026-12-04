@@ -1,6 +1,72 @@
 # Suivi d'avancement et reprise du projet
 
-Dernière mise à jour : **3 décembre 2026**. Cette synthèse couvre les travaux et essais des 2 et 3 décembre.
+Dernière mise à jour : **4 décembre 2026**. Cette synthèse couvre les travaux et essais depuis le 2 décembre.
+
+### Dernière étape : migration complète de l'interface web et réglages du voyant (non flashée)
+
+- **Interface refaite** d'après les maquettes de `web/new_web_migration/` : Groupe (synchronisation, voyant perdu), Jeu (rechargement, rouge, vert, terminé, liaison perdue, arrêt non confirmé), Réglages. Disciplines, préparation, confirmations et mode « voyant piloté » reprennent le même style (maquettes absentes, à valider). Police Barlow Condensed embarquée (`web/fonts/`, mise en cache longue ; licence OFL dans `Docs/OFL_BarlowCondensed.txt`). L'ancienne interface est archivée dans `legacy/web_v7/`. La page orpheline `test.html` (test du vert, déjà non fonctionnelle) n'est plus embarquée.
+- Règles d'affichage conservées : « N / M voyants synchronisés » ne compte que les voyants appairés, joignables et à horloge qualifiée ; pas de compte à rebours en cas d'état incertain ou de liaison perdue (dernier état connu et âge seulement) ; Stop reste accessible pendant le rechargement. Le compte à rebours du téléphone reste une extrapolation : les LED font foi.
+- **Réglages (nouveau firmware)** : nom du voyant (20 caractères) et luminosité rouge/vert (10 à 100 %) enregistrés **uniquement dans la mémoire persistante du maître**. Le maître les transmet dans `SeriesPrepare` (protocole **v8**, octets 47-48) ; les suiveurs les appliquent **en RAM seulement**, sans jamais les enregistrer, et les oublient en quittant le groupe. Aperçu en direct sur le maître seul (cases à cocher rouge/vert, allumé tant que la page est ouverte et la case cochée, rafraîchi chaque seconde, éteint par le voyant 3 s après la dernière trame, jamais pendant une série) ; réglages refusés pendant une série préparée ou en cours. OTA : bloc grisé sans fonction.
+- Protocole v8 : les voyants v7 deviennent « mise à jour requise » ; **tous les voyants doivent être reflashés ensemble**.
+- **Libérer le voyant maître :** « Libérer le groupe » libère aussi le maître, qui devient disponible pour un autre utilisateur. Ce choix est retenu par voyant dans le navigateur (`sessionStorage`) : au rechargement, le voyant libéré ne reprend pas de groupe tout seul. Toucher sa ligne (« Libre ») propose « Réutiliser dans mon groupe » ; ajouter un voyant à proximité le reprend aussi. Le nom des voyants (cf. v9) ne sert qu'à l'affichage.
+- **Retour à l'attente après une partie :** une série terminée garde tous les voyants en rouge (utile pour Recommencer). En quittant l'écran de jeu (Changer de discipline) ou en ouvrant la page Groupe, l'interface envoie une seule commande `series-cancel` si tous les voyants sont joignables ; maître et suiveurs repassent à l'affichage d'attente (rouge et vert faibles ensemble). Une récupération de groupe laisse en revanche la série terminée en rouge. Essai sur deux ESP32-C3 : confirmations des deux voyants, série revenue à `idle`.
+- Protocole **v9** : les annonces diffusent le nom personnalisé (morceaux de 10 octets), affiché sur la ligne du voyant, dans « À proximité » et sur la page d'un suiveur (« Piloté par le maître … »). Le nom est purement visuel ; l'identification reste l'adresse MAC. Essai sur deux ESP32-C3 : parcours identification, appairage, partie complète, libération, luminosité du maître propagée au suiveur sans écriture NVS côté suiveur. Un premier flash v9 plantait (`stack overflow in task loopTask` : les copies d'état avec les noms dépassaient la pile de 8 Ko) ; corrigé en sortant les tampons de réassemblage des copies et en portant la pile de boucle à 16 Ko.
+- Validation logicielle : tests web Node, suites C++ (groupe avec propagation de luminosité, réglages, série, protocole web), tests du générateur et compilation `esp32-c3-devkitm-1` (flash 84 %). Rendu vérifié dans un navigateur avec un WebSocket simulé (390 px). **Aucun flash ni essai sur téléphone réel ou sur LED pour ce lot.**
+
+### Étape précédente : batterie intégrée dans les sources, non flashée
+
+- Décisions confirmées : LiPo 1S 4,2 V max, GPIO 3 via diviseur par deux ; profils USB explicitement désactivés ; seuil 3,5 V filtré confirmé cinq secondes ; **seul le voyant faible s'arrête**, les autres continuent.
+- Module portable [BatteryMonitor](../src/Hardware/BatteryMonitor.cpp) : 25 mesures espacées de 200 ms, courbe non linéaire indicative, détection de mesure hors plage, avertissement rouge non bloquant (trois fois 300 ms ON/OFF puis 500 ms éteint), sommeil profond sans réveil programmé. Ni pourcentage calibré ni coupure électrique matérielle garantis.
+- Le bail de perte du maître est différé pendant une série programmée/en cours : un maître éteint sur batterie faible n'interrompt plus les membres au bout de deux minutes. La phase de libération rouge cinq secondes et la demande de libération restent à terminer.
+- Protocole **v7**, toujours 50 octets : batterie dans les annonces existantes, sans nouvelle interrogation radio. Versions v3 à v6 visibles mais incompatibles. JSON HTTP/WebSocket local/membres/voisins, pourcentage estimé, tension, état et âge ; avertissement de péremption après trois secondes sans annonce. Le bandeau commun et les listes présentent les informations et incidents.
+- Profils `esp32-c3-devkitm-1` et `esp32-c3-timing` : mesure/protection désactivées. Profil `esp32-c3-battery` : activées, uniquement pour le PCB câblé et vérifié. Voir le [README](../README.md#batterie-lipo-1s) et M-14 du [plan matériel](TESTS_MATERIEL.md).
+- Validation : **50 tests web, quatre suites C++ strictes et trois tests du générateur web réussis ; trois profils ESP32-C3 compilés**. Tests natifs couvrant filtrage, seuil exact/délai, débordement de millis, clignotements, retour de tension, ADC invalide, télémétrie/ancienne version, refus de préparation et protection locale avec maintien du vert sur les autres voyants, ainsi qu'une série dépassant le bail du maître.
+- Navigateur avec données simulées : batterie locale non mesurée, pourcentages des membres et voisins libres/occupés, alerte critique et Stop accessible ; vues 390 et 320 px sans débordement horizontal. Aucun ordre réel envoyé.
+- **Aucun flash ni essai électrique batterie effectué pour ce lot. Les cartes restent sur le firmware v6 diagnostic de la recette précédente**, décrit ci-dessous. La précision ADC, la courbe réelle et la mise en veille physique restent à vérifier avec une alimentation réglable puis la batterie protégée.
+
+### Étape précédente : récupération explicite du groupe après redémarrage
+
+- Parcours choisi et implémenté : **Récupérer le groupe**, après vérification physique et confirmation de l'opérateur. Le maître et la liste des membres sont conservés ; aucune reprise de la séance, préparation ou relance automatique.
+- Arrêt immédiat des voyants encore appairés, réappairage des appartenances à rétablir, puis nouvel arrêt confirmé de tous avec une séquence distincte des ACK d'appairage. Tous les membres doivent être annoncés récemment, compatibles et libres ou encore dans le groupe. Un refus, timeout ou nouveau redémarrage détecté conserve l'incertitude.
+- Horloges invalidées puis resynchronisées ; nouvelle préparation et nouveau clic Lancer nécessaires. Une récupération non admise ne stoppe pas la série : Stop reste disponible. Voir la [procédure](../README.md) et le [rapport, section 9](RAPPORT_RECETTE_AUTONOME_2026-12-04.md).
+- **44 tests web, trois suites C++ et deux builds réussis ; les deux cartes sont flashées.** Cinq tests natifs ciblés couvrent notamment pertes d'ACK, refus, membre absent/autre groupe et second redémarrage. Sur deux cartes : trois récupérations confirmées, dont l'ancien Stop incertain et une interruption réelle du vert ; nouvelle préparation/Lancer/Stop manuels vérifiés.
+- Les nouveaux journaux heartbeat sont inclus et vérifiés sur carte : absence de hello, absence de ping et fermeture volontaire 4000 correctement distinguées. Les anciennes erreurs restent individuellement non attribuées.
+- **État actuel : COM3 maître, COM7 membre**, même groupe 1 conservé pendant les récupérations, séance 13 terminée par Stop 15 confirmé sur les deux cartes, aucune incertitude. PC revenu au maître, captures arrêtées, ports série libérés. Réglages de test : **rechargement 5 s, rouge 1 s, vert 30 s, une répétition**.
+- Firmware diagnostic installé : SHA-256 `09d574bd4d3441096ccb34653b4e96c01db2eaf53a7dd39bfe9519a8e7f3a89d`. Aucune mesure optique supplémentaire ni essai à cinq voyants/25 m.
+
+### Diagnostic précédent : heartbeat WebSocket
+
+- [Résultats détaillés, section 8](RAPPORT_RECETTE_AUTONOME_2026-12-04.md) : navigateur stable pendant environ 5 min 42 s, témoin Node sans décrochage. Expirations de 5 s sans `hello` et 10 s sans ping reproduites volontairement.
+- Pause JavaScript de 12 s : expiration attendue, reconnexion sans rejeu, même séance. Le témoin Node continue de recevoir ses pongs ; pas de panne globale du serveur observée. Ce n'est pas un essai de suspension sur téléphone réel.
+- Le message générique de transport est aussi reproduit par une fermeture applicative volontaire, code 4000. Les logs serveur sont précisés : client, code de fermeture, temps ESP, durée de silence et seuil ; distinction session non enregistrée/heartbeat. Aucun changement de seuil ou de comportement.
+- Deux compilations et 11 tests de connexion réussis à l'issue de ce diagnostic. Les journaux ont ensuite été flashés et vérifiés pendant la recette de récupération ci-dessus. La séance 4 et la dernière commande 5 décrivent l'état antérieur au nouveau flash.
+- L'attribution individuelle des erreurs historiques reste ouverte. Ne pas les présenter toutes comme expliquées, ni ce court essai comme un test d'endurance.
+
+### Recette précédente du 4 décembre, après le flash du verrouillage du retour
+
+- [Rapport complet](RAPPORT_RECETTE_AUTONOME_2026-12-04.md) : navigateur réel et deux cartes, quatre fins naturelles, Recommencer, Passer, Stop au vert/rechargement, annulation de préparation et retour bloqué pendant la partie.
+- Rechargement/fermeture de page, coupure WebSocket et vraie coupure du Wi-Fi client : même séance conservée, aucun rejeu observé. 41 tests web et trois suites C++ réussis.
+- Membre maintenu en bootloader : Passer bloqué, récupération de Stop explicitement non confirmée, nouvelle préparation interdite. Après redémarrage du membre, l'ancien Stop reste incertain ; remise en état explicite du groupe effectuée. Parcours de reprise à améliorer.
+- Erreurs WebSocket conservées dans les traces : une ligne de transport et onze lignes d'expiration de heartbeat ; attribution individuelle non établie. Ne pas les présenter comme résolues.
+- **État actuel : COM3 maître, COM7 membre**, groupe recréé et joignable, séance terminée naturellement sur les deux cartes, aucune incertitude, ports série libérés. Derniers réglages de test : rechargement 5 s, rouge 5 s, vert 5 s, 2 répétitions.
+- Retour utilisateur à 12 h 27 : LED observées pendant les tests et jugées bien synchronisées à l'œil sur les deux cartes. Validation visuelle obtenue ; écart temporel non mesuré, seuil de 100 ms non certifié.
+- Pas de nouveau flash ni de changement de firmware pendant cette recette ; aucune mesure instrumentée des LED, aucun essai à cinq voyants ou à 25 m.
+
+### Point de reprise du 4 décembre : actions à 500 ms
+
+- [Plan de synchronisation](PLAN_SYNCHRONISATION_500MS.md) **implémenté** en v6 : Lancer, Passer et Stop utilisateur à +500 ms ; retry unique à 100 ms, récupération immédiate si refus ou ACK manquant à 250 ms.
+- Annulation d'une préparation et Stop de récupération restent immédiats. Un échec reste affiché même après récupération confirmée ; une incertitude bloque le redémarrage, sans reprise automatique.
+- Validation logicielle : suites C++ série/groupe/journal WebSocket et 38 tests web réussis ; compilations ESP32-C3 normale et diagnostic réussies. Recette optique et pertes radio réelles encore à effectuer.
+- **Les deux cartes sont flashées en v6 diagnostic.** Après correction d'une péremption des échantillons lors des actions rapprochées, 20 cycles rapides Préparer/Lancer/Passer/Stop sont confirmés : 81 commandes/ACK, aucune retransmission, aucune incertitude, aucune erreur série. Échéances radio à 499–500 ms ; ce n'est pas une mesure optique. Voir la [campagne v6](MESURES_TEMPORELLES.md).
+- État actuel : COM7 maître, COM3 membre, groupe conservé, séance terminée par Stop confirmé, ports série libérés. Les mesures d'horloge continuent pendant l'attente de T dès que tous les ACK sont reçus.
+
+### Diagnostic temporel préalable (firmware v5)
+
+- Le diagnostic ci-dessous précède l'implémentation v6 ; ses mesures ne démontrent pas le nouveau comportement à 500 ms.
+- Deux cartes flashées avec l'environnement optionnel `esp32-c3-timing` ; la version normale n'active pas les traces série. La limitation à un appareil Wi-Fi et le correctif des confirmations sur la page discipline sont inclus dans ce flash.
+- [Mesures et données brutes](MESURES_TEMPORELLES.md) : 300 échanges d'horloge, RTT corrigé moyen 3,20 ms, p99 7 ms, maximum 20 ms ; 20 cycles Préparer/Lancer/Passer/Stop confirmés, ACK radio de commande au maximum 7 ms. Pas de perte radio observée ni injectée ; huit expirations de heartbeat WebSocket consignées, sans échec du client de mesure.
+- État final de cette campagne : COM7 maître, COM3 membre, groupe conservé, séance terminée par Stop confirmé, aucune incertitude, ports série libérés.
+- Ces mesures valident des échanges logiciels sur deux cartes, **pas** la simultanéité physique des LED, les cinq voyants ou la portée. Les mentions d'absence d'essai matériel plus bas décrivent l'état antérieur à cette campagne.
 
 Ce fichier est le point d'entrée pour reprendre le développement, notamment sur un autre PC. Le [cahier des charges](Cahier_des_charges_refonte.md) décrit la cible ; le présent document distingue ce qui fonctionne déjà de ce qui reste à construire. Le [README](../README.md) détaille l'utilisation et le protocole WebSocket.
 
@@ -13,9 +79,9 @@ Ce fichier est le point d'entrée pour reprendre le développement, notamment su
 - L'identification, l'appairage, le test du vert et la libération fonctionnent sur deux ESP32-C3.
 - La communication navigateur utilise maintenant WebSocket : états poussés, heartbeat, confirmations et reconnexion, sans polling HTTP.
 - Les tests logiciels et les essais d'incidents décrits ci-dessous sont terminés avec succès.
-- Les deux cartes d'essai ont été utilisées lors des essais précédents ; la préparation WebSocket ajoutée ensuite n'a pas été flashée ni validée sur matériel.
-- Fin des essais : maître et membre libres, sans groupe ni consigne de test verte active. Retour à l'attente, qui allume faiblement rouge et vert : ce n'est pas une extinction physique complète.
-- Le cycle local, la préparation distribuée, les échanges d'horloge, le départ synchronisé, Passer, Stop et Recommencer sont implémentés. Le parcours comporte une page de sélection/préparation, puis une page Jeu qui attend le clic explicite de départ et affiche la phase et le temps restant. Le rechargement ne commence qu'à l'échéance programmée trois secondes après ce clic ; aucune de ces nouvelles commandes n'a été validée sur cartes.
+- Les deux cartes ont effectué la préparation WebSocket et 20 cycles complets en v6, avec confirmations applicatives ; les résultats actuels sont ceux du point de reprise ci-dessus.
+- En attente, rouge et vert sont faiblement allumés ; Stop normal termine en rouge. Ne pas confondre ces états avec une extinction physique complète.
+- Le cycle local, la préparation distribuée, les échanges d'horloge, le départ synchronisé, Passer, Stop et Recommencer sont implémentés. La page Jeu attend le clic explicite puis l'échéance à +500 ms avant de lancer le rechargement. Les essais v5 ont confirmé les échanges logiciels ; la simultanéité physique des LED n'est pas mesurée.
 
 ### Attention avant de changer de PC
 
@@ -39,7 +105,7 @@ Pour retrouver le travail ailleurs, il faut d'abord vérifier le diff, commiter 
 | Téléphone absent | Sa déconnexion, la fermeture ou la mise en arrière-plan de la page ne doivent pas réinitialiser le groupe ou une future série. |
 | Redémarrage | Identifiant de démarrage renouvelé ; aucune reprise automatique d'un groupe ou d'une série. |
 | Synchronisation future | Objectif physique : 100 ms maximum entre transitions. Aucun essai actuel ne démontre cet objectif. |
-| Sécurité et alimentation | Wi-Fi ouvert, radio non authentifiée, aucune surveillance batterie dans le nouveau prototype. Essais seulement. |
+| Sécurité et alimentation | Wi-Fi ouvert, radio non authentifiée. Batterie implémentée en v7, désactivée sur USB, non flashée et non validée électriquement. Essais seulement ; protection LiPo indépendante requise. |
 
 Un voyant isolé ne peut pas recevoir un arrêt. Un Stop non confirmé reste explicitement incertain ; le maître le retente lorsque le membre redevient joignable et interdit le redémarrage tant que l'état n'est pas résolu.
 
@@ -56,16 +122,16 @@ Un voyant isolé ne peut pas recevoir un arrêt. Un Stop non confirmé reste exp
 
 | Module | Réalisé | Limite actuelle |
 | --- | --- | --- |
-| [App](../src/App/) et [main](../src/main.cpp) | Orchestration de préparation, départ, passage du rechargement et arrêt ; les sorties LED lisent l'engine de la session pilotée par le groupe. | Comportement des LED et timings non validés sur carte. |
+| [App](../src/App/) et [main](../src/main.cpp) | Orchestration de préparation, départ, passage du rechargement et arrêt ; les sorties LED lisent l'engine de la session pilotée par le groupe. Protection batterie locale dans les sources v7. | LED v6 observées sur deux cartes ; timings non mesurés. Protection batterie non validée électriquement. |
 | [Game](../src/Game/) | Moteur à échéances absolues et `SeriesSession` : préparation idempotente, départ programmé, temps restant par phase, passage du rechargement, arrêt et nouvelle préparation après une session terminée. | Précision et transitions LED non mesurées physiquement. |
-| [Group](../src/Group/) et [Discovery](../src/Radio/Discovery.cpp) | `series-start` exige préparation/horloges qualifiées et programme une échéance locale par voyant ; `series-skip-reload` est bloqué si un membre est déjà injoignable. `series-stop` confirme chaque cible, conserve les arrêts incertains et les retente à la reconnexion ; un Stop confirmé débloque la préparation suivante. Le protocole est v5 ; les annonces v3/v4 restent détectables mais incompatibles. | Perte pendant la transmission de Passer ou Stop, atomicité et synchronisation des LED à valider sur cartes. |
-| [Disciplines](../src/Game/Disciplines.cpp) | Huit préréglages et configuration personnalisée sur [session.html](../web/session.html), avec rechargement par défaut de 60 s. La page Jeu propose Passer pendant le rechargement, Stop pendant une partie, puis Recommencer la même discipline en re-préparant sans départ automatique. | Commandes non essayées physiquement ; les fonctions de reset et les autres étapes de libération restent hors interface. |
+| [Group](../src/Group/) et [Discovery](../src/Radio/Discovery.cpp) | Lancer/Passer/Stop utilisateur programmés à +500 ms avec horloges qualifiées ; retry ciblé à 100 ms, récupération immédiate à 250 ms ou sur refus. Annulation de préparation immédiate ; arrêts non confirmés retentés à la reconnexion. Protocole v7 dans les sources (batterie) ; annonces v3/v4/v5/v6 visibles mais incompatibles. | Pertes radio réelles, atomicité et synchronisation des LED à valider sur cartes. |
+| [Disciplines](../src/Game/Disciplines.cpp) | Huit préréglages et configuration personnalisée sur [session.html](../web/session.html), avec rechargement par défaut de 60 s. La page Jeu propose Passer pendant le rechargement, Stop pendant une partie, puis Recommencer la même discipline en re-préparant sans départ automatique. | Parcours v6 essayé sur deux cartes ; réglages de luminosité et libération définitive restent à terminer. |
 | [Sync](../src/Sync/) | Échanges d'horloge lancés automatiquement par le maître ; qualité affichée par membre après au moins trois mesures récentes. Seuil provisoire d'indication : âge ≤ 2 s, RTT ≤ 20 ms, incertitude ≤ 8 ms. | Seuils non validés sur carte et pas de suivi continu de dérive ; cet état indique la qualité mesurée, pas une garantie de simultanéité. |
-| [Hardware](../src/Hardware/) | Sorties LED PWM : GPIO 5 rouge, GPIO 6 vert. Attente provisoire : 5/255 sur les deux sorties ; test vert ON : rouge 0, vert 255. | Pas de réglage utilisateur des luminosités ni de validation optique. |
+| [Hardware](../src/Hardware/) | Sorties LED PWM : GPIO 5 rouge, GPIO 6 vert. Attente provisoire : 5/255 sur les deux sorties ; test vert ON : rouge 0, vert 255. Batterie LiPo 1S filtrée, estimation non linéaire et protection locale dans le profil batterie v7. | Pas de réglage utilisateur des luminosités ni de mesure optique ; batterie non validée électriquement. |
 
-Une préparation confirmée signifie que chaque voyant a chargé la même configuration. La préparation attend les confirmations au plus 10 s ; dès que tous les voyants ont répondu OK, la page Jeu est disponible sans attendre cette limite. Le rechargement ne commence qu'après le clic distinct de départ et son échéance synchronisée ; la préparation et l'ouverture de page ne lancent aucun compte à rebours. Recommencer renvoie la même configuration en préparation puis attend un nouveau clic de départ. Un départ confirmé signifie que les échéances ont été programmées, pas que les cartes ont effectivement commuté leurs LED simultanément. Le délai provisoire de départ est de 3 s ; un membre refuse une échéance située à moins de 1 s. Les seuils d'horloge et l'annulation compensatoire ne garantissent pas une atomicité absolue en cas de perte radio.
+Une préparation confirmée signifie que chaque voyant a chargé la même configuration. La préparation attend les confirmations au plus 10 s ; dès que tous les voyants ont répondu OK, la page Jeu est disponible. La préparation et l'ouverture de page ne lancent aucun compte à rebours. Recommencer renvoie la même configuration puis attend un nouveau départ. Les actions programmées utilisent +500 ms, avec au moins 50 ms de marge exigée à réception. Un ACK confirme une programmation, pas la commutation physique des LED. Les seuils et la récupération ne garantissent pas une atomicité absolue sous perte radio.
 
-Si le départ ou Passer n'est pas confirmé, le maître conserve un état incertain et bloque les nouvelles opérations, sauf Stop. Stop arrête les voyants joignables ; les confirmations manquantes sont retentées lorsque le membre réapparaît. La préparation/reprise reste bloquée jusqu'à confirmation complète. Si le membre a redémarré ou ne revient pas, vérifier physiquement son état et arrêter les essais ; redémarrer le maître ne prouve pas l'état des membres.
+Si Lancer, Passer ou Stop échoue, le maître annule/arrête immédiatement toutes les cibles. Après récupération confirmée, une nouvelle préparation est possible, sans relance automatique. Sinon l'incertitude bloque la reprise, sauf Stop ; les arrêts non confirmés sont retentés au retour du membre. Les mesures d'horloge sont suspendues pendant cette incertitude pour préserver les séquences de récupération. Si un membre redémarre ou ne revient pas, vérifier physiquement son état et arrêter les essais ; redémarrer le maître ne prouve pas l'état des membres.
 
 ### 3.3 Wi-Fi et serveur embarqué
 
@@ -89,14 +155,14 @@ Le [contrôleur de groupe](../src/Group/) et le [transport ESP-NOW](../src/Radio
 - Confirmations applicatives individuelles, réessais toutes les 300 ms et délai limite de trois secondes.
 - Conservation des appairages incertains après timeout, refus des commandes périmées, protection contre les anciennes incarnations après redémarrage.
 - Annonces chaque seconde, expiration de découverte après dix secondes.
-- Bail du **mode test** : un membre sans maître valide se libère après deux minutes et retrouve l'attente. La règle définitive « après la fin de la série + rouge cinq secondes » n'est pas encore implémentée.
-- Paquets radio explicites de 50 octets, version 5, avec configuration ou identifiant de série selon le type ; le décodeur reconnaît les annonces v3/v4 pour les signaler incompatibles, mais refuse leurs commandes. Aucun format mémoire de structure C++ n'est transmis. Tous les voyants d'un groupe doivent utiliser le même firmware v5.
+- Bail : un membre sans maître valide se libère après deux minutes, en attendant la fin d'une série programmée/en cours, puis retrouve l'attente. Le rouge de libération cinq secondes reste à ajouter.
+- Paquets radio explicites de 50 octets, version 7 dans les sources, avec configuration, identifiant de série ou batterie selon le type ; les annonces v3/v4/v5/v6 sont signalées incompatibles. Aucun format mémoire de structure C++ n'est transmis. Tous les voyants d'un groupe doivent utiliser la même version ; les cartes d'essai restent en v6 jusqu'au prochain flash.
 
 ### 3.5 Interface et génération des pages
 
 - [index.html](../web/index.html) : gestion du groupe et des voyants à proximité ; le bouton fixe donne accès à la sélection après vérification de disponibilité.
-- [session.html](../web/session.html) et [session.js](../web/session.js) : sélection de discipline, configuration personnalisée et préparation confirmée ; navigation vers le jeu seulement après tous les OK.
-- [game.html](../web/game.html) et [game.js](../web/game.js) : attente du clic explicite avant tout départ, affichage de l'état, de la phase et du compte à rebours ; commandes avec confirmation Passer/Stop et Recommencer via une nouvelle préparation sans démarrage automatique.
+- [session.html](../web/session.html) et [session.js](../web/session.js) : sélection de discipline, configuration personnalisée et préparation confirmée ; retour au groupe et navigation vers le jeu seulement après tous les OK.
+- [game.html](../web/game.html) et [game.js](../web/game.js) : retour au choix de discipline ; si la séance est seulement préparée, le retour annule d'abord la préparation et n'ouvre la sélection qu'après confirmation de tous les voyants. Une annulation incertaine reste sur la page Jeu pour permettre une nouvelle tentative. Badge de connexion mis à jour selon l'état WebSocket, attente du clic explicite avant tout départ ; départ et Passer sans dialogue de confirmation supplémentaire, avec contrôles d'état conservés ; confirmation maintenue pour Stop et Recommencer via une nouvelle préparation sans démarrage automatique.
 - [styles.css](../web/styles.css) et [devices.js](../web/devices.js) : présentation, groupe automatique, états de disponibilité et navigation.
 - [common.js](../web/common.js) : validation des états, commandes et résultats par voyant.
 - `GET /api/disciplines` : catalogue canonique des préréglages et temps de rechargement par défaut, chargé par la page de sélection après la préparation du groupe.
@@ -284,7 +350,7 @@ pio device list
 pio run -e esp32-c3-devkitc-02 -t upload --upload-port COM14
 ```
 
-Flasher tous les voyants avec la même version. Ne pas lancer un environnement de [transport_probe](../experiments/transport_probe/) ou le firmware [legacy](../legacy/) par inadvertance. Le prototype ne surveille pas la LiPo ; utiliser une alimentation surveillée.
+Flasher tous les voyants avec la même version. Ne pas lancer un environnement de [transport_probe](../experiments/transport_probe/) ou le firmware [legacy](../legacy/) par inadvertance. Les profils USB ne surveillent pas la LiPo ; le profil batterie doit être vérifié électriquement avant tout usage. Utiliser une alimentation surveillée.
 
 1. Rejoindre le Wi-Fi du voyant choisi comme maître ; ouvrir `http://192.168.4.1/` si le portail ne s'ouvre pas.
 2. Vérifier l'autre voyant, identifier, créer le groupe et appairer.
@@ -317,11 +383,13 @@ Ne pas déduire une extinction physique de l'entrée dans le bootloader. Vérifi
 
 ## 6. Ce qui reste à faire, dans l'ordre conseillé
 
-La sélection, la préparation et le départ coordonné sont exposés dans l'interface et testés en simulation, mais pas encore validés sur cartes.
+Le parcours Jeu, les reconnexions et la récupération ont été essayés sur deux cartes en v6 ; les LED ont été jugées synchrones visuellement. Cela ne termine ni les fonctions manquantes ni la recette physique.
 
-1. **Valider le parcours Jeu sur cartes** en suivant le [plan de tests matériel](TESTS_MATERIEL.md) : départ, Passer, Stop, confirmations manquantes, reprise à la reconnexion et Recommencer ; mesurer les transitions LED avec un instrument adapté.
-2. **Compléter la libération définitive** : demande à un autre utilisateur, acceptation/refus, protection du maître, rouge cinq secondes, bail compatible avec une série en cours.
-3. **Valider physiquement et rétablir les fonctions nécessaires** : sorties/LED mesurées simultanément, objectif 100 ms, cinq voyants, portée 25 m puis étude 50 m, téléphones Android/iPhone, coupures, charge prolongée et surveillance batterie avant tout usage de tir.
+1. **Déployer et vérifier le lot batterie v7** : flasher tous les voyants de test avec le profil USB désactivé ; vérifier découverte, groupe, interface et commandes. Puis, sur PCB câblé, vérifier ADC/diviseur au multimètre et protection avec alimentation réglable, avant les essais sur batterie protégée. Ne pas vider volontairement la LiPo pour tester le seuil.
+2. **Compléter la libération définitive** : demande par un autre utilisateur, acceptation/refus, interdiction de libérer le maître, rouge cinq secondes avant retour libre. Le report du bail jusqu'à la fin de série est implémenté et testé nativement, pas encore sur cartes.
+3. **Rétablir les réglages de luminosité rouge/verte**, leur application à tout le groupe et la conservation des réglages nécessaires. Les niveaux de fonctionnement sont encore fixés dans le firmware.
+4. **Faire la recette physique restante** : mesurer les transitions LED et la dérive sur séries longues (objectif 100 ms), cinq voyants, deux groupes simultanés (cinq + trois), portée 25 m puis étude 50 m, Android/iPhone sans Internet et onglet suspendu, pertes radio ciblées, endurance et mémoire, autonomie et décharge réelle.
+5. **Consolider la livraison** : documentation d'installation/connexion finale et sauvegarde des sources par commit/push après revue. Aucun commit/push effectué automatiquement.
 
 L'interface pourra être améliorée, mais ne doit pas masquer les états inconnus. Le cahier des charges reste la référence pour les garanties de tir non encore réalisées.
 

@@ -1,0 +1,325 @@
+{
+  "logFiles": {
+    "COM7": {
+      "rows": 762,
+      "sha256": "68cb62770bf165299a4d010b97a24e1958dc5b312625c5ad3f7bb08f01cb5c64",
+      "errors": [
+        "2026-12-04T09:43:23.1774238+01:00 ERROR: WebSocket application heartbeat expired",
+        "2026-12-04T09:43:34.1863939+01:00 ERROR: WebSocket application heartbeat expired",
+        "2026-12-04T09:43:45.1894022+01:00 ERROR: WebSocket application heartbeat expired",
+        "2026-12-04T09:43:56.2580988+01:00 ERROR: WebSocket application heartbeat expired",
+        "2026-12-04T09:44:07.1945804+01:00 ERROR: WebSocket application heartbeat expired",
+        "2026-12-04T09:44:18.1895763+01:00 ERROR: WebSocket application heartbeat expired",
+        "2026-12-04T09:44:37.2010246+01:00 ERROR: WebSocket application heartbeat expired",
+        "2026-12-04T09:44:48.1863162+01:00 ERROR: WebSocket application heartbeat expired"
+      ],
+      "droppedFirst": 0,
+      "droppedLast": 0
+    },
+    "COM3": {
+      "rows": 762,
+      "sha256": "9c0c46f908b2db3d86d4c6abff87c3d492dd5b0003718cacfb75071996fc73a6",
+      "errors": [],
+      "droppedFirst": 0,
+      "droppedLast": 0
+    }
+  },
+  "radioWindow": {
+    "startHost": "2026-12-04T09:42:40.5774068+01:00",
+    "endHost": "2026-12-04T09:45:10.5350548+01:00",
+    "durationMs": 149959
+  },
+  "clocks": {
+    "requests": 300,
+    "replies": 300,
+    "missing": 0,
+    "correctedRttMs": {
+      "n": 300,
+      "min": 2,
+      "mean": 3.203333333333333,
+      "median": 3,
+      "p95": 6,
+      "p99": 7,
+      "max": 20
+    },
+    "fullRoundTripMs": {
+      "n": 300,
+      "min": 3,
+      "mean": 3.57,
+      "median": 3,
+      "p95": 6,
+      "p99": 8,
+      "max": 21
+    },
+    "peerProcessingMs": {
+      "n": 300,
+      "min": 0,
+      "mean": 0.36666666666666664,
+      "median": 0,
+      "p95": 1,
+      "p99": 1,
+      "max": 1
+    },
+    "leaderReceiveQueueMs": {
+      "n": 300,
+      "min": 0,
+      "mean": 0.75,
+      "median": 1,
+      "p95": 1,
+      "p99": 1,
+      "max": 2
+    },
+    "over20ms": 0,
+    "rejected": 0,
+    "baseline": {
+      "correctedRttMs": {
+        "n": 123,
+        "min": 2,
+        "mean": 3.1951219512195124,
+        "median": 3,
+        "p95": 6,
+        "p99": 8,
+        "max": 8
+      },
+      "fullRoundTripMs": {
+        "n": 123,
+        "min": 3,
+        "mean": 3.5853658536585367,
+        "median": 3,
+        "p95": 6,
+        "p99": 9,
+        "max": 9
+      },
+      "peerProcessingMs": {
+        "n": 123,
+        "min": 0,
+        "mean": 0.3902439024390244,
+        "median": 0,
+        "p95": 1,
+        "p99": 1,
+        "max": 1
+      },
+      "leaderReceiveQueueMs": {
+        "n": 123,
+        "min": 0,
+        "mean": 0.7073170731707317,
+        "median": 1,
+        "p95": 1,
+        "p99": 1,
+        "max": 2
+      },
+      "over20ms": 0,
+      "rejected": 0
+    },
+    "withCommands": {
+      "correctedRttMs": {
+        "n": 177,
+        "min": 2,
+        "mean": 3.209039548022599,
+        "median": 3,
+        "p95": 6,
+        "p99": 7,
+        "max": 20
+      },
+      "fullRoundTripMs": {
+        "n": 177,
+        "min": 3,
+        "mean": 3.559322033898305,
+        "median": 3,
+        "p95": 6,
+        "p99": 7,
+        "max": 21
+      },
+      "peerProcessingMs": {
+        "n": 177,
+        "min": 0,
+        "mean": 0.3502824858757062,
+        "median": 0,
+        "p95": 1,
+        "p99": 1,
+        "max": 1
+      },
+      "leaderReceiveQueueMs": {
+        "n": 177,
+        "min": 0,
+        "mean": 0.7796610169491526,
+        "median": 1,
+        "p95": 1,
+        "p99": 1,
+        "max": 2
+      },
+      "over20ms": 0,
+      "rejected": 0
+    }
+  },
+  "commands": {
+    "totalDistinct": 81,
+    "missing": [],
+    "retries": 0,
+    "types": {
+      "pair": {
+        "radioAckMs": {
+          "n": 1,
+          "min": 7,
+          "mean": 7,
+          "median": 7,
+          "p95": 7,
+          "p99": 7,
+          "max": 7
+        },
+        "handledAckMs": {
+          "n": 1,
+          "min": 7,
+          "mean": 7,
+          "median": 7,
+          "p95": 7,
+          "p99": 7,
+          "max": 7
+        },
+        "rejected": 0,
+        "webReceiptMs": {
+          "n": 1,
+          "min": 14.251400000000018,
+          "mean": 14.251400000000018,
+          "median": 14.251400000000018,
+          "p95": 14.251400000000018,
+          "p99": 14.251400000000018,
+          "max": 14.251400000000018
+        }
+      },
+      "series-prepare": {
+        "radioAckMs": {
+          "n": 20,
+          "min": 3,
+          "mean": 3.55,
+          "median": 3,
+          "p95": 6,
+          "p99": 7,
+          "max": 7
+        },
+        "handledAckMs": {
+          "n": 20,
+          "min": 4,
+          "mean": 4.85,
+          "median": 4,
+          "p95": 7,
+          "p99": 7,
+          "max": 7
+        },
+        "rejected": 0,
+        "webReceiptMs": {
+          "n": 20,
+          "min": 10.933599999989383,
+          "mean": 48.76989499999909,
+          "median": 13.458249999996042,
+          "p95": 110.02769999999146,
+          "p99": 518.883799999996,
+          "max": 518.883799999996
+        }
+      },
+      "series-start": {
+        "radioAckMs": {
+          "n": 20,
+          "min": 3,
+          "mean": 3.6,
+          "median": 3,
+          "p95": 6,
+          "p99": 7,
+          "max": 7
+        },
+        "handledAckMs": {
+          "n": 20,
+          "min": 4,
+          "mean": 4.65,
+          "median": 4,
+          "p95": 7,
+          "p99": 8,
+          "max": 8
+        },
+        "rejected": 0,
+        "webReceiptMs": {
+          "n": 20,
+          "min": 11.292199999996228,
+          "mean": 21.320189999998547,
+          "median": 12.795249999995576,
+          "p95": 44.460699999995995,
+          "p99": 90.9945999999909,
+          "max": 90.9945999999909
+        }
+      },
+      "series-skip-reload": {
+        "radioAckMs": {
+          "n": 20,
+          "min": 3,
+          "mean": 3.85,
+          "median": 3,
+          "p95": 7,
+          "p99": 7,
+          "max": 7
+        },
+        "handledAckMs": {
+          "n": 20,
+          "min": 4,
+          "mean": 4.8,
+          "median": 4,
+          "p95": 7,
+          "p99": 8,
+          "max": 8
+        },
+        "rejected": 0,
+        "webReceiptMs": {
+          "n": 20,
+          "min": 11.55569999999716,
+          "mean": 24.35509500000044,
+          "median": 13.163699999997334,
+          "p95": 69.67339999999967,
+          "p99": 128.69800000000396,
+          "max": 128.69800000000396
+        }
+      },
+      "series-stop": {
+        "radioAckMs": {
+          "n": 20,
+          "min": 3,
+          "mean": 3.55,
+          "median": 3,
+          "p95": 5,
+          "p99": 6,
+          "max": 6
+        },
+        "handledAckMs": {
+          "n": 20,
+          "min": 4,
+          "mean": 4.75,
+          "median": 4,
+          "p95": 7,
+          "p99": 8,
+          "max": 8
+        },
+        "rejected": 0,
+        "webReceiptMs": {
+          "n": 20,
+          "min": 10.643799999990733,
+          "mean": 20.678579999997236,
+          "median": 13.196399999997084,
+          "p95": 62.338099999993574,
+          "p99": 87.04349999999977,
+          "max": 87.04349999999977
+        }
+      }
+    }
+  },
+  "sendErrors": [],
+  "followerSendErrors": [],
+  "cyclesCompleted": 20,
+  "exerciseFailures": [],
+  "longestClock": {
+    "sequence": 180,
+    "t1": 185715,
+    "total": 21,
+    "processing": 1,
+    "corrected": 20,
+    "queue": 0,
+    "rejected": false
+  }
+}

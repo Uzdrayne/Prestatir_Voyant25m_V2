@@ -1,0 +1,135 @@
+{
+  "firmwareSha256": "636d71335a611291168a4c196d8f7833f0f719afe61cd93c4188ede17cb0b3ac",
+  "cyclesCompleted": 20,
+  "commands": {
+    "distinct": 81,
+    "retries": 0,
+    "ackMs": {
+      "n": 81,
+      "min": 3,
+      "mean": 4.7407407407407405,
+      "p95": 8,
+      "max": 14
+    }
+  },
+  "programmed": {
+    "masterDeadlineFromRadioSendMs": {
+      "n": 60,
+      "min": 499,
+      "mean": 499.95,
+      "p95": 500,
+      "max": 500
+    }
+  },
+  "correctedClockRttMs": {
+    "n": 110,
+    "min": 2,
+    "mean": 4.2,
+    "p95": 6,
+    "max": 35
+  },
+  "webReceiptsMs": {
+    "series-start": {
+      "n": 20,
+      "min": 508.0397000000012,
+      "mean": 511.2137849999999,
+      "p95": 515.6192000000001,
+      "max": 520.8479000000007
+    },
+    "series-skip-reload": {
+      "n": 20,
+      "min": 507.416999999994,
+      "mean": 525.9857599999996,
+      "p95": 515.5227,
+      "max": 827.9182999999994
+    },
+    "series-stop": {
+      "n": 20,
+      "min": 507.60950000000594,
+      "mean": 511.368775,
+      "p95": 519.2376999999997,
+      "max": 528.9965999999986
+    }
+  },
+  "traces": {
+    "COM7": {
+      "rows": 382,
+      "sha256": "c047c9d363c7b71a7a076b3f39294a051f73538f33f923c9217fa11ad32c75ba",
+      "errors": [],
+      "dropped": 0
+    },
+    "COM3": {
+      "rows": 382,
+      "sha256": "1fcb640486f08cd4f3952b42fde46f1f72c540cd7d5b19555d87c9bac3b570b5",
+      "errors": [],
+      "dropped": 0
+    }
+  },
+  "sendErrors": [],
+  "finalStatus": {
+    "ap": "Prestatir-test-4B6654",
+    "discoveryReady": true,
+    "self": "AC:EB:E6:4B:66:54",
+    "role": "leader",
+    "owner": "AC:EB:E6:4B:66:54",
+    "groupId": 1,
+    "bootId": 1390159504,
+    "green": false,
+    "busy": false,
+    "series": {
+      "sessionId": 79,
+      "state": "finished",
+      "phase": "finished",
+      "remainingMs": 0,
+      "reloadMs": 60000,
+      "redMs": 7000,
+      "greenMs": 10000,
+      "repetitions": 1,
+      "repetition": 1,
+      "startAtMs": 63783,
+      "preparedConfirmed": false,
+      "uncertain": false
+    },
+    "members": [
+      {
+        "mac": "E4:B3:23:C2:41:44",
+        "paired": true,
+        "reachable": true,
+        "clockReady": true
+      }
+    ],
+    "devices": [
+      {
+        "mac": "E4:B3:23:C2:41:44",
+        "ageMs": 47,
+        "compatible": true,
+        "role": "follower"
+      }
+    ],
+    "droppedEvents": 0,
+    "operation": {
+      "requestId": 82,
+      "action": "series-stop",
+      "sessionId": 79,
+      "startAtMs": 64870,
+      "running": false,
+      "scheduled": true,
+      "rollbackAttempted": false,
+      "rollingBack": false,
+      "rollbackComplete": false,
+      "result": "ok",
+      "targets": [
+        {
+          "mac": "AC:EB:E6:4B:66:54",
+          "confirmation": "confirmed",
+          "result": "ok"
+        },
+        {
+          "mac": "E4:B3:23:C2:41:44",
+          "confirmation": "confirmed",
+          "result": "ok"
+        }
+      ]
+    }
+  }
+}

@@ -7,6 +7,35 @@
 namespace prestatir {
 namespace {
 const uint8_t legacyAnnouncement[] = {'P', 'V', '2', 'D', 1};
+
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+void tracePacket(const char* direction, const MacAddress& peer, const GroupMessage& message,
+                 uint32_t timestampMs, uint32_t handledMs, int sendError) {
+    if (message.type == MessageType::Announcement) return;
+    static uint32_t dropped = 0;
+    char line[256];
+    const int length = snprintf(line, sizeof(line),
+        "TIMING,%lu,%s,%02X%02X%02X%02X%02X%02X,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%u,%d,%lu,%lu,%lu,%lu\n",
+        static_cast<unsigned long>(dropped), direction,
+        peer.bytes[0], peer.bytes[1], peer.bytes[2], peer.bytes[3], peer.bytes[4], peer.bytes[5],
+        static_cast<unsigned>(message.type), static_cast<unsigned long>(message.sequence),
+        static_cast<unsigned long>(message.boot), static_cast<unsigned long>(message.targetBoot),
+        static_cast<unsigned long>(message.group), static_cast<unsigned long>(message.sessionId),
+        static_cast<unsigned long>(timestampMs), static_cast<unsigned long>(handledMs),
+        static_cast<unsigned>(message.value), sendError,
+        static_cast<unsigned long>(message.clockT1Ms), static_cast<unsigned long>(message.clockT2Ms),
+        static_cast<unsigned long>(message.clockT3Ms), static_cast<unsigned long>(message.startAtMs));
+    // Drop diagnostics rather than wait for a disconnected or slow serial reader.
+    if (length <= 0 || static_cast<size_t>(length) >= sizeof(line)
+        || !Serial || Serial.availableForWrite() < length) {
+        ++dropped;
+        return;
+    }
+    if (Serial.write(reinterpret_cast<const uint8_t*>(line), length) != static_cast<size_t>(length)) {
+        ++dropped;
+    }
+}
+#endif
 }
 
 Discovery* Discovery::instance_ = nullptr;
@@ -72,6 +101,9 @@ void Discovery::update() {
         GroupMessage message;
         if (decodeGroupMessage(event.data, event.size, message)) {
             controller_->receive(event.mac, message, currentMs, event.receivedMs);
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+            tracePacket("rx", event.mac, message, event.receivedMs, currentMs, 0);
+#endif
         } else if (event.size == sizeof(legacyAnnouncement)
             && memcmp(event.data, legacyAnnouncement, event.size) == 0) {
             controller_->observeLegacy(event.mac, currentMs);
@@ -94,7 +126,13 @@ bool Discovery::send(const MacAddress& target, const GroupMessage& message) {
     }
     uint8_t data[groupPacketSize];
     encodeGroupMessage(message, data);
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    const uint32_t sentMs = millis();
+#endif
     const esp_err_t error = esp_now_send(target.bytes, data, sizeof(data));
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    tracePacket("tx", target, message, sentMs, millis(), static_cast<int>(error));
+#endif
     if (error != ESP_OK) {
         Serial.printf("ERROR: ESP-NOW send failed: %d\n", error);
         return false;

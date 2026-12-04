@@ -79,7 +79,16 @@ void DiagnosticServer::socketEvent(AsyncWebSocketClient* client, AwsEventType ty
         event.length = static_cast<uint16_t>(length);
         memcpy(event.data, data, length);
     } else {
-        if (type == WS_EVT_ERROR) Serial.println("ERROR: WebSocket transport error");
+        if (type == WS_EVT_ERROR) {
+            if (arg) {
+                Serial.printf("WARN: WebSocket peer close: client=%lu atMs=%lu code=%u\n",
+                    static_cast<unsigned long>(client->id()), static_cast<unsigned long>(millis()),
+                    static_cast<unsigned>(*static_cast<const uint16_t*>(arg)));
+            } else {
+                Serial.printf("ERROR: WebSocket error without close code: client=%lu atMs=%lu\n",
+                    static_cast<unsigned long>(client->id()), static_cast<unsigned long>(millis()));
+            }
+        }
         return;
     }
     if (xQueueSend(events_, &event, 0) != pdTRUE) {
@@ -129,8 +138,13 @@ void DiagnosticServer::update() {
     }
     const uint32_t nowMs = millis();
     for (auto& session : sessions_) {
-        if (session.active && nowMs - session.lastHeardMs >= (session.journal < 0 ? 5000U : 10000U)) {
-            Serial.println("ERROR: WebSocket application heartbeat expired");
+        const uint32_t timeoutMs = session.journal < 0 ? 5000U : 10000U;
+        if (session.active && nowMs - session.lastHeardMs >= timeoutMs) {
+            Serial.printf("ERROR: WebSocket %s expired: client=%lu atMs=%lu silentMs=%lu timeoutMs=%lu journal=%d\n",
+                session.journal < 0 ? "unregistered session" : "application heartbeat",
+                static_cast<unsigned long>(session.client), static_cast<unsigned long>(nowMs),
+                static_cast<unsigned long>(nowMs - session.lastHeardMs),
+                static_cast<unsigned long>(timeoutMs), session.journal);
             socket_.close(session.client, 1008, "heartbeat-timeout");
             detach(session);
         }
@@ -243,6 +257,10 @@ void DiagnosticServer::handleMessage(Session& session) {
             + ",\"id\":" + String(document["id"].as<uint32_t>()) + "}");
         return;
     }
+    if (strcmp(type, "settings") == 0) {
+        handleSettings(session, document);
+        return;
+    }
     if (strcmp(type, "command") != 0 || !document["seq"].is<uint32_t>() || document["seq"].as<uint32_t>() == 0
         || !document["bootId"].is<uint32_t>()) {
         sendError(session.client, "invalid-command");
@@ -258,8 +276,8 @@ void DiagnosticServer::handleMessage(Session& session) {
     bool known = false;
     for (Action action : {Action::Create, Action::Pair, Action::Unpair, Action::Identify,
                           Action::GreenOn, Action::GreenOff, Action::Dissolve,
-                          Action::SeriesPrepare, Action::SeriesStart,
-                          Action::SeriesSkipReload, Action::SeriesStop}) {
+                          Action::SeriesPrepare, Action::SeriesCancel, Action::SeriesStart,
+                          Action::SeriesSkipReload, Action::SeriesStop, Action::SeriesRecover}) {
         if (strcmp(name, actionName(action)) == 0) {
             command.action = action;
             known = true;
@@ -303,6 +321,76 @@ void DiagnosticServer::handleMessage(Session& session) {
     sendReceipt(session.client, receipt);
 }
 
+void DiagnosticServer::setSettings(const DeviceSettings& settings, uint32_t revision, bool saveFailed) {
+    settings_ = settings;
+    settingsRevision_ = revision;
+    settingsSaveFailed_ = saveFailed;
+}
+
+bool DiagnosticServer::takeSettings(SettingsRequest& request) {
+    if (!settingsPending_) return false;
+    request = pendingSettings_;
+    settingsPending_ = false;
+    return true;
+}
+
+// Aperçu et enregistrement des réglages locaux. Le résultat est lu dans l'état publié ; seules
+// les demandes invalides ou interdites pendant une série reçoivent une erreur.
+void DiagnosticServer::handleSettings(Session& session, JsonDocument& document) {
+    if (!document["bootId"].is<uint32_t>() || document["bootId"].as<uint32_t>() != snapshot_.boot) {
+        sendError(session.client, "restarted");
+        return;
+    }
+    session.lastHeardMs = millis();
+    const char* mode = document["mode"] | "";
+    SettingsRequest request;
+    if (strcmp(mode, "preview-end") == 0) {
+        request.mode = SettingsRequest::Mode::PreviewEnd;
+    } else if (strcmp(mode, "preview") == 0 || strcmp(mode, "save") == 0) {
+        request.mode = mode[0] == 'p' ? SettingsRequest::Mode::Preview : SettingsRequest::Mode::Save;
+        if (!document["red"].is<uint32_t>() || !document["green"].is<uint32_t>()
+            || !validBrightnessPercent(document["red"].as<uint32_t>())
+            || !validBrightnessPercent(document["green"].as<uint32_t>())) {
+            sendError(session.client, "invalid-settings");
+            return;
+        }
+        request.settings.redPercent = static_cast<uint8_t>(document["red"].as<uint32_t>());
+        request.settings.greenPercent = static_cast<uint8_t>(document["green"].as<uint32_t>());
+        if (request.mode == SettingsRequest::Mode::Preview) {
+            // L'aperçu allume les couleurs cochées sur la page, à la luminosité de leur curseur.
+            if (!document["litRed"].is<bool>() || !document["litGreen"].is<bool>()) {
+                sendError(session.client, "invalid-settings");
+                return;
+            }
+            request.previewRed = document["litRed"].as<bool>();
+            request.previewGreen = document["litGreen"].as<bool>();
+        }
+        if (request.mode == SettingsRequest::Mode::Save) {
+            const char* name = document["name"] | static_cast<const char*>(nullptr);
+            if (!name || (name[0] != '\0' && !validDeviceName(name))) {
+                sendError(session.client, "invalid-settings");
+                return;
+            }
+            strncpy(request.settings.name, name, sizeof(request.settings.name) - 1);
+        }
+    } else {
+        sendError(session.client, "invalid-settings");
+        return;
+    }
+    if (request.mode != SettingsRequest::Mode::PreviewEnd
+        && (snapshot_.seriesState == SeriesSessionState::Prepared
+            || snapshot_.seriesState == SeriesSessionState::Scheduled
+            || snapshot_.seriesState == SeriesSessionState::Running)) {
+        sendError(session.client, "series-active");
+        return;
+    }
+    // Un enregistrement en attente ne doit pas être écrasé par un aperçu plus récent.
+    if (!settingsPending_ || request.mode == SettingsRequest::Mode::Save) {
+        pendingSettings_ = request;
+        settingsPending_ = true;
+    }
+}
+
 bool DiagnosticServer::changed(const Snapshot& a, const Snapshot& b) const {
     if (a.self != b.self || a.owner != b.owner || a.role != b.role || a.group != b.group
         || a.boot != b.boot || a.droppedEvents != b.droppedEvents || a.green != b.green || a.busy != b.busy
@@ -314,13 +402,19 @@ bool DiagnosticServer::changed(const Snapshot& a, const Snapshot& b) const {
         || a.seriesConfig.repetitions != b.seriesConfig.repetitions
         || a.seriesRepetition != b.seriesRepetition
         || a.seriesPreparedConfirmed != b.seriesPreparedConfirmed
-        || a.seriesUncertain != b.seriesUncertain) return true;
+        || a.seriesUncertain != b.seriesUncertain
+        || a.seriesRecoveryAvailable != b.seriesRecoveryAvailable || a.battery != b.battery
+        || a.settingsRevision != b.settingsRevision || a.settingsSaveFailed != b.settingsSaveFailed
+        || a.settings.redPercent != b.settings.redPercent || a.settings.greenPercent != b.settings.greenPercent
+        || strcmp(a.settings.name, b.settings.name) != 0) return true;
     for (size_t i = 0; i < GroupController::maxPeers; ++i) {
         const auto& x = a.devices[i];
         const auto& y = b.devices[i];
         if (x.active != y.active || x.mac != y.mac || x.boot != y.boot
             || x.protocolVersion != y.protocolVersion || x.compatible != y.compatible || x.role != y.role
-            || x.owner != y.owner || x.group != y.group) return true;
+            || x.owner != y.owner || x.group != y.group || x.battery != y.battery
+            || strcmp(x.name, y.name) != 0
+            || a.batteryFresh[i] != b.batteryFresh[i]) return true;
     }
     for (size_t i = 0; i < GroupController::maxMembers - 1; ++i) {
         const auto& x = a.members[i];
@@ -331,7 +425,8 @@ bool DiagnosticServer::changed(const Snapshot& a, const Snapshot& b) const {
     const auto& x = a.operation;
     const auto& y = b.operation;
     if (x.requestId != y.requestId || x.action != y.action || x.result != y.result
-        || x.running != y.running || x.count != y.count
+        || x.running != y.running || x.scheduled != y.scheduled || x.count != y.count
+        || x.recoveryPairing != y.recoveryPairing
         || x.sessionId != y.sessionId || x.startAtMs != y.startAtMs
         || x.rollbackAttempted != y.rollbackAttempted
         || x.rollingBack != y.rollingBack || x.rollbackComplete != y.rollbackComplete) return true;

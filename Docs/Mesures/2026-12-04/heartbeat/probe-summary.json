@@ -1,0 +1,98 @@
+[
+  {
+    "label": "normal-close",
+    "code": 1000,
+    "reason": "normal-test",
+    "elapsedMs": 66.5396999999939
+  },
+  {
+    "label": "custom-4000-close",
+    "code": 4000,
+    "reason": "diagnostic-close",
+    "elapsedMs": 62.0396999999939
+  },
+  {
+    "label": "without-hello",
+    "code": 1008,
+    "reason": "heartbeat-timeout",
+    "elapsedMs": 5097.148700000005
+  },
+  {
+    "label": "hello-without-app-pings",
+    "code": 1008,
+    "reason": "heartbeat-timeout",
+    "elapsedMs": 10064.72159999999
+  },
+  {
+    "label": "stable-node",
+    "pongs": 52,
+    "minRttMs": 7.253899999999703,
+    "maxRttMs": 80.34879999999248,
+    "lastState": {
+      "ap": "Prestatir-test-C24144",
+      "discoveryReady": true,
+      "self": "E4:B3:23:C2:41:44",
+      "role": "leader",
+      "owner": "E4:B3:23:C2:41:44",
+      "groupId": 1,
+      "bootId": 2231690386,
+      "green": false,
+      "busy": false,
+      "series": {
+        "sessionId": 4,
+        "state": "finished",
+        "phase": "finished",
+        "remainingMs": 0,
+        "reloadMs": 5000,
+        "redMs": 5000,
+        "greenMs": 5000,
+        "repetitions": 2,
+        "repetition": 2,
+        "startAtMs": 71632,
+        "preparedConfirmed": false,
+        "uncertain": false
+      },
+      "members": [
+        {
+          "mac": "AC:EB:E6:4B:66:54",
+          "paired": true,
+          "reachable": true,
+          "clockReady": true
+        }
+      ],
+      "devices": [
+        {
+          "mac": "AC:EB:E6:4B:66:54",
+          "ageMs": 83,
+          "compatible": true,
+          "role": "follower"
+        }
+      ],
+      "droppedEvents": 0,
+      "operation": {
+        "requestId": 5,
+        "action": "series-start",
+        "sessionId": 4,
+        "startAtMs": 71632,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

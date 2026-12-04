@@ -1,0 +1,55 @@
+{
+  "baseline": {
+    "startedAt": "2026-12-04T11:30:28.597Z",
+    "endedAt": "2026-12-04T11:36:11.116Z",
+    "sentPings": 114,
+    "pongs": 113,
+    "firstPing": "2026-12-04T11:30:29.441Z",
+    "lastPing": "2026-12-04T11:36:11.115Z",
+    "maxPingGapMs": 3039.699999988079,
+    "maxPongRttMs": 25.19999998807907,
+    "closures": [],
+    "transportErrors": [],
+    "visibilityChanges": [],
+    "note": "The snapshot was taken with the last ping still in flight; this is not evidence of a lost pong."
+  },
+  "lifecycleFreezeAttempt": {
+    "method": "CDP Page.setWebLifecycleState frozen/active",
+    "suspendedTimers": false,
+    "note": "Pings continued during this attempt. Not counted as a browser suspension test."
+  },
+  "cleanup": {
+    "observedUntil": "2026-12-04T11:39:27.846Z",
+    "commandFrames": 0,
+    "transportErrors": [],
+    "unexpectedClosures": 0,
+    "method": "Restore WebSocket.prototype.send, then reload the page without clearing sessionStorage.",
+    "instrumentationPresentAfterReload": false,
+    "bootId": 2231690386,
+    "seriesSessionId": 4,
+    "requestId": 5,
+    "uncertain": false
+  },
+  "pause": {
+    "method": "CDP Debugger.pause/resume",
+    "requestedDurationMs": 12000,
+    "startedAt": "2026-12-04T11:37:45.669Z",
+    "startMonotonicMs": 1224398,
+    "events": [
+      {"at": "2026-12-04T11:37:57.696Z", "ms": 1236426.200000003, "event": "close", "code": 1008, "reason": "heartbeat-timeout"},
+      {"at": "2026-12-04T11:37:58.229Z", "ms": 1236959.299999997, "event": "tx", "type": "hello"},
+      {"at": "2026-12-04T11:37:58.238Z", "ms": 1236968.100000009, "event": "rx", "type": "welcome"},
+      {"at": "2026-12-04T11:38:01.727Z", "ms": 1240457.100000009, "event": "tx", "type": "ping", "id": 396},
+      {"at": "2026-12-04T11:38:01.740Z", "ms": 1240470.200000003, "event": "rx", "type": "pong", "id": 396}
+    ],
+    "final": {
+      "at": "2026-12-04T11:38:02.702Z",
+      "bootId": 2231690386,
+      "seriesSessionId": 4,
+      "seriesState": "finished",
+      "uncertain": false,
+      "requestId": 5
+    },
+    "limitation": "A desktop JavaScript debugger pause is not a real Android/iOS suspension test."
+  }
+}

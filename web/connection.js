@@ -230,6 +230,16 @@
       this.callbacks.onConnection('online');
     }
 
+    // Réglages locaux : sans numéro de commande, le résultat se lit dans l'état publié.
+    sendSettings(fields) {
+      if (!this.ready || !this.socket || this.socket.readyState !== WebSocket.OPEN) {
+        throw new Error('not-ready');
+      }
+      if (!this.send({v: 1, type: 'settings', bootId: this.boot, ...fields})) {
+        throw new Error('transport-error');
+      }
+    }
+
     tick() {
       if (!this.started) return;
       const now = performance.now();

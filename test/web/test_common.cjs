@@ -5,12 +5,13 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-function harness(status) {
+function harness(status, actionFilter) {
   const nodes = new Map();
   function element() {
     return {
-      textContent: '', hidden: false, dataset: {},
-      replaceChildren() {},
+      textContent: '', hidden: false, dataset: {}, children: [],
+      replaceChildren(...children) { this.children = children; },
+      append(...children) { this.children.push(...children); },
       addEventListener() {}
     };
   }
@@ -19,9 +20,12 @@ function harness(status) {
       if (!nodes.has(id)) nodes.set(id, element());
       return nodes.get(id);
     },
+    createElement: element,
     addEventListener() {},
     dispatchEvent() {}
   };
+  if (actionFilter) document.getElementById('operation-targets').dataset.actionFilter = actionFilter;
+  const sent = [];
   class ControlConnection {
     constructor(url, callbacks) {
       this.url = url;
@@ -33,7 +37,7 @@ function harness(status) {
       this.callbacks.onConnection('online');
       this.callbacks.onState(status);
     }
-    command() {}
+    command(action) { sent.push(action); }
     reconnect() {}
   }
   const window = {
@@ -47,7 +51,7 @@ function harness(status) {
     window, document, CustomEvent: class {},
     location: window.location, console
   });
-  return {window, nodes};
+  return {window, nodes, sent};
 }
 
 function status() {
@@ -82,6 +86,146 @@ test('common status validation accepts page-game phase timer fields', () => {
   assert.equal(window.prestatir.status.series.reloadMs, 60000);
 });
 
+test('USB battery is not presented as an empty battery', () => {
+  const value = status();
+  value.battery = {state: 'disabled', millivolts: null, percent: null, ageMs: 0};
+  const {nodes, window} = harness(value);
+  assert.equal(nodes.get('battery-state').textContent, 'Batterie non mesurée');
+  assert.equal(nodes.get('battery-warning').hidden, true);
+  assert.equal(window.prestatir.canCommand('series-start'), true);
+});
+
+test('estimated percentage, voltage and stale announcements remain explicit', () => {
+  const value = status();
+  value.battery = {state: 'normal', millivolts: 3800, percent: 50, ageMs: 0};
+  const {nodes, window} = harness(value);
+  assert.match(nodes.get('battery-state').textContent, /≈ 50 %.*3.80 V/);
+  assert.match(window.prestatir.batteryText({...value.battery, ageMs: 3000}), /périmée/);
+  assert.equal(window.prestatir.batteryText(null), 'Batterie inconnue');
+});
+
+test('device settings are validated and out-of-range brightness is refused', () => {
+  const value = status();
+  value.settings = {name: 'Poste 1', redPercent: 80, greenPercent: 60, revision: 2, saveFailed: false, firmware: 'v8'};
+  const {window} = harness(value);
+  assert.equal(window.prestatir.status.settings.redPercent, 80);
+  const noSettings = harness(status());
+  assert.equal(noSettings.window.prestatir.status.settings, undefined);
+  for (const bad of [{redPercent: 5}, {greenPercent: 101}, {name: 3}, {saveFailed: 'no'}]) {
+    const invalid = status();
+    invalid.settings = {...value.settings, ...bad};
+    const refused = harness(invalid);
+    assert.equal(refused.window.prestatir.status, null);
+    assert.match(refused.nodes.get('action-error').textContent, /diagnostic invalide/);
+  }
+});
+
+test('a finished series returns the voyants to standby once, and only when all are reachable', () => {
+  const finished = () => {
+    const value = status();
+    value.series.state = 'finished';
+    value.series.phase = 'finished';
+    value.members = [{mac: 'AA:BB:CC:DD:EE:02', paired: true, reachable: true, clockReady: true, battery: null}];
+    return value;
+  };
+  const ok = harness(finished());
+  assert.equal(ok.window.prestatir.returnToStandby(), true);
+  assert.deepEqual(ok.sent, ['series-cancel']);
+  assert.equal(ok.window.prestatir.returnToStandby(), false);
+  assert.equal(ok.sent.length, 1);
+
+  const lost = finished();
+  lost.members[0].reachable = false;
+  const unreachable = harness(lost);
+  assert.equal(unreachable.window.prestatir.returnToStandby(), false);
+  const uncertain = finished();
+  uncertain.series.uncertain = true;
+  assert.equal(harness(uncertain).window.prestatir.returnToStandby(), false);
+  const running = finished();
+  running.series.state = 'running';
+  assert.equal(harness(running).window.prestatir.returnToStandby(), false);
+});
+
+test('a page opened before the series finished never returns the voyants to standby', () => {
+  const value = status();
+  value.members = [{mac: 'AA:BB:CC:DD:EE:02', paired: true, reachable: true, clockReady: true, battery: null}];
+  value.series.state = 'running';
+  value.series.phase = 'green';
+  const h = harness(value);
+  assert.equal(h.window.prestatir.returnToStandby(), false);
+  value.series.state = 'finished';
+  value.series.phase = 'finished';
+  assert.equal(h.window.prestatir.returnToStandby(), false);
+  assert.deepEqual(h.sent, []);
+});
+
+test('voyants are named by rank and unknown devices by short id', () => {
+  const value = status();
+  value.members = [{mac: 'AA:BB:CC:DD:EE:02', paired: true, reachable: true, clockReady: true, battery: null},
+    {mac: 'AA:BB:CC:DD:EE:03', paired: true, reachable: true, clockReady: true, battery: null}];
+  const {window} = harness(value);
+  const api = window.prestatir;
+  assert.equal(api.name('AA:BB:CC:DD:EE:01'), 'Maître');
+  assert.equal(api.name('AA:BB:CC:DD:EE:02'), 'Voyant 2');
+  assert.equal(api.name('AA:BB:CC:DD:EE:03'), 'Voyant 3');
+  assert.equal(api.name('AA:BB:CC:DD:EE:09'), 'Voyant DDEE09');
+  assert.equal(api.shortId('AA:BB:CC:DD:EE:09'), 'DDEE09');
+});
+
+test('battery info gives an estimated percentage, a low level and stale state', () => {
+  const {window} = harness(status());
+  const info = window.prestatir.batteryInfo;
+  assert.deepEqual({...info({state: 'normal', millivolts: 3900, percent: 64, ageMs: 100})},
+    {measured: true, percent: 64, text: '64 %', level: 'ok', stale: false});
+  assert.equal(info({state: 'normal', millivolts: 3500, percent: 18, ageMs: 4000}).level, 'low');
+  assert.equal(info({state: 'normal', millivolts: 3500, percent: 18, ageMs: 4000}).stale, true);
+  assert.equal(info({state: 'disabled', millivolts: null, percent: null, ageMs: 0}).text, '—');
+  assert.equal(info(null).level, 'unknown');
+});
+
+test('critical member warns without declaring the group stopped', () => {
+  const value = status();
+  value.members = [{mac: 'AA:BB:CC:DD:EE:02', paired: true, reachable: true, clockReady: true,
+    battery: {state: 'shutdown', millivolts: 3400, percent: 3, ageMs: 0}}];
+  const {nodes, window} = harness(value);
+  assert.match(nodes.get('battery-warning').textContent, /Voyant 2 :.*Les autres voyants continuent/);
+  assert.equal(nodes.get('battery-warning').hidden, false);
+  assert.equal(window.prestatir.canCommand('series-start'), false);
+  assert.equal(window.prestatir.canCommand('series-prepare'), false);
+  assert.equal(window.prestatir.canCommand('series-stop'), true);
+});
+
+test('local low, invalid or warming-up battery blocks new actions, not Stop', () => {
+  for (const state of ['low', 'fault', 'measuring']) {
+    const value = status();
+    value.battery = {state, millivolts: state === 'low' ? 3400 : null,
+      percent: state === 'low' ? 3 : null, ageMs: 0};
+    const {window} = harness(value);
+    assert.equal(window.prestatir.canCommand('series-start'), false);
+    assert.equal(window.prestatir.canCommand('series-stop'), true);
+  }
+});
+
+test('malformed battery data is explicitly rejected', () => {
+  for (const battery of [
+    {state: 'normal', millivolts: 3800, percent: 101, ageMs: 0},
+    {state: 'normal', millivolts: 4500, percent: 50, ageMs: 0},
+    {state: 'disabled', millivolts: 0, percent: 0, ageMs: 0},
+    {state: 'normal', millivolts: 3800, percent: 50, ageMs: -1}
+  ]) {
+    const value = status();
+    value.battery = battery;
+    const {nodes} = harness(value);
+    assert.match(nodes.get('action-error').textContent, /Réponse de diagnostic invalide/);
+  }
+});
+
+test('connection badge changes to connected when the WebSocket state is received', () => {
+  const {nodes} = harness(status());
+  assert.equal(nodes.get('link-pill').textContent, 'Connecté');
+  assert.equal(nodes.get('link-pill').dataset.state, 'ok');
+});
+
 test('common status validation rejects a missing phase timer field', () => {
   const value = status();
   delete value.series.remainingMs;
@@ -96,14 +240,43 @@ test('uncertain series blocks new commands but still allows an explicit Stop ret
   assert.equal(window.prestatir.canCommand('series-start'), false);
   assert.equal(window.prestatir.canCommand('series-prepare'), false);
   assert.equal(window.prestatir.canCommand('series-stop'), true);
+  assert.equal(window.prestatir.canCommand('series-recover'), true);
 });
 
 test('common status accepts dedicated Passer and Stop operation reports', () => {
-  for (const action of ['series-skip-reload', 'series-stop']) {
+  for (const action of ['series-skip-reload', 'series-stop', 'series-recover']) {
     const value = status();
     value.operation.action = action;
     const {window, nodes} = harness(value);
     assert.equal(window.prestatir.status.operation.action, action);
-    assert.match(nodes.get('operation-state').textContent, /Passage|Arrêt/);
+    assert.match(nodes.get('operation-state').textContent, /Passage|Arrêt|Récupération/);
+  }
+});
+
+test('group command target reports use their action label instead of undefined', () => {
+  for (const [action, label] of [['pair', 'Appairage'], ['unpair', 'Libération du voyant'],
+    ['identify', 'Identification'], ['dissolve', 'Libération du groupe']]) {
+    const value = status();
+    value.operation.action = action;
+    value.operation.targets = [{mac: 'AA:BB:CC:DD:EE:02', confirmation: 'confirmed', result: 'ok'}];
+    const {nodes} = harness(value);
+    assert.equal(nodes.get('operation-targets').children[0].textContent,
+      'Voyant DDEE02 : ' + label + ' : Confirmé');
+  }
+});
+
+test('discipline preparation targets exclude results from unrelated commands', () => {
+  for (const action of ['pair', 'series-stop', 'series-prepare']) {
+    const value = status();
+    value.operation.action = action;
+    value.operation.targets = [{mac: value.self, confirmation: 'confirmed', result: 'ok'}];
+    const {nodes} = harness(value, 'series-prepare');
+    const targets = nodes.get('operation-targets').children;
+    if (action === 'series-prepare') {
+      assert.equal(targets.length, 1);
+      assert.equal(targets[0].textContent, 'Ce voyant : préparation Confirmé');
+    } else {
+      assert.equal(targets.length, 0);
+    }
   }
 });

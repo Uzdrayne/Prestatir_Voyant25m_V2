@@ -229,6 +229,46 @@ static void seriesSessionLifecycle() {
     assert(resettable.state() == SeriesSessionState::Idle);
 }
 
+static void deferredActionsUseTheirDeadlineAndStopInvalidatesSkip() {
+    SeriesSession session;
+    assert(session.prepare(80, {60000, 2000, 3000, 2}));
+    assert(session.schedule(80, 1000, 1000));
+    assert(session.scheduleSkipReload(80, 1100, 1600));
+    assert(session.scheduleSkipReload(80, 1200, 1600));
+    assert(!session.scheduleSkipReload(80, 1200, 1700));
+    session.update(1599);
+    assert(session.engine().state() == SeriesState::Reloading);
+    session.update(1800);
+    assert(session.engine().state() == SeriesState::Red);
+    assert(session.engine().remainingMs(1800) == 1800);
+    assert(session.scheduleStop(80, 1800, 2300));
+    session.update(2299);
+    assert(session.engine().state() == SeriesState::Red);
+    session.update(2300);
+    assert(session.state() == SeriesSessionState::Finished);
+
+    assert(session.prepare(81, {60000, 2000, 3000, 2}));
+    assert(session.schedule(81, 3000, 3000));
+    assert(session.scheduleSkipReload(81, 3100, 3600));
+    assert(session.stop(81, 3200));
+    session.update(5000);
+    assert(session.state() == SeriesSessionState::Finished);
+}
+
+static void deferredActionsRejectNaturalBoundaryAndHandleWraparound() {
+    SeriesSession session;
+    assert(session.prepare(90, {1000, 1000, 1000, 1}));
+    const uint32_t start = UINT32_MAX - 700;
+    assert(session.schedule(90, start, start));
+    assert(!session.scheduleSkipReload(90, start + 500, start + 1000));
+    assert(session.scheduleSkipReload(90, start + 201, 0));
+    session.update(UINT32_MAX);
+    assert(session.engine().state() == SeriesState::Reloading);
+    session.update(0);
+    assert(session.engine().state() == SeriesState::Red);
+    assert(session.engine().remainingMs(0) == 1000);
+}
+
 int main() {
     phasesAndAbsoluteDeadlines();
     skipAndStop();
@@ -239,6 +279,8 @@ int main() {
     disciplineCanConfigureSeries();
     clockMeasurements();
     seriesSessionLifecycle();
+    deferredActionsUseTheirDeadlineAndStopInvalidatesSkip();
+    deferredActionsRejectNaturalBoundaryAndHandleWraparound();
     puts("Series engine tests passed");
     return 0;
 }

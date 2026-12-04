@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0e0e0e">
+  <title>Prestatir - Réglages</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/connection.js" defer></script>
+  <script src="/common.js" defer></script>
+  <script src="/settings.js" defer></script>
+</head>
+<body>
+  <p id="action-error" role="alert" hidden></p>
+  <div class="page">
+    <header class="top">
+      <a class="brand" href="/">Prestatir</a>
+      <span id="link-pill" class="pill" data-state="warn">Connexion…</span>
+    </header>
+    <p id="battery-warning" role="alert" hidden></p>
+    <a class="back" href="/" id="settings-back">← Groupe</a>
+    <h1 class="title">Réglages</h1>
+    <p id="settings-subtitle" class="subtitle">Voyant</p>
+    <p id="settings-notice" class="notice" role="status" hidden></p>
+    <fieldset id="settings-fields" disabled>
+      <div class="field">
+        <label class="field-head" for="name-input"><span>Nom du voyant</span><span id="name-count">0 / 20</span></label>
+        <input id="name-input" class="input" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Sans nom">
+      </div>
+      <div class="field">
+        <div class="field-head"><span>Luminosité</span><span>Aperçu en direct</span></div>
+        <div class="panel">
+          <div class="slider-row red">
+            <label class="label"><input id="red-lit" class="swatch-toggle" type="checkbox">Rouge</label>
+            <input id="red-slider" type="range" min="10" max="100" step="5" value="100" aria-label="Luminosité du rouge">
+            <output id="red-value">100 %</output>
+          </div>
+          <div class="slider-row green">
+            <label class="label"><input id="green-lit" class="swatch-toggle" type="checkbox">Vert</label>
+            <input id="green-slider" type="range" min="10" max="100" step="5" value="100" aria-label="Luminosité du vert">
+            <output id="green-value">100 %</output>
+          </div>
+        </div>
+        <p class="hint">Cocher le carré d’une couleur l’allume sur ce voyant, à la luminosité du curseur, tant que cette page reste ouverte. Le groupe applique cette luminosité à la prochaine préparation d’une partie.</p>
+      </div>
+    </fieldset>
+    <div class="field">
+      <div class="field-head"><span>Mise à jour OTA</span><span id="firmware-version">Firmware —</span></div>
+      <div class="panel dashed">
+        <h2 class="eyebrow">Bientôt disponible</h2>
+        <p>Choisir le fichier .bin sur ce téléphone. Ne pas éteindre le voyant pendant l’envoi. Les autres voyants du groupe ne sont pas touchés.</p>
+        <button id="ota-file" class="big secondary dashed" type="button" disabled>Choisir un fichier</button>
+      </div>
+    </div>
+    <details class="diagnostics">
+      <summary>Diagnostic et accès</summary>
+      <h3>Ce voyant</h3>
+      <p id="access-point">Identification en cours...</p>
+      <p id="connection" class="connection" role="status" data-state="pending">Connexion en cours...</p>
+      <p id="battery-state" role="status">Batterie inconnue</p>
+      <h3 id="report-title">Dernière commande sur ce voyant</h3>
+      <p id="operation-state" role="status">Aucune commande connue.</p>
+      <ul id="operation-targets"></ul>
+      <p id="drops">Compteur de débordements de la file locale : en attente.</p>
+    </details>
+    <footer>Interface locale · Aucune connexion Internet nécessaire</footer>
+    <nav class="actions pair" aria-label="Réglages du voyant">
+      <button id="cancel-settings" class="big secondary" type="button">Annuler</button>
+      <button id="save-settings" class="big" type="button" disabled>Sauvegarder</button>
+    </nav>
+  </div>
+</body>
+</html>

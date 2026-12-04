@@ -1,0 +1,506 @@
+{
+  "firmwareSha256": "C22F49907E884CCECA7B891AEFFB489C0A4728CCDD9E14FA9B71E91AB94F91D8",
+  "functional": {
+    "completedOperations": 15,
+    "allConfirmed": true,
+    "naturalFinishes": [
+      {
+        "sessionId": 10,
+        "config": {
+          "reloadMs": 5000,
+          "redMs": 3000,
+          "greenMs": 3000,
+          "repetitions": 3
+        },
+        "observedScheduledToFinishedMs": 23471.384000000005,
+        "phases": [
+          {
+            "key": "prepared/idle/0",
+            "at": "2026-12-04T11:08:28.394Z",
+            "monotonicMs": 31741.6078,
+            "remainingMs": 0
+          },
+          {
+            "key": "scheduled/scheduled/0",
+            "at": "2026-12-04T11:08:39.555Z",
+            "monotonicMs": 42903.3309,
+            "remainingMs": 458
+          },
+          {
+            "key": "running/reloading/1",
+            "at": "2026-12-04T11:08:40.055Z",
+            "monotonicMs": 43402.6029,
+            "remainingMs": 4958
+          },
+          {
+            "key": "running/red/1",
+            "at": "2026-12-04T11:08:45.056Z",
+            "monotonicMs": 48403.895,
+            "remainingMs": 2957
+          },
+          {
+            "key": "running/green/1",
+            "at": "2026-12-04T11:08:48.056Z",
+            "monotonicMs": 51403.6515,
+            "remainingMs": 2957
+          },
+          {
+            "key": "running/red/2",
+            "at": "2026-12-04T11:08:51.059Z",
+            "monotonicMs": 54406.7927,
+            "remainingMs": 2956
+          },
+          {
+            "key": "running/green/2",
+            "at": "2026-12-04T11:08:54.060Z",
+            "monotonicMs": 57407.9146,
+            "remainingMs": 2953
+          },
+          {
+            "key": "running/red/3",
+            "at": "2026-12-04T11:08:57.015Z",
+            "monotonicMs": 60363.0914,
+            "remainingMs": 2998
+          },
+          {
+            "key": "running/green/3",
+            "at": "2026-12-04T11:09:00.020Z",
+            "monotonicMs": 63369.5935,
+            "remainingMs": 2997
+          },
+          {
+            "key": "finished/finished/3",
+            "at": "2026-12-04T11:09:03.025Z",
+            "monotonicMs": 66374.7149,
+            "remainingMs": 0
+          }
+        ]
+      },
+      {
+        "sessionId": 12,
+        "config": {
+          "reloadMs": 5000,
+          "redMs": 3000,
+          "greenMs": 3000,
+          "repetitions": 3
+        },
+        "observedScheduledToFinishedMs": 23462.4124,
+        "phases": [
+          {
+            "key": "prepared/idle/0",
+            "at": "2026-12-04T11:09:46.345Z",
+            "monotonicMs": 109694.5723,
+            "remainingMs": 0
+          },
+          {
+            "key": "scheduled/scheduled/0",
+            "at": "2026-12-04T11:09:47.486Z",
+            "monotonicMs": 110835.5446,
+            "remainingMs": 462
+          },
+          {
+            "key": "running/reloading/1",
+            "at": "2026-12-04T11:09:47.987Z",
+            "monotonicMs": 111336.5972,
+            "remainingMs": 4962
+          },
+          {
+            "key": "running/red/1",
+            "at": "2026-12-04T11:09:52.998Z",
+            "monotonicMs": 116347.3191,
+            "remainingMs": 2957
+          },
+          {
+            "key": "running/green/1",
+            "at": "2026-12-04T11:09:55.993Z",
+            "monotonicMs": 119343.0769,
+            "remainingMs": 2953
+          },
+          {
+            "key": "running/red/2",
+            "at": "2026-12-04T11:09:58.994Z",
+            "monotonicMs": 122345.7383,
+            "remainingMs": 2953
+          },
+          {
+            "key": "running/green/2",
+            "at": "2026-12-04T11:10:01.997Z",
+            "monotonicMs": 125348.7005,
+            "remainingMs": 2952
+          },
+          {
+            "key": "running/red/3",
+            "at": "2026-12-04T11:10:04.945Z",
+            "monotonicMs": 128297.1081,
+            "remainingMs": 2999
+          },
+          {
+            "key": "running/green/3",
+            "at": "2026-12-04T11:10:07.947Z",
+            "monotonicMs": 131299.3383,
+            "remainingMs": 2998
+          },
+          {
+            "key": "finished/finished/3",
+            "at": "2026-12-04T11:10:10.946Z",
+            "monotonicMs": 134297.957,
+            "remainingMs": 0
+          }
+        ]
+      },
+      {
+        "sessionId": 23,
+        "config": {
+          "reloadMs": 5000,
+          "redMs": 7000,
+          "greenMs": 4000,
+          "repetitions": 1
+        },
+        "observedScheduledToFinishedMs": 16503.197000000015,
+        "phases": [
+          {
+            "key": "prepared/idle/0",
+            "at": "2026-12-04T11:11:27.784Z",
+            "monotonicMs": 211137.5475,
+            "remainingMs": 0
+          },
+          {
+            "key": "scheduled/scheduled/0",
+            "at": "2026-12-04T11:11:27.840Z",
+            "monotonicMs": 211193.7934,
+            "remainingMs": 494
+          },
+          {
+            "key": "running/reloading/1",
+            "at": "2026-12-04T11:11:28.342Z",
+            "monotonicMs": 211695.6053,
+            "remainingMs": 4994
+          },
+          {
+            "key": "running/red/1",
+            "at": "2026-12-04T11:11:33.346Z",
+            "monotonicMs": 216699.7987,
+            "remainingMs": 6993
+          },
+          {
+            "key": "running/green/1",
+            "at": "2026-12-04T11:11:40.342Z",
+            "monotonicMs": 223695.5245,
+            "remainingMs": 3988
+          },
+          {
+            "key": "finished/finished/1",
+            "at": "2026-12-04T11:11:44.343Z",
+            "monotonicMs": 227696.9904,
+            "remainingMs": 0
+          }
+        ]
+      }
+    ],
+    "radioCommands": 15,
+    "distinctRadioCommands": 15,
+    "missingAcks": 0,
+    "rejectedAcks": 0,
+    "radioAckMs": {
+      "n": 15,
+      "min": 3,
+      "mean": 5.733333333333333,
+      "p95": 40,
+      "max": 40
+    },
+    "correctedClockRttMs": {
+      "n": 566,
+      "min": 3,
+      "mean": 5.3250883392226145,
+      "p95": 10,
+      "max": 32
+    },
+    "missingClockReplies": [],
+    "traceDropsDuringCommands": {
+      "master": [
+        8686
+      ],
+      "follower": [
+        8686
+      ]
+    }
+  },
+  "incident": {
+    "failedStop": {
+      "requestId": 27,
+      "action": "series-stop",
+      "sessionId": 25,
+      "startAtMs": 2682821,
+      "running": false,
+      "scheduled": true,
+      "rollbackAttempted": true,
+      "rollingBack": false,
+      "rollbackComplete": false,
+      "result": "unavailable",
+      "targets": [
+        {
+          "mac": "E4:B3:23:C2:41:44",
+          "confirmation": "pending",
+          "result": "ok",
+          "rollbackRequired": true,
+          "rollbackConfirmation": "confirmed",
+          "rollbackResult": "ok"
+        },
+        {
+          "mac": "AC:EB:E6:4B:66:54",
+          "confirmation": "pending",
+          "result": "ok",
+          "rollbackRequired": true,
+          "rollbackConfirmation": "unconfirmed",
+          "rollbackResult": "timeout"
+        }
+      ]
+    },
+    "retry": {
+      "requestId": 28,
+      "action": "series-stop",
+      "sessionId": 25,
+      "startAtMs": 0,
+      "running": false,
+      "scheduled": false,
+      "rollbackAttempted": false,
+      "rollingBack": false,
+      "rollbackComplete": false,
+      "result": "timeout",
+      "targets": [
+        {
+          "mac": "E4:B3:23:C2:41:44",
+          "confirmation": "confirmed",
+          "result": "ok"
+        },
+        {
+          "mac": "AC:EB:E6:4B:66:54",
+          "confirmation": "unconfirmed",
+          "result": "timeout"
+        }
+      ]
+    },
+    "remainsUncertainAfterNewBoot": true,
+    "followerAfterReboot": {
+      "sessionId": 0,
+      "state": "idle",
+      "phase": "idle",
+      "remainingMs": 0,
+      "reloadMs": 60000,
+      "redMs": 7000,
+      "greenMs": 10000,
+      "repetitions": 1,
+      "repetition": 0,
+      "startAtMs": 0,
+      "preparedConfirmed": false,
+      "uncertain": false
+    },
+    "masterReset": {
+      "sessionId": 0,
+      "state": "idle",
+      "phase": "idle",
+      "remainingMs": 0,
+      "reloadMs": 60000,
+      "redMs": 7000,
+      "greenMs": 10000,
+      "repetitions": 1,
+      "repetition": 0,
+      "startAtMs": 0,
+      "preparedConfirmed": false,
+      "uncertain": false
+    }
+  },
+  "realWifiCut": {
+    "disconnectedAt": "2026-12-04T12:17:50.0060042+01:00",
+    "reconnectRequestedAt": "2026-12-04T12:17:58.1416329+01:00",
+    "offBeforeReconnectMs": 8135,
+    "before": {
+      "sessionId": 4,
+      "state": "running",
+      "phase": "red",
+      "remainingMs": 2917,
+      "reloadMs": 5000,
+      "redMs": 5000,
+      "greenMs": 5000,
+      "repetitions": 2,
+      "repetition": 2,
+      "startAtMs": 71632,
+      "preparedConfirmed": false,
+      "uncertain": false
+    },
+    "after": {
+      "sessionId": 4,
+      "state": "finished",
+      "phase": "finished",
+      "remainingMs": 0,
+      "reloadMs": 5000,
+      "redMs": 5000,
+      "greenMs": 5000,
+      "repetitions": 2,
+      "repetition": 2,
+      "startAtMs": 71632,
+      "preparedConfirmed": false,
+      "uncertain": false
+    },
+    "requestIdUnchanged": 5,
+    "observedNaturalFinishesTotal": 4
+  },
+  "logDiagnostics": {
+    "COM3-functional.log": {
+      "rows": 1490,
+      "malformed": [],
+      "errors": [
+        "ERROR: WebSocket transport error"
+      ]
+    },
+    "COM7-functional.log": {
+      "rows": 1490,
+      "malformed": [],
+      "errors": []
+    },
+    "COM3-incidents.log": {
+      "rows": 49,
+      "malformed": [],
+      "errors": [
+        "ERROR: WebSocket application heartbeat expired",
+        "ERROR: ERROR: WebSocket application heartbeat expired",
+        "ERROR: WebSocket application heartbeat expired",
+        "ERROR: WebSocket application heartbeat expired",
+        "ERROR: WebSocket application heartbeat expired",
+        "ERROR: WebSocket application heartbeat expired",
+        "ERROR: WebSocket application heartbeat expired",
+        "ERROR: WebSocket application heartbeat expired",
+        "ERROR: WebSocket application heartbeat expired",
+        "ERROR: WebSocket application heartbeat expired"
+      ]
+    },
+    "COM3-wifi.log": {
+      "rows": 260,
+      "malformed": [],
+      "errors": []
+    },
+    "COM7-wifi.log": {
+      "rows": 260,
+      "malformed": [],
+      "errors": [
+        "ERROR: WebSocket application heartbeat expired"
+      ]
+    }
+  },
+  "final": {
+    "master": {
+      "ap": "Prestatir-test-C24144",
+      "discoveryReady": true,
+      "self": "E4:B3:23:C2:41:44",
+      "role": "leader",
+      "owner": "E4:B3:23:C2:41:44",
+      "groupId": 1,
+      "bootId": 2231690386,
+      "green": false,
+      "busy": false,
+      "series": {
+        "sessionId": 4,
+        "state": "finished",
+        "phase": "finished",
+        "remainingMs": 0,
+        "reloadMs": 5000,
+        "redMs": 5000,
+        "greenMs": 5000,
+        "repetitions": 2,
+        "repetition": 2,
+        "startAtMs": 71632,
+        "preparedConfirmed": false,
+        "uncertain": false
+      },
+      "members": [
+        {
+          "mac": "AC:EB:E6:4B:66:54",
+          "paired": true,
+          "reachable": true,
+          "clockReady": true
+        }
+      ],
+      "devices": [
+        {
+          "mac": "AC:EB:E6:4B:66:54",
+          "ageMs": 11,
+          "compatible": true,
+          "role": "follower"
+        }
+      ],
+      "droppedEvents": 0,
+      "operation": {
+        "requestId": 5,
+        "action": "series-start",
+        "sessionId": 4,
+        "startAtMs": 71632,
+        "running": false,
+        "scheduled": true,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          },
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    },
+    "follower": {
+      "ap": "Prestatir-test-4B6654",
+      "discoveryReady": true,
+      "self": "AC:EB:E6:4B:66:54",
+      "role": "follower",
+      "owner": "E4:B3:23:C2:41:44",
+      "groupId": 1,
+      "bootId": 317479471,
+      "green": false,
+      "busy": false,
+      "series": {
+        "sessionId": 4,
+        "state": "finished",
+        "phase": "finished",
+        "remainingMs": 0,
+        "reloadMs": 5000,
+        "redMs": 5000,
+        "greenMs": 5000,
+        "repetitions": 2,
+        "repetition": 2,
+        "startAtMs": 160772,
+        "preparedConfirmed": false,
+        "uncertain": false
+      },
+      "members": [],
+      "devices": [
+        {
+          "mac": "E4:B3:23:C2:41:44",
+          "ageMs": 5750,
+          "compatible": true,
+          "role": "leader"
+        }
+      ],
+      "droppedEvents": 0,
+      "operation": {
+        "requestId": 0,
+        "action": "create",
+        "sessionId": 0,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": []
+      }
+    }
+  }
+}

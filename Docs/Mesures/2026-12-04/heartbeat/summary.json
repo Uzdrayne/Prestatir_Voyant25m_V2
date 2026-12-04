@@ -1,0 +1,198 @@
+{
+  "analyzedAt": "2026-12-04T11:42:57.244Z",
+  "verdict": "Expected expiry and application-defined close reproduced. No unexpected disconnect observed in these controlled tests. Earlier individual errors remain unattributed.",
+  "firmwareOnBoardsSha256": "c22f49907e884cceca7b891aeffb489c0a4728ccdd9e14fa9b71e91ab94f91d8",
+  "probeResults": [
+    {
+      "label": "normal-close",
+      "code": 1000,
+      "reason": "normal-test",
+      "elapsedMs": 66.5396999999939
+    },
+    {
+      "label": "custom-4000-close",
+      "code": 4000,
+      "reason": "diagnostic-close",
+      "elapsedMs": 62.0396999999939
+    },
+    {
+      "label": "without-hello",
+      "code": 1008,
+      "reason": "heartbeat-timeout",
+      "elapsedMs": 5097.148700000005
+    },
+    {
+      "label": "hello-without-app-pings",
+      "code": 1008,
+      "reason": "heartbeat-timeout",
+      "elapsedMs": 10064.72159999999
+    },
+    {
+      "label": "stable-node",
+      "pongs": 52,
+      "minRttMs": 7.253899999999703,
+      "maxRttMs": 80.34879999999248,
+      "lastState": {
+        "ap": "Prestatir-test-C24144",
+        "discoveryReady": true,
+        "self": "E4:B3:23:C2:41:44",
+        "role": "leader",
+        "owner": "E4:B3:23:C2:41:44",
+        "groupId": 1,
+        "bootId": 2231690386,
+        "green": false,
+        "busy": false,
+        "series": {
+          "sessionId": 4,
+          "state": "finished",
+          "phase": "finished",
+          "remainingMs": 0,
+          "reloadMs": 5000,
+          "redMs": 5000,
+          "greenMs": 5000,
+          "repetitions": 2,
+          "repetition": 2,
+          "startAtMs": 71632,
+          "preparedConfirmed": false,
+          "uncertain": false
+        },
+        "members": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "paired": true,
+            "reachable": true,
+            "clockReady": true
+          }
+        ],
+        "devices": [
+          {
+            "mac": "AC:EB:E6:4B:66:54",
+            "ageMs": 83,
+            "compatible": true,
+            "role": "follower"
+          }
+        ],
+        "droppedEvents": 0,
+        "operation": {
+          "requestId": 5,
+          "action": "series-start",
+          "sessionId": 4,
+          "startAtMs": 71632,
+          "running": false,
+          "scheduled": true,
+          "rollbackAttempted": false,
+          "rollingBack": false,
+          "rollbackComplete": false,
+          "result": "ok",
+          "targets": [
+            {
+              "mac": "E4:B3:23:C2:41:44",
+              "confirmation": "confirmed",
+              "result": "ok"
+            },
+            {
+              "mac": "AC:EB:E6:4B:66:54",
+              "confirmation": "confirmed",
+              "result": "ok"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "serialCorrelations": [
+    {
+      "label": "custom-4000-close",
+      "serial": {
+        "at": "2026-12-04T12:34:23.6051393+01:00",
+        "message": "ERROR: WebSocket transport error"
+      },
+      "clientClose": {
+        "at": "2026-12-04T11:34:23.590Z",
+        "code": 4000,
+        "reason": "diagnostic-close"
+      },
+      "hostDeltaMs": -15
+    },
+    {
+      "label": "without-hello",
+      "serial": {
+        "at": "2026-12-04T12:34:29.6779865+01:00",
+        "message": "ERROR: WebSocket application heartbeat expired"
+      },
+      "clientClose": {
+        "at": "2026-12-04T11:34:29.694Z",
+        "code": 1008,
+        "reason": "heartbeat-timeout"
+      },
+      "hostDeltaMs": 17
+    },
+    {
+      "label": "hello-without-app-pings",
+      "serial": {
+        "at": "2026-12-04T12:34:40.7545000+01:00",
+        "message": "ERROR: WebSocket application heartbeat expired"
+      },
+      "clientClose": {
+        "at": "2026-12-04T11:34:40.770Z",
+        "code": 1008,
+        "reason": "heartbeat-timeout"
+      },
+      "hostDeltaMs": 16
+    }
+  ],
+  "browserBaseline": {
+    "startedAt": "2026-12-04T11:30:28.597Z",
+    "endedAt": "2026-12-04T11:36:11.116Z",
+    "sentPings": 114,
+    "pongs": 113,
+    "firstPing": "2026-12-04T11:30:29.441Z",
+    "lastPing": "2026-12-04T11:36:11.115Z",
+    "maxPingGapMs": 3039.699999988079,
+    "maxPongRttMs": 25.19999998807907,
+    "closures": [],
+    "transportErrors": [],
+    "visibilityChanges": [],
+    "note": "The snapshot was taken with the last ping still in flight; this is not evidence of a lost pong."
+  },
+  "pause": {
+    "requestedMs": 12000,
+    "serialError": {
+      "at": "2026-12-04T12:37:54.9896425+01:00",
+      "message": "ERROR: WebSocket application heartbeat expired"
+    },
+    "close": {
+      "at": "2026-12-04T11:37:57.696Z",
+      "ms": 1236426.200000003,
+      "event": "close",
+      "code": 1008,
+      "reason": "heartbeat-timeout"
+    },
+    "pongsOnIndependentClientDuringPause": 12,
+    "independentClientTotalPongs": 44,
+    "independentClientMaxPongGapMs": 1019.047599999998
+  },
+  "checks": {
+    "unchangedBootSessionRequest": true,
+    "noCommandSent": true,
+    "temporaryBrowserInstrumentationRemoved": true
+  },
+  "builds": {
+    "esp32-c3-devkitm-1": {
+      "sha256": "68f02cf2693d588789ccca39ed0e0276b20c43bdbe6e5c50b06544887bd5696c",
+      "bytes": 1036208,
+      "flashed": false
+    },
+    "esp32-c3-timing": {
+      "sha256": "e29793d813c269d962673670076dd3fdf07d784fe5f78214ebe7e578152b466f",
+      "bytes": 1036736,
+      "flashed": false
+    }
+  },
+  "limits": [
+    "New diagnostic logs compiled but not flashed or verified on hardware.",
+    "Debugger pause is not a real phone suspension.",
+    "The lifecycle-freeze attempt did not stop pings and is not counted as a suspension.",
+    "Serial wall-clock prefixes are PC read times, not ESP event timestamps."
+  ]
+}

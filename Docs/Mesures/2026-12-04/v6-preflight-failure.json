@@ -1,0 +1,171 @@
+[
+  {
+    "at": "2026-12-04T09:04:19.602Z",
+    "event": "initial",
+    "status": {
+      "ap": "Prestatir-test-4B6654",
+      "discoveryReady": true,
+      "self": "AC:EB:E6:4B:66:54",
+      "role": "leader",
+      "owner": "AC:EB:E6:4B:66:54",
+      "groupId": 1,
+      "bootId": 2191022073,
+      "green": false,
+      "busy": false,
+      "series": {
+        "sessionId": 0,
+        "state": "idle",
+        "phase": "idle",
+        "remainingMs": 0,
+        "reloadMs": 60000,
+        "redMs": 7000,
+        "greenMs": 10000,
+        "repetitions": 1,
+        "repetition": 0,
+        "startAtMs": 0,
+        "preparedConfirmed": false,
+        "uncertain": false
+      },
+      "members": [],
+      "devices": [
+        {
+          "mac": "E4:B3:23:C2:41:44",
+          "ageMs": 244,
+          "compatible": true,
+          "role": "free"
+        }
+      ],
+      "droppedEvents": 0,
+      "operation": {
+        "requestId": 1,
+        "action": "create",
+        "sessionId": 0,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": []
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:04:19.616Z",
+    "event": "command",
+    "action": "pair",
+    "durationMs": 13.1188,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 2191022073,
+      "seq": 1,
+      "requestId": 2,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 2,
+        "action": "pair",
+        "sessionId": 0,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": [
+          {
+            "mac": "E4:B3:23:C2:41:44",
+            "confirmation": "confirmed",
+            "result": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:04:19.623Z",
+    "event": "command",
+    "action": "series-prepare",
+    "durationMs": 6.667099999999991,
+    "observedScheduled": false,
+    "result": {
+      "v": 1,
+      "type": "command",
+      "bootId": 2191022073,
+      "seq": 2,
+      "requestId": 3,
+      "phase": "completed",
+      "error": "none",
+      "operation": {
+        "requestId": 3,
+        "action": "series-prepare",
+        "sessionId": 3,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "unavailable",
+        "targets": []
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T09:04:19.624Z",
+    "event": "failure",
+    "message": "AssertionError [ERR_ASSERTION]: {\"v\":1,\"type\":\"command\",\"bootId\":2191022073,\"seq\":2,\"requestId\":3,\"phase\":\"completed\",\"error\":\"none\",\"operation\":{\"requestId\":3,\"action\":\"series-prepare\",\"sessionId\":3,\"startAtMs\":0,\"running\":false,\"scheduled\":false,\"rollbackAttempted\":false,\"rollingBack\":false,\"rollbackComplete\":false,\"result\":\"unavailable\",\"targets\":[]}}\n+ actual - expected\n\n+ 'unavailable'\n- 'ok'\n\n    at command (C:\\Users\\robin\\.copilot\\session-state\\5e9ab7db-67c2-4227-be00-e84118b66308\\files\\exercise-v6.cjs:69:12)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async run (C:\\Users\\robin\\.copilot\\session-state\\5e9ab7db-67c2-4227-be00-e84118b66308\\files\\exercise-v6.cjs:91:5)",
+    "status": {
+      "ap": "Prestatir-test-4B6654",
+      "discoveryReady": true,
+      "self": "AC:EB:E6:4B:66:54",
+      "role": "leader",
+      "owner": "AC:EB:E6:4B:66:54",
+      "groupId": 1,
+      "bootId": 2191022073,
+      "green": false,
+      "busy": false,
+      "series": {
+        "sessionId": 0,
+        "state": "idle",
+        "phase": "idle",
+        "remainingMs": 0,
+        "reloadMs": 60000,
+        "redMs": 7000,
+        "greenMs": 10000,
+        "repetitions": 1,
+        "repetition": 0,
+        "startAtMs": 0,
+        "preparedConfirmed": false,
+        "uncertain": false
+      },
+      "members": [],
+      "devices": [
+        {
+          "mac": "E4:B3:23:C2:41:44",
+          "ageMs": 244,
+          "compatible": true,
+          "role": "free"
+        }
+      ],
+      "droppedEvents": 0,
+      "operation": {
+        "requestId": 1,
+        "action": "create",
+        "sessionId": 0,
+        "startAtMs": 0,
+        "running": false,
+        "scheduled": false,
+        "rollbackAttempted": false,
+        "rollingBack": false,
+        "rollbackComplete": false,
+        "result": "ok",
+        "targets": []
+      }
+    }
+  }
+]

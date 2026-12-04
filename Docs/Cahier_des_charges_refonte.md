@@ -1,6 +1,6 @@
 # Cahier des charges : refonte du voyant 25 m
 
-Version de travail du 2 décembre 2026. ESP-NOW est retenu pour poursuivre la refonte ; sa fiabilité et la précision de synchronisation restent à valider sur le matériel.
+Version de travail mise à jour le 4 décembre 2026. ESP-NOW est retenu pour poursuivre la refonte ; sa fiabilité et la précision de synchronisation restent à valider sur le matériel.
 
 ## 1. Objectif
 
@@ -92,6 +92,18 @@ Une confirmation de préparation ne peut pas garantir un départ absolument simu
 
 Un voyant isolé ne peut pas recevoir un Stop. Aucun message de l'interface ne doit laisser croire que tous les voyants ont été arrêtés tant que ce n'est pas confirmé. Le système radio et l'affichage de ses états ne remplacent pas les consignes et procédures de sécurité du stand.
 
+### 3.7 Batterie et protection locale
+
+- LiPo 1S, 4,2 V maximum ; mesure ADC GPIO 3 via un diviseur par deux, comme le firmware de référence.
+- Afficher la tension et un pourcentage **estimé**, obtenu par courbe non linéaire à calibrer sur la cellule réelle, pas par conversion linéaire ni comme une autonomie garantie.
+- Diffuser ces informations dans les annonces ESP-NOW pour les voyants associés et ceux à proximité, y compris occupés ; les présenter dans l'interface web avec état inconnu/non mesuré/périmé explicite.
+- Sous 3,5 V filtrés pendant cinq secondes, arrêter uniquement le voyant faible, avertir par trois clignotements rouges puis entrer en sommeil profond. Les autres poursuivent leur calendrier, même si le maître s'éteint ; aucune relance automatique.
+- Pendant l'avertissement non bloquant, tenter d'annoncer l'incident ; ne pas garantir la livraison du message ni prétendre que le groupe est arrêté. Si le maître s'éteint, son interface devient inaccessible.
+- Sur les cartes USB sans batterie, désactiver explicitement la mesure et la protection ; ne pas assimiler une entrée ADC non raccordée à une batterie vide ni à une absence détectée automatiquement.
+- Le sommeil profond ne remplace pas une coupure/protection électrique de LiPo. Vérifier la chaîne de mesure, le seuil, les LED et la consommation résiduelle avant utilisation.
+
+Ces fonctions sont implémentées dans les sources v7 et testées logiciellement ; elles ne sont pas encore flashées ni validées sur batterie. Voir la [procédure](../README.md#batterie-lipo-1s).
+
 ## 4. Interface et réutilisation
 
 L'interface web doit rester utilisable sur un petit écran et proposer au minimum :
@@ -127,7 +139,7 @@ Téléphone -- Wi-Fi et navigateur --> voyant maître
 - Éviter la dérive cumulative des phases : calculer et vérifier les échéances sur la durée totale de la série, plutôt que supposer qu'un départ synchronisé suffit.
 - Séparer les responsabilités : matériel LED, moteur de série, gestion du groupe et de la synchronisation, transport radio, interface web et stockage des réglages.
 
-Le contrôleur portable dans `src/Group/` gère un groupe temporaire de cinq voyants, l'identification, la préparation, le départ programmé, Passer et Stop avec confirmations applicatives. Le protocole est actuellement en version 5 ; les versions précédentes sont incompatibles. Ces fonctions logicielles ne garantissent pas encore la simultanéité physique. Les demandes de libération et la phase rouge de libération restent à réaliser ; aucun essai lumineux des nouvelles commandes n'a été effectué sur matériel.
+Le contrôleur portable dans `src/Group/` gère un groupe temporaire de cinq voyants, l'identification, la préparation, le départ programmé, Passer et Stop avec confirmations applicatives. Les sources utilisent maintenant le protocole v7 (télémétrie batterie) ; les annonces v3 à v6 sont visibles mais incompatibles. Ces fonctions logicielles ne garantissent pas encore la simultanéité physique. Les demandes de libération et la phase rouge de libération restent à réaliser ; les commandes v6 et la récupération ont été essayées sur deux cartes avec observation visuelle des LED, sans mesure instrumentée des 100 ms. La télémétrie/protection batterie v7 reste à flasher et à valider électriquement.
 
 Les points d'accès et le transport retenu doivent être compatibles en pratique, notamment sur le canal radio. La disponibilité d'un voyant occupé via son propre point d'accès, la portée, la charge de deux groupes, les limites de pairs et les accusés de réception doivent être vérifiés sur la version réellement utilisée par PlatformIO et sur les PCB existants. Un premier [outil de mesure](../experiments/transport_probe/README.md) compare ESP-NOW et TCP brut ; il ne valide pas encore l'interface web, l'association ou la synchronisation physique.
 
@@ -175,7 +187,7 @@ Pour la synchronisation, privilégier une mesure simultanée des sorties LED, pa
 - Seuils et délais de détection d'une liaison perdue, de préparation, de lancement et de confirmation des commandes.
 - Gestion de deux maîtres demandant presque simultanément le même voyant, et information présentée à chacun.
 - Validation sur matériel du comportement si Passer ou Stop est accepté puis que la liaison se coupe avant confirmation, notamment le délai et la précision d'une nouvelle tentative.
-- Procédure opérateur si un voyant ne revient pas ou redémarre avant la confirmation du Stop ; dans le prototype, une nouvelle préparation reste bloquée.
+- Validation en conditions réelles de la procédure opérateur après un Stop non confirmé : le prototype propose une récupération explicite du groupe après vérification des voyants, réappairage et confirmations d'arrêt, sans reprise automatique. Un membre absent ou pris par un autre groupe maintient le blocage ; voir le [parcours actuel](../README.md).
 - Durée maximale des séries à couvrir, nombre d'essais de recette et méthode de mesure permettant de vérifier les 100 ms.
-- Besoin éventuel de contrôle d'accès, de chiffrement, de mise à jour firmware et d'indicateur de batterie dans une version ultérieure.
+- Besoin éventuel de contrôle d'accès, de chiffrement et de mise à jour firmware dans une version ultérieure. La batterie fait désormais partie du périmètre actuel (§3.7) ; sa calibration et sa validation électrique restent ouvertes.
 - Avertissement visuel après une longue absence du téléphone : fonctionnalité reportée.

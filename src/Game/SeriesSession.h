@@ -18,6 +18,8 @@ public:
     bool schedule(uint32_t sessionId, uint32_t nowMs, uint32_t localStartMs);
     bool cancel(uint32_t sessionId, uint32_t nowMs);
     bool skipReload(uint32_t sessionId, uint32_t nowMs);
+    bool scheduleSkipReload(uint32_t sessionId, uint32_t nowMs, uint32_t atMs);
+    bool scheduleStop(uint32_t sessionId, uint32_t nowMs, uint32_t atMs);
     bool stop(uint32_t sessionId, uint32_t nowMs);
     bool reset(uint32_t sessionId, uint32_t nowMs);
     void update(uint32_t nowMs);
@@ -28,6 +30,7 @@ public:
     const SeriesEngine& engine() const { return engine_; }
 
 private:
+    enum class PendingAction : uint8_t { None, SkipReload, Stop };
     bool matches(uint32_t sessionId) const;
     void clear();
 
@@ -36,6 +39,8 @@ private:
     SeriesSessionState state_ = SeriesSessionState::Idle;
     uint32_t sessionId_ = 0;
     uint32_t localStartMs_ = 0;
+    PendingAction pendingAction_ = PendingAction::None;
+    uint32_t pendingAtMs_ = 0;
 };
 
 const char* seriesSessionStateName(SeriesSessionState state);

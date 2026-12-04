@@ -1,0 +1,118 @@
+{
+  "analyzedAt": "2026-12-04T12:07:42.157Z",
+  "firmwareSha256": "09d574bd4d3441096ccb34653b4e96c01db2eaf53a7dd39bfe9519a8e7f3a89d",
+  "uploads": {
+    "COM3": "data hash verified by esptool",
+    "COM7": "data hash verified by esptool"
+  },
+  "recordedRequestIds": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "recoveries": [
+    {
+      "requestId": 6,
+      "sessionId": 3,
+      "phaseAfter": "idle",
+      "msBeforeNextManualPreparation": 27634
+    },
+    {
+      "requestId": 9,
+      "sessionId": 7,
+      "phaseAfter": "finished",
+      "msBeforeNextManualPreparation": 37119
+    },
+    {
+      "requestId": 12,
+      "sessionId": 10,
+      "phaseAfter": "finished",
+      "msBeforeNextManualPreparation": 28463
+    }
+  ],
+  "radioRecoveries": [
+    {
+      "pairSequence": 112,
+      "stopSequence": 113,
+      "targetBoot": 3172296494,
+      "sessionId": 3,
+      "pairTransmissions": 1,
+      "pairTxToStopAckMs": 7
+    },
+    {
+      "pairSequence": 206,
+      "stopSequence": 207,
+      "targetBoot": 2491171222,
+      "sessionId": 7,
+      "pairTransmissions": 1,
+      "pairTxToStopAckMs": 8
+    },
+    {
+      "pairSequence": 312,
+      "stopSequence": 313,
+      "targetBoot": 1222573077,
+      "sessionId": 10,
+      "pairTransmissions": 1,
+      "pairTxToStopAckMs": 7
+    }
+  ],
+  "radioTrace": {
+    "lines": 943,
+    "droppedAtFirst": 102,
+    "droppedAtLast": 102
+  },
+  "preparedWithoutAutomaticStartMs": 2556,
+  "controlledDiagnosticErrors": [
+    "2026-12-04T13:02:39.1728656+01:00|ERROR: WebSocket unregistered session expired: client=5 atMs=408970 silentMs=5000 timeoutMs=5000 journal=-1",
+    "2026-12-04T13:02:48.7807547+01:00|ERROR: WebSocket application heartbeat expired: client=6 atMs=419038 silentMs=10000 timeoutMs=10000 journal=5"
+  ],
+  "controlledDiagnosticWarnings": [
+    "2026-12-04T13:02:48.8734275+01:00|WARN: WebSocket peer close: client=7 atMs=419132 code=4000"
+  ],
+  "observerClosure": {
+    "at": "2026-12-04T12:03:02.580Z",
+    "monotonicMs": 279074.8185,
+    "event": "closed",
+    "code": 1000,
+    "reason": "test-complete",
+    "expected": true
+  },
+  "final": {
+    "masterBoot": 23346292,
+    "followerBoot": 1222573077,
+    "groupId": 1,
+    "sessionId": 13,
+    "stopRequestId": 15,
+    "state": "finished",
+    "uncertain": false
+  },
+  "localValidation": {
+    "webTests": 44,
+    "nativeSuites": [
+      "group (including five new recovery cases)",
+      "series",
+      "WebSocket journal"
+    ],
+    "firmwareBuilds": [
+      "esp32-c3-devkitm-1",
+      "esp32-c3-timing"
+    ]
+  },
+  "limits": [
+    "Software confirmations, not physical LED measurements.",
+    "The first green attempt recovered after natural finish; only the second proves interruption during green.",
+    "Lost ACKs, explicit refusals and a second reboot during recovery were tested natively, not injected precisely on radio hardware.",
+    "Hardware tested with two boards only; the native success case also includes an unchanged third member.",
+    "Earlier historical heartbeat errors remain individually unattributed."
+  ]
+}

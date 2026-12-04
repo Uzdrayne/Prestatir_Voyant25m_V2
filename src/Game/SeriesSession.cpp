@@ -63,6 +63,12 @@ bool SeriesSession::cancel(uint32_t sessionId, uint32_t nowMs) {
         clear();
         return true;
     }
+    // Une série terminée reste affichée en rouge : l'annuler la ramène à l'attente.
+    if (state_ == SeriesSessionState::Finished) {
+        if (!engine_.reset()) return false;
+        clear();
+        return true;
+    }
     // A started series stays cancellable during reload, before any light shows.
     const bool cancellable = state_ == SeriesSessionState::Scheduled
         || (state_ == SeriesSessionState::Running
@@ -83,11 +89,39 @@ bool SeriesSession::skipReload(uint32_t sessionId, uint32_t nowMs) {
     return skipped;
 }
 
-bool SeriesSession::stop(uint32_t sessionId, uint32_t nowMs) {
+bool SeriesSession::scheduleSkipReload(uint32_t sessionId, uint32_t nowMs, uint32_t atMs) {
     update(nowMs);
+    const uint32_t leadMs = atMs - nowMs;
+    if (!matches(sessionId) || leadMs == 0 || leadMs > INT32_MAX) return false;
+    if (pendingAction_ != PendingAction::None) {
+        return pendingAction_ == PendingAction::SkipReload && pendingAtMs_ == atMs;
+    }
+    if (state_ != SeriesSessionState::Running || engine_.state() != SeriesState::Reloading
+        || leadMs >= engine_.remainingMs(nowMs)) return false;
+    pendingAction_ = PendingAction::SkipReload;
+    pendingAtMs_ = atMs;
+    return true;
+}
+
+bool SeriesSession::scheduleStop(uint32_t sessionId, uint32_t nowMs, uint32_t atMs) {
+    update(nowMs);
+    const uint32_t leadMs = atMs - nowMs;
+    if (!matches(sessionId) || leadMs == 0 || leadMs > INT32_MAX) return false;
+    if (pendingAction_ != PendingAction::None) {
+        return pendingAction_ == PendingAction::Stop && pendingAtMs_ == atMs;
+    }
+    if (state_ != SeriesSessionState::Scheduled && state_ != SeriesSessionState::Running) return false;
+    pendingAction_ = PendingAction::Stop;
+    pendingAtMs_ = atMs;
+    return true;
+}
+
+bool SeriesSession::stop(uint32_t sessionId, uint32_t nowMs) {
     if (!matches(sessionId)) {
         return false;
     }
+    pendingAction_ = PendingAction::None;
+    update(nowMs);
     if (state_ == SeriesSessionState::Finished) return true;
     if (!engine_.stop()) return false;
     update(nowMs);
@@ -107,6 +141,15 @@ void SeriesSession::update(uint32_t nowMs) {
     if (state_ != SeriesSessionState::Scheduled && state_ != SeriesSessionState::Running) {
         return;
     }
+    if (pendingAction_ != PendingAction::None && nowMs - pendingAtMs_ <= INT32_MAX) {
+        const PendingAction action = pendingAction_;
+        pendingAction_ = PendingAction::None;
+        if (action == PendingAction::SkipReload) {
+            engine_.skipReload(pendingAtMs_);
+        } else {
+            engine_.stop();
+        }
+    }
     engine_.update(nowMs);
     switch (engine_.state()) {
         case SeriesState::Scheduled:
@@ -119,6 +162,7 @@ void SeriesSession::update(uint32_t nowMs) {
             break;
         case SeriesState::Finished:
             state_ = SeriesSessionState::Finished;
+            pendingAction_ = PendingAction::None;
             break;
         case SeriesState::Idle:
             state_ = SeriesSessionState::Idle;
@@ -134,6 +178,8 @@ void SeriesSession::clear() {
     sessionId_ = 0;
     localStartMs_ = 0;
     state_ = SeriesSessionState::Idle;
+    pendingAction_ = PendingAction::None;
+    pendingAtMs_ = 0;
 }
 
 const char* seriesSessionStateName(SeriesSessionState state) {
