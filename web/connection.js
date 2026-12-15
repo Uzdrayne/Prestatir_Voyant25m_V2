@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const unsigned = value => Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
+  const stateTimeoutMs = 3000;
 
   class ControlConnection {
     constructor(url, callbacks) {
@@ -18,6 +19,7 @@
       this.ping = 0;
       this.lastPingMs = 0;
       this.lastPongMs = 0;
+      this.lastStateMs = 0;
       this.openedMs = 0;
       this.pendingSinceMs = 0;
       this.key = 'prestatir-control:' + new URL(url).host;
@@ -84,7 +86,7 @@
         this.openedMs = performance.now();
         const pending = this.pending;
         this.send({
-          v: 1, type: 'hello', client: this.record.client, seq: this.record.seq,
+          v: 1, type: 'hello', client: this.record.client, seq: this.record.seq, stateAck: true,
           pending: pending ? {bootId: pending.bootId, seq: pending.seq} : null
         });
       };
@@ -148,6 +150,7 @@
       if (frame.type === 'welcome') {
         if (!unsigned(frame.bootId) || this.boot !== null) throw new Error('invalid-welcome');
         this.boot = frame.bootId;
+        this.stateAck = frame.stateAck === true;
         this.lastPongMs = this.lastPingMs = performance.now();
         this.pendingSinceMs = performance.now();
         if (this.record.boot !== null && this.record.boot !== this.boot) {
@@ -167,11 +170,23 @@
             || !frame.status || frame.status.bootId !== this.boot) throw new Error('invalid-state');
         if (this.revision && ((frame.revision - this.revision) >>> 0) >= 0x80000000) return;
         if (frame.revision === this.revision) return;
+        const first = !this.ready;
+        const received = performance.now();
+        if (!first && received - this.lastStateMs >= stateTimeoutMs) {
+          this.lose('state-timeout');
+          return;
+        }
         this.revision = frame.revision;
+        this.lastStateMs = received;
         this.ready = true;
         this.callbacks.onState(frame.status);
+        if (!this.ready || (this.stateAck && !this.send({v: 1, type: 'state-ack', revision: frame.revision}))) return;
         this.retryMs = 500;
-        this.callbacks.onConnection('online');
+        if (first) this.callbacks.onConnection('online');
+      } else if (frame.type === 'settings-result') {
+        if (this.boot === null || frame.bootId !== this.boot || !unsigned(frame.seq) || !frame.seq
+            || typeof frame.error !== 'string') throw new Error('invalid-settings-result');
+        this.callbacks.onSettingsResult(frame);
       } else if (frame.type === 'pong') {
         if (frame.bootId !== this.boot || !unsigned(frame.id)) throw new Error('invalid-pong');
         if (frame.id === this.ping) this.lastPongMs = performance.now();
@@ -230,7 +245,7 @@
       this.callbacks.onConnection('online');
     }
 
-    // Réglages locaux : sans numéro de commande, le résultat se lit dans l'état publié.
+    // Les sauvegardes ont leur propre séquence, indépendante du journal des commandes.
     sendSettings(fields) {
       if (!this.ready || !this.socket || this.socket.readyState !== WebSocket.OPEN) {
         throw new Error('not-ready');
@@ -244,7 +259,9 @@
       if (!this.started) return;
       const now = performance.now();
       if (this.socket) {
-        if ((!this.ready && now - this.openedMs >= 5000) || (this.boot !== null && now - this.lastPongMs >= 9000)) {
+        if (this.ready && now - this.lastStateMs >= stateTimeoutMs) {
+          this.lose('state-timeout');
+        } else if ((!this.ready && now - this.openedMs >= 5000) || (this.boot !== null && now - this.lastPongMs >= 9000)) {
           this.lose('heartbeat-timeout');
         } else if (this.boot !== null && this.socket.readyState === WebSocket.OPEN && now - this.lastPingMs >= 3000) {
           this.lastPingMs = now;

@@ -24,6 +24,8 @@ public:
     struct SettingsRequest {
         enum class Mode : uint8_t { Preview, PreviewEnd, Save };
         Mode mode = Mode::Preview;
+        uint32_t client = 0;
+        uint32_t sequence = 0;
         bool previewRed = false;    // couleurs allumées par l'aperçu
         bool previewGreen = false;
         DeviceSettings settings;
@@ -34,13 +36,20 @@ public:
     void setSettings(const DeviceSettings& settings, uint32_t revision, bool saveFailed);
     bool takeCommand(Command& command) { return xQueueReceive(commands_, &command, 0) == pdTRUE; }
     bool takeSettings(SettingsRequest& request);
+    void sendSettingsResult(const SettingsRequest& request, const char* error);
     void update();
 
 private:
+    struct MemberSnapshot {
+        MacAddress mac;
+        uint32_t boot = 0;
+        bool used = false;
+        bool paired = false;
+    };
     struct Snapshot {
         GroupPeer devices[GroupController::maxPeers]{};
         bool batteryFresh[GroupController::maxPeers]{};
-        GroupMember members[GroupController::maxMembers - 1]{};
+        MemberSnapshot members[GroupController::maxMembers - 1]{};
         bool reachable[GroupController::maxMembers - 1]{};
         bool clockReady[GroupController::maxMembers - 1]{};
         GroupOperation operation;
@@ -72,6 +81,9 @@ private:
     static constexpr size_t maxQueuedFrames = 8;
     enum class EventType : uint8_t { Connect, Disconnect, Data };
     struct SocketEvent {
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+        uint32_t receivedMs = 0;
+#endif
         EventType type = EventType::Connect;
         uint32_t client = 0;
         uint32_t frame = 0;
@@ -82,8 +94,14 @@ private:
         uint8_t data[TextFrame::maxBytes]{};
     };
     struct Session {
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+        uint32_t receivedMs = 0;
+#endif
         uint32_t client = 0;
         uint32_t lastHeardMs = 0;
+        uint32_t awaitingRevision = 0;
+        bool stateAck = false;
+        bool statePending = false;
         int journal = -1;
         TextFrame frame;
         bool active = false;
@@ -101,8 +119,8 @@ private:
     void handleSettings(Session& session, JsonDocument& document);
     void detach(Session& session);
     void sendFrame(uint32_t client, const String& frame);
-    void sendState(uint32_t client = 0);
-    void sendReceipt(uint32_t client, const WebReceipt& receipt);
+    void flushStates();
+    void sendReceipt(uint32_t client, const WebReceipt& receipt, const Session* source = nullptr);
     void sendError(uint32_t client, const char* error, uint32_t sequence = 0);
 
     DNSServer dns_;

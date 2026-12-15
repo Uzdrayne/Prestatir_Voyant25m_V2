@@ -5,7 +5,10 @@
   const SAVE_TIMEOUT_MS = 6000;
   let draft = null;         // valeurs en cours de saisie
   let baseline = null;      // valeurs enregistrées sur le voyant
-  let saving = null;        // { revision, since } pendant un enregistrement
+  let saving = null;
+  let sequence = 0;
+  let saveError = '';
+  let draftRevision = null;
   let previewing = false;
 
   const ready = s => Boolean(s && s.discoveryReady);
@@ -51,6 +54,10 @@
 
   function render() {
     const s = api.status;
+    if (saving && (!s || saving.bootId !== s.bootId)) {
+      saving = null;
+      saveError = 'Connexion interrompue : vérifier les valeurs enregistrées avant de réessayer.';
+    }
     const ok = ready(s);
     const canEdit = editable(s);
     $('settings-fields').disabled = !canEdit || Boolean(saving);
@@ -64,7 +71,8 @@
     else if (!s.settings) notice.textContent = 'Ce voyant ne fournit pas ses réglages : mise à jour du firmware requise.';
     else if (['prepared', 'scheduled', 'running'].includes(s.series.state)) {
       notice.textContent = 'Réglages impossibles tant qu’une partie est préparée ou en cours.';
-    } else notice.hidden = true;
+    } else if (saveError) notice.textContent = saveError;
+    else notice.hidden = true;
 
     $('firmware-version').textContent = 'Firmware ' + (s && s.settings ? s.settings.firmware : '—');
     if (s && s.settings) {
@@ -77,18 +85,7 @@
         baseline = stored;
         if (!unsaved) draft = {...stored};
       }
-      if (saving && s.settings.revision !== saving.revision) {
-        if (s.settings.saveFailed) {
-          saving = null;
-          notice.hidden = false;
-          notice.textContent = 'Enregistrement impossible : la mémoire du voyant n’a pas confirmé l’écriture.';
-        } else {
-          saving = null;
-          stopPreview();
-          location.assign('/');
-          return;
-        }
-      }
+      if (!dirty()) draftRevision = s.settings.revision;
     }
     if (draft) {
       const input = $('name-input');
@@ -111,6 +108,7 @@
 
   function setDraft(change) {
     if (!draft) return;
+    saveError = '';
     draft = {...draft, ...change};
     render();
   }
@@ -128,22 +126,42 @@
   $('save-settings').addEventListener('click', () => {
     const s = api.status;
     if (!draft || !editable(s) || !dirty() || saving) return;
-    saving = {revision: s.settings.revision, since: Date.now()};
+    const request = {seq: ++sequence, bootId: s.bootId};
+    saving = request;
+    saveError = '';
     lit.red = lit.green = false;
     stopPreview();
-    if (!api.sendSettings({mode: 'save', name: draft.name.trim(), red: draft.red, green: draft.green})) {
+    if (!api.sendSettings({mode: 'save', seq: request.seq, revision: draftRevision,
+      name: draft.name.trim(), red: draft.red, green: draft.green})) {
       saving = null;
+      saveError = 'Envoi non confirmé : vérifier les réglages.';
     }
     render();
     setTimeout(() => {
-      if (saving && Date.now() - saving.since >= SAVE_TIMEOUT_MS) {
+      if (saving === request) {
         saving = null;
-        const notice = $('settings-notice');
-        notice.hidden = false;
-        notice.textContent = 'Aucune confirmation reçue : vérifier les valeurs avant de quitter.';
+        saveError = 'Aucune confirmation reçue : vérifier les valeurs avant de quitter.';
         render();
       }
-    }, SAVE_TIMEOUT_MS + 100);
+    }, SAVE_TIMEOUT_MS);
+  });
+  document.addEventListener('settings-result', ({detail}) => {
+    if (!saving || detail.seq !== saving.seq || detail.bootId !== saving.bootId) return;
+    saving = null;
+    if (detail.error === 'none') {
+      stopPreview();
+      location.assign('/');
+      return;
+    }
+    saveError = ({
+      storage: 'Enregistrement impossible : la mémoire du voyant n’a pas confirmé l’écriture.',
+      stale: 'Réglages modifiés ailleurs. Rechargez la page ou sauvegardez à nouveau pour les remplacer.',
+      busy: 'Un autre enregistrement est en cours. Réessayez après sa confirmation.',
+      follower: 'Ce voyant est piloté par le maître.',
+      'series-active': 'Réglages impossibles pendant une partie.'
+    })[detail.error] || 'Enregistrement refusé : vérifiez les réglages.';
+    if (api.status && api.status.settings) draftRevision = api.status.settings.revision;
+    render();
   });
   $('cancel-settings').addEventListener('click', () => {
     stopPreview();

@@ -7,6 +7,7 @@
   const recoveryDialog = $('recovery-confirmation');
   let timerBaseMs = 0;
   let timerReceivedAt = 0;
+  let timerStatus = null;
   let returningAfterPreparationCancel = false;
   let preparationCancelRequested = false;
   let lastKnown = null;
@@ -25,7 +26,7 @@
     return Boolean(status && status.discoveryReady && status.role === 'leader' && !status.busy
       && status.series && !status.series.uncertain && status.series.state === 'running'
       && status.series.phase === 'reloading' && membersReachable(status)
-      && status.series.remainingMs > 500 && status.members.every(member => member.clockReady)
+      && remainingMs() > 500 && status.members.every(member => member.clockReady)
       && api.canCommand('series-skip-reload'));
   }
   function stopReady(status) {
@@ -113,11 +114,13 @@
         return 'La partie n’est pas préparée.';
     }
   }
+  function remainingMs() {
+    return timerBaseMs - Math.max(0, performance.now() - timerReceivedAt);
+  }
   function timerText(status) {
     const series = status.series;
     if (series.uncertain || !['reloading', 'red', 'green'].includes(series.phase) || series.state !== 'running') return '';
-    const elapsed = Math.max(0, performance.now() - timerReceivedAt);
-    return countdown(timerBaseMs - elapsed);
+    return countdown(remainingMs());
   }
   function memberIssue(member) {
     return !member.paired ? 'non appairé'
@@ -424,8 +427,11 @@
       return;
     }
 
-    timerBaseMs = status.series.remainingMs;
-    timerReceivedAt = performance.now();
+    if (timerStatus !== status || timerBaseMs !== status.series.remainingMs) {
+      timerStatus = status;
+      timerBaseMs = status.series.remainingMs;
+      timerReceivedAt = performance.now();
+    }
     $('group-readiness').textContent = readinessText(status);
     $('game-timer').textContent = timerText(status);
     $('game-detail').textContent = phaseDescription(status.series);
@@ -489,6 +495,7 @@
   function updateTimer() {
     const status = api.status;
     if (status) {
+      $('skip-reload').disabled = !skipReady(status);
       $('game-timer').textContent = timerText(status);
       $('game-timer').setAttribute('data-digits', String($('game-timer').textContent.length));
     } else if (lastKnown) {

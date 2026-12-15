@@ -1,8 +1,23 @@
 # Suivi d'avancement et reprise du projet
 
-Dernière mise à jour : **4 décembre 2026**. Cette synthèse couvre les travaux et essais depuis le 2 décembre.
+Dernière mise à jour : **15 décembre 2026**. Cette synthèse couvre les travaux et essais depuis le 2 décembre.
 
-### Dernière étape : migration complète de l'interface web et réglages du voyant (non flashée)
+### Dernière étape : trois C3 et régulation WebSocket
+
+- [Recette à trois](REVUE_FIABILITE_2026-12-15.md#trois-c3-et-régulation-websocket) : COM3 maître, COM7 et COM13 membres, même profil `esp32-c3-clock-trial`. 20/20 formations du groupe, 40/40 cycles, retour libre vérifié. Un client lent ne bloque pas son voisin lors du test de rétention d'ACK.
+- À poursuivre : isoler les retards Wi-Fi (pic à 4 433 ms à l'appairage), tester la reconnexion en navigateur réel, puis mesurer les transitions optiques sur S3.
+
+### Étape précédente : diagnostic temporel v9 et acquisition rapide sur deux C3
+
+- [Résultats instrumentés](REVUE_FIABILITE_2026-12-15.md#diagnostic-des-refus-et-acquisition-rapide--15-décembre-2026) : référence 100/100 cycles ; variante 2, 94/95 et qualification médiane 347 ms, p95 528 ms sur 20 appairages. Les deux C3 sont libres et flashés en `esp32-c3-clock-trial`, batterie désactivée. Aucun changement de cadence activé sur le S3.
+- Refus reproduits : incertitude de 9 ms et trois RTT hors limite dans deux essais distincts. Pic de 1 803 ms côté PC pour 504 ms internes. Comparer ensuite la livraison WebSocket à un et deux clients, puis mesurer sur S3 et instrumenter les LED.
+
+### Étape précédente : premier lot de fiabilité v9 et essais sur deux C3
+
+- [Revue et suivi des corrections](REVUE_FIABILITE_2026-12-15.md#suivi-du-premier-lot) : horodatage après réception radio, recyclage limité des tables, reçu privé des sauvegardes, enregistrement NVS unique, surveillance de fraîcheur web, bouton Passer et allègement des états.
+- Validé sur PC : 6 suites C++, 80 tests Node, 3 tests du générateur et 4 builds PlatformIO. [Recette v9 sur COM3 et COM7](REVUE_FIABILITE_2026-12-15.md#recette-complémentaire-sur-deux-c3--15-décembre-2026) : deux C3 flashés en diagnostic, 50 cycles complets sur 52 tentés, un repli de Stop confirmé et une préparation refusée. Les deux voyants sont libres en fin de recette. Avant de modifier les délais, isoler les pertes de qualification et les pics WebSocket. La précision optique et le S3 restent à valider.
+
+### Étape précédente : migration complète de l'interface web et réglages du voyant (non flashée)
 
 - **Interface refaite** d'après les maquettes de `web/new_web_migration/` : Groupe (synchronisation, voyant perdu), Jeu (rechargement, rouge, vert, terminé, liaison perdue, arrêt non confirmé), Réglages. Disciplines, préparation, confirmations et mode « voyant piloté » reprennent le même style (maquettes absentes, à valider). Police Barlow Condensed embarquée (`web/fonts/`, mise en cache longue ; licence OFL dans `Docs/OFL_BarlowCondensed.txt`). L'ancienne interface est archivée dans `legacy/web_v7/`. La page orpheline `test.html` (test du vert, déjà non fonctionnelle) n'est plus embarquée.
 - Règles d'affichage conservées : « N / M voyants synchronisés » ne compte que les voyants appairés, joignables et à horloge qualifiée ; pas de compte à rebours en cas d'état incertain ou de liaison perdue (dernier état connu et âge seulement) ; Stop reste accessible pendant le rechargement. Le compte à rebours du téléphone reste une extrapolation : les LED font foi.

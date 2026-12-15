@@ -208,6 +208,9 @@ void GroupController::update(uint32_t nowMs) {
     for (auto& member : members_) {
         if (member.clockSequence != 0
             && nowMs - member.clockSentMs >= clockExchangeTimeoutMs) {
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+            ++probes_.timeouts;
+#endif
             member.clockSequence = 0;
         }
     }
@@ -276,6 +279,25 @@ void GroupController::update(uint32_t nowMs) {
     }
     seriesSession_.update(nowMs);
     if (!operation_.running) retryPendingSeriesStops(nowMs);
+}
+
+bool GroupController::canForgetPeer(const MacAddress& mac) const {
+    if (mac == broadcast || mac == owner_) return false;
+    for (const auto& peer : peers_) {
+        if (peer.active && peer.mac == mac) return false;
+    }
+    for (const auto& member : members_) {
+        if (member.used && member.mac == mac) return false;
+    }
+    for (const auto& stop : pendingSeriesStops_) {
+        if (stop.used && stop.mac == mac) return false;
+    }
+    if (operation_.running) {
+        for (size_t i = 0; i < operation_.count; ++i) {
+            if (operation_.targets[i].mac == mac) return false;
+        }
+    }
+    return true;
 }
 
 bool GroupController::memberReachable(const GroupMember& member, uint32_t nowMs) const {
@@ -427,6 +449,30 @@ void GroupController::execute(Action action, const MacAddress& target, uint32_t 
     finishOperation(nowMs);
 }
 
+bool GroupController::qualifyMember(const GroupMember& member, uint32_t nowMs, ClockQuality& quality) {
+    ClockDiagnostics* diagnostics = nullptr;
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    ClockDiagnostics sampleStats;
+    diagnostics = &sampleStats;
+    operation_.probes = probes_;
+#endif
+    const char* reason = nullptr;
+    if (!member.paired) reason = "unpaired";
+    else if (!memberReachable(member, nowMs)) reason = "unreachable";
+    else if (operation_.action != Action::SeriesStop && !memberPowerReady(member)) reason = "power";
+    else if (!member.clockSync.quality(nowMs, clockReadinessMaxAgeMs, clockReadinessMaxRoundTripMs,
+                                       clockReadinessMaxUncertaintyMs, quality, diagnostics)) {
+        reason = diagnostics && diagnostics->usable >= 3 ? "uncertainty" : "samples";
+    }
+    if (!reason) return true;
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    operation_.refusedMember = member.mac;
+    operation_.refusal = reason;
+    operation_.clockDiagnostics = sampleStats;
+#endif
+    return false;
+}
+
 void GroupController::prepareSeries(uint32_t sessionId, const SeriesConfig& config,
                                     uint32_t requestId, uint32_t nowMs) {
     operation_ = GroupOperation{};
@@ -448,10 +494,7 @@ void GroupController::prepareSeries(uint32_t sessionId, const SeriesConfig& conf
     }
     for (const auto& member : members_) {
         ClockQuality quality{};
-        if (member.used && (!member.paired || !memberReachable(member, nowMs) || !memberPowerReady(member)
-            || !clockQuality(member.mac, nowMs, clockReadinessMaxAgeMs,
-                             clockReadinessMaxRoundTripMs,
-                             clockReadinessMaxUncertaintyMs, quality))) {
+        if (member.used && !qualifyMember(member, nowMs, quality)) {
             operation_.result = Result::Unavailable;
             return;
         }
@@ -521,11 +564,7 @@ bool GroupController::scheduleSeriesAction(uint32_t nowMs) {
     ClockQuality qualities[maxMembers - 1]{};
     for (size_t i = 0; i < maxMembers - 1; ++i) {
         const auto& member = members_[i];
-        if (member.used && (!member.paired || !memberReachable(member, nowMs)
-            || (operation_.action != Action::SeriesStop && !memberPowerReady(member))
-            || !clockQuality(member.mac, nowMs, clockReadinessMaxAgeMs,
-                             clockReadinessMaxRoundTripMs,
-                             clockReadinessMaxUncertaintyMs, qualities[i]))) {
+        if (member.used && !qualifyMember(member, nowMs, qualities[i])) {
             operation_.result = Result::Unavailable;
             return false;
         }
@@ -770,25 +809,23 @@ void GroupController::recoverSeries(uint32_t requestId, uint32_t nowMs) {
         }
         member.clockSync = ClockSyncEstimator{};
         member.clockSequence = 0;
+        member.initialProbes = 0;
     }
     operation_.running = true;
     sendOperation(nowMs);
     finishOperation(nowMs);
 }
 
-bool GroupController::synchronizeClocks(uint32_t nowMs) {
+bool GroupController::synchronizeClocks(uint32_t nowMs, ClockPoll poll) {
     if (role_ != Role::Leader || seriesUncertain_
         || (clockSyncStarted_ && nowMs - lastClockSyncMs_ < clockSyncMinIntervalMs)) {
         return false;
     }
-    if (operation_.running) {
-        if (!operation_.scheduled || operation_.rollingBack) return false;
-        // A newer clock sequence must not invalidate an action still awaiting retry.
-        for (size_t i = 0; i < operation_.count; ++i) {
-           if (operation_.targets[i].confirmation != Confirmation::Confirmed) return false;
-        }
+    // A newer clock sequence must not invalidate an action still awaiting retry.
+    bool blocked = operation_.running && (!operation_.scheduled || operation_.rollingBack);
+    for (size_t i = 0; operation_.running && !blocked && i < operation_.count; ++i) {
+        blocked = operation_.targets[i].confirmation != Confirmation::Confirmed;
     }
-
     size_t attempted = 0;
     bool allSent = true;
     for (auto& member : members_) {
@@ -803,6 +840,16 @@ bool GroupController::synchronizeClocks(uint32_t nowMs) {
             allSent = false;
             continue;
         }
+        // Only actual attempts consume a slot; recheck a blocked probe after the command ACK.
+        // Fill the five-sample window quickly, then leave slack before the 2 s age limit.
+        const uint32_t interval = member.initialProbes < ClockSyncEstimator::sampleCapacity ? 150 : 450;
+        if (poll == ClockPoll::Acquisition && member.initialProbes && nowMs - member.clockSentMs < interval) continue;
+        if (blocked) {
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+            ++probes_.blocked;
+#endif
+            return false;
+        }
 
         GroupMessage request;
         request.type = MessageType::ClockSyncRequest;
@@ -813,8 +860,12 @@ bool GroupController::synchronizeClocks(uint32_t nowMs) {
         request.clockT1Ms = nowMs;
         member.clockSequence = request.sequence;
         member.clockSentMs = nowMs;
+        if (member.initialProbes < ClockSyncEstimator::sampleCapacity) ++member.initialProbes;
         ++attempted;
         if (!transmit(member.mac, request)) {
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+            ++probes_.sendFailures;
+#endif
             member.clockSequence = 0;
             allSent = false;
         }
@@ -1234,6 +1285,10 @@ Result GroupController::applyRequest(const MacAddress& source, const GroupMessag
         owner_ = source;
         leaderBoot_ = message.boot;
         group_ = message.group;
+#ifdef PRESTATIR_CLOCK_TRIAL
+        // Publish the new role promptly instead of waiting up to one announcement period.
+        lastAnnouncementMs_ = nowMs - 1000;
+#endif
         lastLeaderMs_ = nowMs;
         return Result::Ok;
     }
@@ -1423,18 +1478,33 @@ void GroupController::receive(const MacAddress& source, const GroupMessage& mess
         }
     }
     if (!receipt) {
+        // Only displace an old sequence barrier for a recently observed sender.
+        const auto* peer = findPeer(source);
+        const bool observed = peer && peer->compatible && peer->boot == message.boot
+            && nowMs - peer->lastSeenMs < peerExpiryMs
+            && (message.type != MessageType::Pair
+                || (peer->role == Role::Leader && peer->group == message.group && peer->owner == source));
+        uint32_t oldestAge = leaseMs;
         for (auto& candidate : receipts_) {
             if (!candidate.used) {
                 receipt = &candidate;
-                *receipt = Receipt{};
-                receipt->used = true;
-                receipt->mac = source;
                 break;
             }
+            const uint32_t age = nowMs - candidate.touchedMs;
+            if (observed && age >= oldestAge && canForgetPeer(candidate.mac)) {
+                receipt = &candidate;
+                oldestAge = age;
+            }
+        }
+        if (receipt) {
+            *receipt = Receipt{};
+            receipt->used = true;
+            receipt->mac = source;
         }
     }
     Result result = Result::Full;
     if (receipt) {
+        receipt->touchedMs = nowMs;
         if (receipt->boot == message.boot && receipt->sequence == message.sequence) {
             result = receipt->result;
             if (result == Result::Ok && message.type != MessageType::Release

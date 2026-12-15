@@ -54,14 +54,25 @@ bool ClockSyncEstimator::addSample(uint32_t masterSend, uint32_t peerReceive,
 
 bool ClockSyncEstimator::quality(uint32_t nowMs, uint32_t maxAgeMs,
                                  uint32_t maxRoundTripMs, uint32_t maxUncertaintyMs,
-                                 ClockQuality& result) const {
+                                 ClockQuality& result, ClockDiagnostics* diagnostics) const {
+    if (diagnostics) *diagnostics = ClockDiagnostics{};
     Sample usable[sampleCapacity]{};
     size_t usableCount = 0;
     Sample best{};
     bool hasBest = false;
     for (const auto& sample : samples_) {
-        if (!sample.valid || nowMs - sample.measuredAtMs > maxAgeMs
-            || sample.estimate.roundTripMs > maxRoundTripMs) {
+        if (!sample.valid) continue;
+        const uint32_t age = nowMs - sample.measuredAtMs;
+        if (diagnostics && age < diagnostics->newestAgeMs) diagnostics->newestAgeMs = age;
+        if (age > maxAgeMs) {
+            if (diagnostics) ++diagnostics->expired;
+            continue;
+        }
+        if (diagnostics && sample.estimate.roundTripMs > diagnostics->worstRecentRttMs) {
+            diagnostics->worstRecentRttMs = sample.estimate.roundTripMs;
+        }
+        if (sample.estimate.roundTripMs > maxRoundTripMs) {
+            if (diagnostics) ++diagnostics->slow;
             continue;
         }
         usable[usableCount++] = sample;
@@ -70,6 +81,7 @@ bool ClockSyncEstimator::quality(uint32_t nowMs, uint32_t maxAgeMs,
             hasBest = true;
         }
     }
+    if (diagnostics) diagnostics->usable = static_cast<uint8_t>(usableCount);
     if (usableCount < 3) {
         return false;
     }
@@ -97,6 +109,8 @@ bool ClockSyncEstimator::quality(uint32_t nowMs, uint32_t maxAgeMs,
     }
 
     const uint64_t uncertainty = maxDeviation + (best.estimate.roundTripMs + 1u) / 2u;
+    if (diagnostics) diagnostics->uncertaintyMs = uncertainty > UINT32_MAX
+        ? UINT32_MAX : static_cast<uint32_t>(uncertainty);
     if (uncertainty > maxUncertaintyMs) {
         return false;
     }

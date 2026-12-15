@@ -118,7 +118,24 @@ bool Discovery::send(const MacAddress& target, const GroupMessage& message) {
         memcpy(peer.peer_addr, target.bytes, 6);
         peer.channel = 1;
         peer.ifidx = WIFI_IF_STA;
-        const esp_err_t error = esp_now_add_peer(&peer);
+        esp_err_t error = esp_now_add_peer(&peer);
+        if (error == ESP_ERR_ESPNOW_FULL) {
+            esp_now_peer_info_t candidate{};
+            bool first = true;
+            while (esp_now_fetch_peer(first, &candidate) == ESP_OK) {
+                first = false;
+                MacAddress mac;
+                memcpy(mac.bytes, candidate.peer_addr, sizeof(mac.bytes));
+                if (!controller_->canForgetPeer(mac)) continue;
+                error = esp_now_del_peer(mac.bytes);
+                if (error != ESP_OK) {
+                    Serial.printf("ERROR: ESP-NOW remove inactive peer failed: %d\n", error);
+                    return false;
+                }
+                error = esp_now_add_peer(&peer);
+                break;
+            }
+        }
         if (error != ESP_OK) {
             Serial.printf("ERROR: ESP-NOW add peer failed: %d\n", error);
             return false;

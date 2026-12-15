@@ -31,7 +31,8 @@ function harness(storage = new Map()) {
     onState: state => states.push(state),
     onConnection: state => connections.push(state),
     onWarning: code => warnings.push(code),
-    onReport: report => reports.push(report)
+    onReport: report => reports.push(report),
+    onSettingsResult: result => reports.push(result)
   });
   link.start();
   function advance(ms) {
@@ -54,17 +55,65 @@ function harness(storage = new Map()) {
   return {link, sockets, states, reports, warnings, connections, advance, handshake, storage};
 }
 
-test('requires a full state, detects a silent connection and never issues an automatic command', () => {
+test('only negotiated, validated state revisions are acknowledged', () => {
+  const h = harness();
+  const socket = h.sockets[0];
+  socket.open();
+  assert.equal(socket.sent[0].stateAck, true);
+  socket.receive({v: 1, type: 'welcome', bootId: 10, stateAck: true});
+  const state = {v: 1, type: 'state', revision: 42, status: {bootId: 10}};
+  socket.receive(state);
+  socket.receive(state);
+  assert.deepEqual(socket.sent.slice(1), [{v: 1, type: 'state-ack', revision: 42}]);
+  socket.receive({...state, revision: 43, status: {bootId: 11}});
+  assert.equal(socket.sent.length, 2);
+  assert.equal(h.link.ready, false);
+  const old = harness();
+  assert.equal(old.handshake().sent.length, 1);
+});
+
+test('a delayed burst cannot resurrect stale controls before the watchdog tick', () => {
+  const h = harness();
+  const socket = h.handshake();
+  h.advance(100);
+  socket.receive({v: 1, type: 'state', revision: 2, status: {bootId: 10}});
+  h.advance(3050);
+  socket.receive({v: 1, type: 'state', revision: 3, status: {bootId: 10}});
+  assert.equal(h.link.ready, false);
+  assert.equal(h.states.at(-1), null);
+});
+
+test('fresh states do not replace heartbeat acknowledgements', () => {
   const h = harness();
   assert.equal(h.link.ready, false);
   assert.throws(() => h.link.command('green-off'), /not-ready/);
   const socket = h.handshake();
   assert.equal(h.link.ready, true);
-  h.advance(9000);
+  for (let revision = 2; revision <= 5; ++revision) {
+    h.advance(2000);
+    socket.receive({v: 1, type: 'state', revision, status: {bootId: 10}});
+  }
+  h.advance(1000);
   assert.equal(h.link.ready, false);
   assert.equal(h.states.at(-1), null);
   assert.equal(socket.sent.filter(frame => frame.type === 'ping').length, 2);
   assert.equal(socket.sent.filter(frame => frame.type === 'command').length, 0);
+});
+
+test('pongs and duplicate states cannot keep stale controls alive or replay an order', () => {
+  const h = harness();
+  const socket = h.handshake();
+  h.link.command('green-off');
+  h.advance(2000);
+  socket.receive({v: 1, type: 'state', revision: 1, status: {bootId: 10}});
+  socket.receive({v: 1, type: 'pong', bootId: 10, id: 0});
+  h.advance(1000);
+  assert.equal(h.link.ready, false);
+  assert.equal(h.states.at(-1), null);
+  h.advance(500);
+  const next = h.handshake();
+  assert.equal(next.sent[0].pending.seq, 1);
+  assert.equal(next.sent.length, 1);
 });
 
 test('recovers a completed command after loss without resending it', () => {
@@ -88,9 +137,11 @@ test('settings frames carry the boot id, never create a pending command and need
   const h = harness();
   assert.throws(() => h.link.sendSettings({mode: 'preview', red: 50, green: 60}), /not-ready/);
   const socket = h.handshake();
-  h.link.sendSettings({mode: 'save', name: 'Poste 1', red: 50, green: 60});
+  h.link.sendSettings({mode: 'save', seq: 1, revision: 3, name: 'Poste 1', red: 50, green: 60});
   const frame = socket.sent.find(item => item.type === 'settings');
-  assert.deepEqual({...frame}, {v: 1, type: 'settings', bootId: 10, mode: 'save', name: 'Poste 1', red: 50, green: 60});
+  assert.deepEqual({...frame}, {v: 1, type: 'settings', bootId: 10, mode: 'save', seq: 1, revision: 3, name: 'Poste 1', red: 50, green: 60});
+  socket.receive({v: 1, type: 'settings-result', bootId: 10, seq: 1, error: 'busy'});
+  assert.equal(h.reports.at(-1).error, 'busy');
   assert.equal(h.link.pending, null);
   socket.receive({v: 1, type: 'error', bootId: 10, seq: 0, code: 'series-active'});
   assert.equal(h.warnings.at(-1), 'series-active');
@@ -140,12 +191,19 @@ test('a reboot invalidates old results, and late events from an old socket canno
   assert.equal(replacement.sent.filter(frame => frame.type === 'command').length, 0);
 });
 
-test('valid pongs keep the connection live; unrelated receipts do not confirm a pending command', () => {
+function advanceWithState(h, socket, revision) {
+  for (let i = 0; i < 3; ++i) {
+    h.advance(1000);
+    socket.receive({v: 1, type: 'state', revision: revision * 3 + i, status: {bootId: 10}});
+  }
+}
+
+test('valid pongs and states keep the connection live; unrelated receipts do not confirm a pending command', () => {
   const h = harness();
   const socket = h.handshake();
   h.link.command('green-off');
   for (let i = 0; i < 3; ++i) {
-    h.advance(3000);
+    advanceWithState(h, socket, i + 2);
     socket.receive({v: 1, type: 'pong', bootId: 10, id: socket.sent.at(-1).id});
   }
   assert.equal(h.link.ready, true);
@@ -160,10 +218,10 @@ test('confirmation timeout reconnects for recovery instead of replaying the acti
   const socket = h.handshake();
   h.link.command('green-on');
   for (let i = 0; i < 3; ++i) {
-    h.advance(3000);
+    advanceWithState(h, socket, i + 2);
     socket.receive({v: 1, type: 'pong', bootId: 10, id: socket.sent.at(-1).id});
   }
-  h.advance(3000);
+  advanceWithState(h, socket, 5);
   assert.equal(h.link.ready, false);
   assert.equal(h.link.pending.seq, 1);
   assert.ok(h.warnings.includes('confirmation-timeout'));

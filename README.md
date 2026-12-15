@@ -112,7 +112,9 @@ Le point d'entrée est `/ws`, avec des messages JSON versionnés `v: 1` :
 - Un doublon identique retrouve son reçu, sans réexécution. Réutiliser un numéro avec un autre contenu produit `conflict`. Un ancien numéro produit `stale`. Une seule commande peut être en cours sur le voyant.
 - Après reconnexion, `hello.pending` interroge le journal, **sans renvoyer l'ordre**. Un journal oublié répond `unknown` ; un démarrage différent répond `restarted`. Aucun de ces résultats ne prouve que l'ordre avait échoué. Les commandes d'un ancien démarrage sont refusées.
 
-Le journal RAM conserve le dernier reçu de huit identités ; un reçu en cours n'est pas évincé. Quatre connexions simultanées sont admises. Les messages entrants sont limités à 384 octets, fragmentation comprise ; les clients invalides, silencieux ou dont les files saturent sont fermés explicitement. La file d'événements contient au plus 16 entrées et chaque connexion conserve au plus huit messages applicatifs en attente d'envoi. Les états sont poussés sur changement (vérification toutes les 50 ms), et au moins toutes les cinq secondes ; les âges d'annonces affichés correspondent au dernier état reçu.
+Le journal RAM conserve le dernier reçu de huit identités ; un reçu en cours n'est pas évincé. Quatre connexions simultanées sont admises. Les messages entrants sont limités à 384 octets, fragmentation comprise ; les clients invalides, silencieux ou dont les files saturent sont fermés explicitement. La file d'événements contient au plus 16 entrées et chaque connexion conserve au plus huit messages applicatifs en attente d'envoi. Les états sont poussés sur changement (vérification toutes les 50 ms), au moins chaque seconde ou toutes les 500 ms en série programmée ou active. Après trois secondes sans nouvelle révision, le navigateur invalide l'état et se reconnecte, même si les pongs arrivent.
+
+Une trame `settings` en mode `save` exige `bootId`, `seq` non nul (séquence distincte des commandes), `revision` du brouillon, `name`, `red` et `green`. Seul le socket demandeur reçoit `settings-result` avec `bootId`, `seq` et `error` (`none` après écriture, `busy`, `stale`, `storage` ou motif de refus). Une coupure laisse le résultat non confirmé, sans renvoi automatique. Les aperçus restent sans reçu. Au premier enregistrement réussi, une clé NVS unique `settings-v1` remplace en lecture les trois clés historiques, laissées intactes. Un ancien firmware ne verra pas les réglages plus récents.
 
 Le navigateur envoie un `ping` applicatif toutes les trois secondes et attend un `pong` portant le même identifiant et le même démarrage. Après neuf secondes sans pong, les états sont invalidés et les commandes désactivées. Le serveur ferme une session sans hello après cinq secondes, ou sans message applicatif valide après dix secondes. Les pings WebSocket natifs sont complémentaires, pas une preuve de disponibilité applicative. La reconnexion utilise un délai progressif de 0,5 à 8 secondes ; l'interface attend un état complet avant de réactiver les commandes. Une confirmation trop lente provoque aussi une interrogation du journal après reconnexion.
 
@@ -151,6 +153,22 @@ Tests des réglages (nom, luminosité) :
 ```powershell
 g++ -std=c++11 -Wall -Wextra -Werror src\Hardware\DeviceSettings.cpp test\settings\test_settings.cpp -o test_settings.exe
 .\test_settings.exe
+g++ -std=c++11 -Wall -Wextra -Werror -Itest\settings\fakes src\App\SettingsStore.cpp src\Hardware\DeviceSettings.cpp test\settings\test_store.cpp -o test_store.exe
+.\test_store.exe
+```
+
+### Diagnostic temporel sur deux C3 de banc
+
+`esp32-c3-timing` conserve la cadence de référence. Le profil USB expérimental `esp32-c3-clock-trial` ajoute une annonce rapide après appairage et cinq premières sondes espacées de 150 ms, puis 450 ms par membre. Les seuils et l'avance de 500 ms ne changent pas. Voir la [recette du 15 décembre](Docs/REVUE_FIABILITE_2026-12-15.md).
+
+Les profils de diagnostic ajoutent `serverMs` aux états et reçus WebSocket, `receivedMs` à l'admission et `queued` aux reçus. Les compteurs de sondes sont échantillonnés à la qualification d'un membre, pas pour les commandes de gestion. Lors d'un refus de qualification, `operation.refusal` conserve le motif, la MAC et les statistiques disponibles, y compris après repli.
+
+Sur **cartes de test libres uniquement**, même firmware diagnostic, PC connecté au maître, utiliser Node avec WebSocket natif. Remplacer les MAC par celles des cartes. Le premier scénario effectue 20 appairages/libérations ; les suivants pilotent réellement les LED sur 20 cycles rapides. Indiquer une à quatre MAC de membres séparées par des virgules, sans espace. Par défaut deux clients WebSocket sont ouverts sur le même PC ; `--single` en ouvre un seul. Vérifier `stateAck: true` dans les traces pour les essais de regroupement des états. Chaque sortie doit être un nouveau fichier. En cas d'échec le script s'arrête sans rejouer d'ordre : vérifier l'état des cartes et revenir explicitement au repos.
+
+```powershell
+node test\web\check_timing.cjs ws://192.168.4.1/ws <MAC_MAITRE> <MAC_MEMBRE> paires.jsonl --pairs
+node test\web\check_timing.cjs ws://192.168.4.1/ws <MAC_MAITRE> <MAC_MEMBRE> cycles.jsonl
+node test\web\check_timing.cjs ws://192.168.4.1/ws <MAC_MAITRE> "<MAC_1>,<MAC_2>" trois.jsonl --single
 ```
 
 Tests du journal et du réassemblage, avec un compilateur C++11 :

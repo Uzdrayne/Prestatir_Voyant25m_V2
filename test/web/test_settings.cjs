@@ -26,7 +26,7 @@ function harness(overrides = {}) {
     addEventListener(name, callback) { listeners[name] = callback; }
   };
   const status = {
-    discoveryReady: true, role: 'leader', self: 'AA:BB:CC:A4:F2:C1',
+    discoveryReady: true, bootId: 10, role: 'leader', self: 'AA:BB:CC:A4:F2:C1',
     series: {state: 'idle'},
     settings: {name: 'Poste 1', redPercent: 80, greenPercent: 60, revision: 3, saveFailed: false, firmware: 'v8 · Dec 4 2026'},
     ...overrides
@@ -50,7 +50,8 @@ function harness(overrides = {}) {
   });
   return {
     api, status, sent, redirects, node: id => document.getElementById(id),
-    update: () => listeners['prestatir-update'](), tick: () => interval && interval()
+    update: () => listeners['prestatir-update'](), tick: () => interval && interval(),
+    receipt: (error, seq = 1, bootId = 10) => listeners['settings-result']({detail: {seq, bootId, error}})
   };
 }
 
@@ -107,17 +108,22 @@ test('cancelling ends the preview, and a series starting switches the lights off
   assert.equal(other.node('green-lit').checked, false);
 });
 
-test('saving sends the trimmed name and leaves only after the voyant confirms a new revision', () => {
+test('only the matching private receipt confirms a save, not another tab or a reboot', () => {
   const h = harness();
   h.node('name-input').type('  Poste 2 droite ');
   h.node('green-slider').type('90');
   h.node('save-settings').click();
-  assert.deepEqual(h.sent.at(-1), {mode: 'save', name: 'Poste 2 droite', red: 80, green: 90});
+  assert.deepEqual(h.sent.at(-1), {mode: 'save', seq: 1, revision: 3, name: 'Poste 2 droite', red: 80, green: 90});
   assert.equal(h.node('save-settings').textContent, 'Enregistrement…');
   assert.deepEqual(h.redirects, []);
 
-  h.status.settings = {...h.status.settings, name: 'Poste 2 droite', greenPercent: 90, revision: 4};
+  h.status.settings = {...h.status.settings, name: 'Autre', revision: 4};
   h.update();
+  assert.deepEqual(h.redirects, []);
+  h.receipt('none', 2);
+  h.receipt('none', 1, 11);
+  assert.deepEqual(h.redirects, []);
+  h.receipt('none');
   assert.deepEqual(h.redirects, ['/']);
 });
 
@@ -126,11 +132,40 @@ test('a failed save keeps the page open and says so', () => {
   h.node('name-input').type('Autre');
   h.node('save-settings').click();
   h.status.settings = {...h.status.settings, revision: 4, saveFailed: true};
+  h.receipt('storage');
   h.update();
   assert.deepEqual(h.redirects, []);
   assert.equal(h.node('settings-notice').hidden, false);
   assert.match(h.node('settings-notice').textContent, /Enregistrement impossible/);
   assert.equal(h.node('name-input').value, 'Autre');
+});
+
+test('a disconnect never confirms the save and a late receipt cannot close the page', () => {
+  const h = harness();
+  h.node('name-input').type('Autre');
+  h.node('save-settings').click();
+  h.api.status = null;
+  h.update();
+  h.api.status = h.status;
+  h.update();
+  h.receipt('none');
+  assert.deepEqual(h.redirects, []);
+  assert.match(h.node('settings-notice').textContent, /Connexion interrompue/);
+  assert.equal(h.sent.length, 1);
+});
+
+test('a draft keeps the original revision until the user acknowledges a conflict', () => {
+  const h = harness();
+  h.node('name-input').type('A');
+  h.status.settings = {...h.status.settings, name: 'B', revision: 4};
+  h.update();
+  h.node('save-settings').click();
+  assert.equal(h.sent.at(-1).revision, 3);
+  h.receipt('stale');
+  assert.match(h.node('settings-notice').textContent, /modifiés ailleurs/);
+  h.node('save-settings').click();
+  assert.equal(h.sent.at(-1).revision, 4);
+  assert.equal(h.sent.at(-1).seq, 2);
 });
 
 test('settings are locked for a follower and while a series is prepared or running', () => {

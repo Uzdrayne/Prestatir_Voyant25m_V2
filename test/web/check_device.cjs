@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const {randomBytes} = require('node:crypto');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-function connect(url, {token = randomBytes(8).toString('hex'), seq = 0, pending = null, heartbeat = true, hello = true} = {}) {
+function connect(url, {token = randomBytes(8).toString('hex'), seq = 0, pending = null, heartbeat = true, hello = true,
+  onFrame, stateAck = false} = {}) {
   const socket = new WebSocket(url);
   const frames = [];
   let timer, boot, closed, transportError;
@@ -17,10 +18,11 @@ function connect(url, {token = randomBytes(8).toString('hex'), seq = 0, pending 
     const frame = JSON.parse(event.data);
     frames.push(frame);
     if (frame.type === 'welcome') boot = frame.bootId;
+    if (onFrame) onFrame(frame, event.data);
   });
   const open = new Promise((resolve, reject) => {
     socket.addEventListener('open', () => {
-      if (hello) send({type: 'hello', client: token, seq, pending});
+      if (hello) send({type: 'hello', client: token, seq, pending, ...(stateAck ? {stateAck: true} : {})});
       if (heartbeat) timer = setInterval(() => {
         if (socket.readyState === WebSocket.OPEN) send({type: 'ping', id: 1});
       }, 2500);

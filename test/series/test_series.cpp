@@ -168,9 +168,23 @@ static void clockMeasurements() {
     assert(estimator.quality(4000, 5000, 20, 8, quality));
     assert(quality.offsetMs == 120 && quality.roundTripMs == 8);
     assert(quality.uncertaintyMs == 6 && quality.sampleCount == 3);
-    assert(!estimator.quality(4000, 500, 20, 8, quality));
-    assert(!estimator.quality(4000, 5000, 7, 8, quality));
-    assert(!estimator.quality(4000, 5000, 20, 5, quality));
+    prestatir::ClockDiagnostics stats;
+    assert(!estimator.quality(4000, 500, 20, 8, quality, &stats));
+    assert(stats.expired == 3 && stats.usable == 0 && stats.newestAgeMs == 990);
+    assert(!estimator.quality(4000, 5000, 7, 8, quality, &stats));
+    assert(stats.expired == 0 && stats.slow == 3 && stats.worstRecentRttMs == 8);
+    assert(!estimator.quality(4000, 5000, 20, 5, quality, &stats));
+    assert(stats.usable == 3 && stats.slow == 0 && stats.uncertaintyMs == 6);
+
+    // C3 bench, request 77: one low-RTT sample aged out between state and command.
+    prestatir::ClockSyncEstimator bench;
+    assert(bench.addSample(72200, 58366, 58366, 72204));
+    assert(bench.addSample(72701, 58868, 58868, 72714));
+    assert(bench.addSample(73202, 59368, 59368, 73214));
+    assert(bench.addSample(73703, 59873, 59873, 73711));
+    assert(bench.quality(74192, 2000, 20, 8, quality));
+    assert(!bench.quality(74206, 2000, 20, 8, quality, &stats));
+    assert(stats.expired == 1 && stats.usable == 3 && stats.uncertaintyMs == 9);
 }
 
 static void seriesSessionLifecycle() {

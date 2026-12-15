@@ -80,12 +80,17 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
     for (size_t i = 0; i < GroupController::maxPeers; ++i) {
         next.batteryFresh[i] = next.devices[i].active && nowMs - next.devices[i].lastSeenMs < 3000;
     }
-    memcpy(next.members, group.members(), sizeof(next.members));
     for (size_t i = 0; i < GroupController::maxMembers - 1; ++i) {
-        next.reachable[i] = group.memberReachable(next.members[i], nowMs);
+        const auto& member = group.members()[i];
+        if (!member.used) continue;
+        next.members[i].used = true;
+        next.members[i].mac = member.mac;
+        next.members[i].boot = member.boot;
+        next.members[i].paired = member.paired;
+        next.reachable[i] = group.memberReachable(member, nowMs);
         ClockQuality quality{};
-        next.clockReady[i] = next.members[i].used
-            && group.clockQuality(next.members[i].mac, nowMs, clockReadinessMaxAgeMs,
+        next.clockReady[i] = next.reachable[i]
+            && group.clockQuality(member.mac, nowMs, clockReadinessMaxAgeMs,
                                   clockReadinessMaxRoundTripMs,
                                   clockReadinessMaxUncertaintyMs, quality);
     }
@@ -139,8 +144,11 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
             || nowMs - lastPushMs_ >= 1000) {
             lastPublished_ = next;
             lastPushMs_ = nowMs;
-            sendState();
+            for (auto& session : sessions_) {
+                if (session.active && session.journal >= 0) session.statePending = true;
+            }
         }
+        flushStates();
     }
 }
 
@@ -297,7 +305,21 @@ void DiagnosticServer::appendOperation(String& json, const GroupOperation& opera
     json += operation.rollbackComplete ? "true" : "false";
     json += ",\"result\":\"";
     json += resultName(operation.result);
-    json += "\",\"targets\":[";
+    json += '"';
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    if (operation.refusal) {
+        const auto& stats = operation.clockDiagnostics;
+        json += ",\"refusal\":{\"reason\":\"" + String(operation.refusal)
+            + "\",\"member\":\"" + macText(operation.refusedMember)
+            + "\",\"usable\":" + String(stats.usable)
+            + ",\"expired\":" + String(stats.expired)
+            + ",\"slow\":" + String(stats.slow)
+            + ",\"newestAgeMs\":" + (stats.newestAgeMs == UINT32_MAX ? String("null") : String(stats.newestAgeMs))
+            + ",\"worstRecentRttMs\":" + String(stats.worstRecentRttMs)
+            + ",\"uncertaintyMs\":" + (stats.usable < 3 ? String("null") : String(stats.uncertaintyMs)) + "}";
+    }
+#endif
+    json += ",\"targets\":[";
     for (size_t i = 0; i < operation.count; ++i) {
         if (i) json += ',';
         const auto& target = operation.targets[i];

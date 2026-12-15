@@ -341,7 +341,6 @@
     return true;
   }
 
-  // Envoi sans confirmation propre : la page lit le résultat dans l'état publié.
   function sendSettings(fields) {
     if (!link || !link.ready) return false;
     try {
@@ -383,6 +382,7 @@
       (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws',
       {
         onState: value => { status = value ? validate(value) : null; renderCommon(); },
+        onSettingsResult: detail => document.dispatchEvent(new CustomEvent('settings-result', {detail})),
         onConnection: (state, reason = '') => { connectionState = state; connectionReason = reason; renderCommon(); },
         onWarning: code => {
           if (code === 'restarted') lastReport = null;

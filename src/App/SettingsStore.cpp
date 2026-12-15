@@ -6,6 +6,8 @@
 namespace prestatir {
 namespace {
 constexpr const char* storeNamespace = "prestatir";
+constexpr const char* settingsKey = "settings-v1";
+static_assert(sizeof(DeviceSettings) == 63, "Change the storage version when the record layout changes");
 }
 
 DeviceSettings SettingsStore::load() {
@@ -16,6 +18,18 @@ DeviceSettings SettingsStore::load() {
         Serial.println("WARN: settings storage unavailable; using defaults");
         return settings;
     }
+    if (preferences.isKey(settingsKey)) {
+        const size_t size = preferences.getBytes(settingsKey, &settings, sizeof(settings));
+        preferences.end();
+        if (size != sizeof(settings) || settings.name[maxDeviceNameBytes] != '\0'
+            || (settings.name[0] && !validDeviceName(settings.name))
+            || !validBrightnessPercent(settings.redPercent) || !validBrightnessPercent(settings.greenPercent)) {
+            Serial.println("ERROR: invalid settings record; using defaults");
+            return DeviceSettings{};
+        }
+        return settings;
+    }
+    // Legacy keys remain readable until the first successful save.
     const String name = preferences.isKey("name") ? preferences.getString("name", "") : String();
     if (name.length() > 0 && validDeviceName(name.c_str())) {
         strncpy(settings.name, name.c_str(), sizeof(settings.name) - 1);
@@ -31,9 +45,7 @@ DeviceSettings SettingsStore::load() {
 bool SettingsStore::save(const DeviceSettings& settings) {
     Preferences preferences;
     if (!preferences.begin(storeNamespace, false)) return false;
-    const bool ok = preferences.putString("name", settings.name) == strlen(settings.name)
-        && preferences.putUChar("red", settings.redPercent) == 1
-        && preferences.putUChar("green", settings.greenPercent) == 1;
+    const bool ok = preferences.putBytes(settingsKey, &settings, sizeof(settings)) == sizeof(settings);
     preferences.end();
     return ok;
 }

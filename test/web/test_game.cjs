@@ -460,6 +460,24 @@ test('scheduled Skip and Stop wait for execution and show recovery failures expl
   assert.equal(h.node('stop-game').disabled, false);
 });
 
+test('Skip expires between states, even after a render or before the next tick', () => {
+  for (const tick of [true, false]) {
+    const h = harness();
+    Object.assign(h.status.series, {state: 'running', phase: 'reloading', remainingMs: 800});
+    h.update();
+    h.advance(299);
+    h.update();
+    assert.equal(h.node('skip-reload').disabled, false);
+    h.advance(1);
+    if (tick) {
+      h.tick();
+      assert.equal(h.node('skip-reload').disabled, true);
+    }
+    h.node('skip-reload').click();
+    assert.deepEqual(h.commands, []);
+  }
+});
+
 test('Skip is blocked for stale clocks or less than 500 ms of reload remaining', () => {
   const h = harness();
   h.status.series.state = 'running';

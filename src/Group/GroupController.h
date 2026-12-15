@@ -20,6 +20,7 @@ struct MacAddress {
 };
 
 enum class Role : uint8_t { Free, Leader, Follower };
+enum class ClockPoll : uint8_t { Immediate, Acquisition };
 enum class MessageType : uint8_t {
     Announcement, Pair, Release, Identify, GreenOn, GreenOff, Ack,
     SeriesPrepare, SeriesCancel, ClockSyncRequest, ClockSyncReply, SeriesStart,
@@ -100,6 +101,7 @@ struct GroupMember {
     ClockSyncEstimator clockSync;
     uint32_t clockSequence = 0;
     uint32_t clockSentMs = 0;
+    uint8_t initialProbes = 0;
 };
 
 struct CommandTarget {
@@ -114,7 +116,21 @@ struct CommandTarget {
     bool recoveryPairRequired = false;
 };
 
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+struct ProbeCounters {
+    uint32_t blocked = 0;
+    uint32_t timeouts = 0;
+    uint32_t sendFailures = 0;
+};
+#endif
+
 struct GroupOperation {
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    ProbeCounters probes;
+    ClockDiagnostics clockDiagnostics;
+    MacAddress refusedMember;
+    const char* refusal = nullptr;
+#endif
     uint32_t requestId = 0;
     uint32_t sequence = 0;
     uint32_t group = 0;
@@ -164,7 +180,7 @@ public:
     void stopSeries(uint32_t requestId, uint32_t nowMs);
     void recoverSeries(uint32_t requestId, uint32_t nowMs);
     bool seriesRecoveryAvailable(uint32_t nowMs) const;
-    bool synchronizeClocks(uint32_t nowMs);
+    bool synchronizeClocks(uint32_t nowMs, ClockPoll poll = ClockPoll::Immediate);
     bool clockQuality(const MacAddress& member, uint32_t nowMs, uint32_t maxAgeMs,
                       uint32_t maxRoundTripMs, uint32_t maxUncertaintyMs,
                       ClockQuality& result) const;
@@ -175,6 +191,7 @@ public:
     void setName(const char* name);
     void ledBrightness(uint8_t& redPercent, uint8_t& greenPercent) const;
     bool memberReachable(const GroupMember& member, uint32_t nowMs) const;
+    bool canForgetPeer(const MacAddress& mac) const;
 
     Role role() const { return role_; }
     const MacAddress& self() const { return self_; }
@@ -193,6 +210,7 @@ private:
     enum class Output : uint8_t { Waiting, Off, Green };
     struct Receipt {
         MacAddress mac;
+        uint32_t touchedMs = 0;
         uint32_t boot = 0;
         uint32_t sequence = 0;
         Result result = Result::Ok;
@@ -220,6 +238,7 @@ private:
     void finishSeriesRecovery(uint32_t nowMs);
     void startSeriesRollback(uint32_t nowMs);
     bool scheduleSeriesAction(uint32_t nowMs);
+    bool qualifyMember(const GroupMember& member, uint32_t nowMs, ClockQuality& quality);
     bool abortSeries(uint32_t sessionId, uint32_t nowMs);
     void applyAck(size_t index, Result result);
     void retryPendingSeriesStops(uint32_t nowMs);
@@ -240,6 +259,9 @@ private:
     uint32_t lastAnnouncementMs_ = 0;
     uint32_t lastLeaderMs_ = 0;
     uint32_t lastClockSyncMs_ = 0;
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    ProbeCounters probes_;
+#endif
     uint32_t identifyStartedMs_ = 0;
     uint32_t uncertainSessionId_ = 0;
     SeriesSession seriesSession_;

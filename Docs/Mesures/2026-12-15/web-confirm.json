@@ -1,0 +1,3200 @@
+{
+  "operations": [
+    {
+      "action": "series-cancel",
+      "seq": 1,
+      "ms": 14,
+      "result": "ok",
+      "requestId": 52,
+      "targets": 2
+    },
+    {
+      "action": "dissolve",
+      "seq": 2,
+      "ms": 18,
+      "result": "ok",
+      "requestId": 53,
+      "targets": 2
+    },
+    {
+      "action": "create",
+      "seq": 3,
+      "ms": 31,
+      "result": "ok",
+      "requestId": 54,
+      "targets": 0
+    },
+    {
+      "action": "pair",
+      "seq": 4,
+      "ms": 47,
+      "result": "ok",
+      "requestId": 55,
+      "targets": 1
+    },
+    {
+      "action": "series-prepare",
+      "seq": 5,
+      "ms": 23,
+      "result": "ok",
+      "requestId": 56,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 6,
+      "ms": 650,
+      "result": "ok",
+      "requestId": 57,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 7,
+      "ms": 525,
+      "result": "ok",
+      "requestId": 58,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 8,
+      "ms": 523,
+      "result": "ok",
+      "requestId": 59,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 9,
+      "ms": 32,
+      "result": "ok",
+      "requestId": 60,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 10,
+      "ms": 533,
+      "result": "ok",
+      "requestId": 61,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 11,
+      "ms": 514,
+      "result": "ok",
+      "requestId": 62,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 12,
+      "ms": 514,
+      "result": "ok",
+      "requestId": 63,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 13,
+      "ms": 32,
+      "result": "ok",
+      "requestId": 64,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 14,
+      "ms": 533,
+      "result": "ok",
+      "requestId": 65,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 15,
+      "ms": 512,
+      "result": "ok",
+      "requestId": 66,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 16,
+      "ms": 522,
+      "result": "ok",
+      "requestId": 67,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 17,
+      "ms": 14,
+      "result": "ok",
+      "requestId": 68,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 18,
+      "ms": 518,
+      "result": "ok",
+      "requestId": 69,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 19,
+      "ms": 538,
+      "result": "ok",
+      "requestId": 70,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 20,
+      "ms": 510,
+      "result": "ok",
+      "requestId": 71,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 21,
+      "ms": 16,
+      "result": "ok",
+      "requestId": 72,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 22,
+      "ms": 521,
+      "result": "ok",
+      "requestId": 73,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 23,
+      "ms": 512,
+      "result": "ok",
+      "requestId": 74,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 24,
+      "ms": 539,
+      "result": "ok",
+      "requestId": 75,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 25,
+      "ms": 31,
+      "result": "ok",
+      "requestId": 76,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 26,
+      "ms": 518,
+      "result": "ok",
+      "requestId": 77,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 27,
+      "ms": 516,
+      "result": "ok",
+      "requestId": 78,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 28,
+      "ms": 521,
+      "result": "ok",
+      "requestId": 79,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 29,
+      "ms": 14,
+      "result": "ok",
+      "requestId": 80,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 30,
+      "ms": 517,
+      "result": "ok",
+      "requestId": 81,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 31,
+      "ms": 522,
+      "result": "ok",
+      "requestId": 82,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 32,
+      "ms": 518,
+      "result": "ok",
+      "requestId": 83,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 33,
+      "ms": 22,
+      "result": "ok",
+      "requestId": 84,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 34,
+      "ms": 510,
+      "result": "ok",
+      "requestId": 85,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 35,
+      "ms": 522,
+      "result": "ok",
+      "requestId": 86,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 36,
+      "ms": 510,
+      "result": "ok",
+      "requestId": 87,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 37,
+      "ms": 18,
+      "result": "ok",
+      "requestId": 88,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 38,
+      "ms": 531,
+      "result": "ok",
+      "requestId": 89,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 39,
+      "ms": 522,
+      "result": "ok",
+      "requestId": 90,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 40,
+      "ms": 660,
+      "result": "ok",
+      "requestId": 91,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 41,
+      "ms": 32,
+      "result": "ok",
+      "requestId": 92,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 42,
+      "ms": 516,
+      "result": "ok",
+      "requestId": 93,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 43,
+      "ms": 518,
+      "result": "ok",
+      "requestId": 94,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 44,
+      "ms": 513,
+      "result": "ok",
+      "requestId": 95,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 45,
+      "ms": 13,
+      "result": "ok",
+      "requestId": 96,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 46,
+      "ms": 521,
+      "result": "ok",
+      "requestId": 97,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 47,
+      "ms": 534,
+      "result": "ok",
+      "requestId": 98,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 48,
+      "ms": 514,
+      "result": "ok",
+      "requestId": 99,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 49,
+      "ms": 50,
+      "result": "ok",
+      "requestId": 100,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 50,
+      "ms": 531,
+      "result": "ok",
+      "requestId": 101,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 51,
+      "ms": 515,
+      "result": "ok",
+      "requestId": 102,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 52,
+      "ms": 532,
+      "result": "ok",
+      "requestId": 103,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 53,
+      "ms": 31,
+      "result": "ok",
+      "requestId": 104,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 54,
+      "ms": 518,
+      "result": "ok",
+      "requestId": 105,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 55,
+      "ms": 512,
+      "result": "ok",
+      "requestId": 106,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 56,
+      "ms": 515,
+      "result": "ok",
+      "requestId": 107,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 57,
+      "ms": 65,
+      "result": "ok",
+      "requestId": 108,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 58,
+      "ms": 519,
+      "result": "ok",
+      "requestId": 109,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 59,
+      "ms": 513,
+      "result": "ok",
+      "requestId": 110,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 60,
+      "ms": 522,
+      "result": "ok",
+      "requestId": 111,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 61,
+      "ms": 31,
+      "result": "ok",
+      "requestId": 112,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 62,
+      "ms": 532,
+      "result": "ok",
+      "requestId": 113,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 63,
+      "ms": 515,
+      "result": "ok",
+      "requestId": 114,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 64,
+      "ms": 516,
+      "result": "ok",
+      "requestId": 115,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 65,
+      "ms": 44,
+      "result": "ok",
+      "requestId": 116,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 66,
+      "ms": 523,
+      "result": "ok",
+      "requestId": 117,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 67,
+      "ms": 514,
+      "result": "ok",
+      "requestId": 118,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 68,
+      "ms": 519,
+      "result": "ok",
+      "requestId": 119,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 69,
+      "ms": 31,
+      "result": "ok",
+      "requestId": 120,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 70,
+      "ms": 1835,
+      "result": "ok",
+      "requestId": 121,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 71,
+      "ms": 519,
+      "result": "ok",
+      "requestId": 122,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 72,
+      "ms": 520,
+      "result": "ok",
+      "requestId": 123,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 73,
+      "ms": 31,
+      "result": "ok",
+      "requestId": 124,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 74,
+      "ms": 515,
+      "result": "ok",
+      "requestId": 125,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 75,
+      "ms": 519,
+      "result": "ok",
+      "requestId": 126,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 76,
+      "ms": 517,
+      "result": "ok",
+      "requestId": 127,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 77,
+      "ms": 47,
+      "result": "ok",
+      "requestId": 128,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 78,
+      "ms": 514,
+      "result": "ok",
+      "requestId": 129,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 79,
+      "ms": 520,
+      "result": "ok",
+      "requestId": 130,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 80,
+      "ms": 515,
+      "result": "ok",
+      "requestId": 131,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 81,
+      "ms": 46,
+      "result": "ok",
+      "requestId": 132,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 82,
+      "ms": 513,
+      "result": "ok",
+      "requestId": 133,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 83,
+      "ms": 535,
+      "result": "ok",
+      "requestId": 134,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 84,
+      "ms": 522,
+      "result": "ok",
+      "requestId": 135,
+      "targets": 2
+    },
+    {
+      "action": "series-cancel",
+      "seq": 85,
+      "ms": 31,
+      "result": "ok",
+      "requestId": 136,
+      "targets": 2
+    },
+    {
+      "action": "dissolve",
+      "seq": 86,
+      "ms": 63,
+      "result": "ok",
+      "requestId": 137,
+      "targets": 2
+    }
+  ],
+  "states": [
+    [
+      [
+        1797338300526,
+        101,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        51
+      ],
+      [
+        1797338300599,
+        103,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        51
+      ],
+      [
+        1797338300644,
+        104,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        53
+      ],
+      [
+        1797338301346,
+        105,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        53
+      ],
+      [
+        1797338302192,
+        106,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        55
+      ],
+      [
+        1797338302242,
+        107,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        55
+      ],
+      [
+        1797338302350,
+        108,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        55
+      ],
+      [
+        1797338303342,
+        109,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        55
+      ],
+      [
+        1797338303699,
+        110,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        55
+      ],
+      [
+        1797338303743,
+        111,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        57
+      ],
+      [
+        1797338303802,
+        112,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        57
+      ],
+      [
+        1797338304383,
+        113,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        57
+      ],
+      [
+        1797338304482,
+        114,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        58
+      ],
+      [
+        1797338304631,
+        115,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        58
+      ],
+      [
+        1797338304899,
+        116,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        58
+      ],
+      [
+        1797338304953,
+        117,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        59
+      ],
+      [
+        1797338305447,
+        118,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        60
+      ],
+      [
+        1797338305508,
+        119,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        61
+      ],
+      [
+        1797338306005,
+        120,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        61
+      ],
+      [
+        1797338306053,
+        121,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        62
+      ],
+      [
+        1797338306553,
+        122,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        63
+      ],
+      [
+        1797338307047,
+        123,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        64
+      ],
+      [
+        1797338307103,
+        124,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        65
+      ],
+      [
+        1797338307605,
+        125,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        66
+      ],
+      [
+        1797338307650,
+        126,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        66
+      ],
+      [
+        1797338308103,
+        127,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        66
+      ],
+      [
+        1797338308150,
+        128,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        67
+      ],
+      [
+        1797338308648,
+        129,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        69
+      ],
+      [
+        1797338309146,
+        130,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        69
+      ],
+      [
+        1797338309199,
+        131,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        70
+      ],
+      [
+        1797338309699,
+        132,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        71
+      ],
+      [
+        1797338309746,
+        133,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        71
+      ],
+      [
+        1797338310197,
+        134,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        71
+      ],
+      [
+        1797338310247,
+        135,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        73
+      ],
+      [
+        1797338310748,
+        136,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        74
+      ],
+      [
+        1797338310799,
+        137,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        74
+      ],
+      [
+        1797338311251,
+        138,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        74
+      ],
+      [
+        1797338311298,
+        139,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        75
+      ],
+      [
+        1797338311798,
+        140,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        76
+      ],
+      [
+        1797338311850,
+        141,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        77
+      ],
+      [
+        1797338312349,
+        142,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        78
+      ],
+      [
+        1797338312851,
+        143,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        78
+      ],
+      [
+        1797338312898,
+        144,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        79
+      ],
+      [
+        1797338313400,
+        145,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        81
+      ],
+      [
+        1797338313449,
+        146,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        81
+      ],
+      [
+        1797338313899,
+        147,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        81
+      ],
+      [
+        1797338313951,
+        148,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        82
+      ],
+      [
+        1797338314448,
+        149,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        83
+      ],
+      [
+        1797338314948,
+        150,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        83
+      ],
+      [
+        1797338314998,
+        151,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        85
+      ],
+      [
+        1797338315498,
+        152,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        86
+      ],
+      [
+        1797338315999,
+        153,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        86
+      ],
+      [
+        1797338316048,
+        154,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        87
+      ],
+      [
+        1797338316548,
+        155,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        89
+      ],
+      [
+        1797338317051,
+        156,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        89
+      ],
+      [
+        1797338317098,
+        157,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        90
+      ],
+      [
+        1797338317602,
+        158,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        90
+      ],
+      [
+        1797338317748,
+        159,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        91
+      ],
+      [
+        1797338318248,
+        160,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        92
+      ],
+      [
+        1797338318306,
+        161,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        93
+      ],
+      [
+        1797338318799,
+        162,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        94
+      ],
+      [
+        1797338319303,
+        163,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        94
+      ],
+      [
+        1797338319349,
+        164,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        95
+      ],
+      [
+        1797338319852,
+        165,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        97
+      ],
+      [
+        1797338320351,
+        166,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        97
+      ],
+      [
+        1797338320400,
+        167,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        98
+      ],
+      [
+        1797338320908,
+        168,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        99
+      ],
+      [
+        1797338321408,
+        169,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        99
+      ],
+      [
+        1797338321455,
+        170,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        100
+      ],
+      [
+        1797338321507,
+        171,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        101
+      ],
+      [
+        1797338322017,
+        172,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        102
+      ],
+      [
+        1797338322520,
+        173,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        102
+      ],
+      [
+        1797338322555,
+        174,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        103
+      ],
+      [
+        1797338323056,
+        175,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        104
+      ],
+      [
+        1797338323112,
+        176,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        105
+      ],
+      [
+        1797338323610,
+        177,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        106
+      ],
+      [
+        1797338324104,
+        178,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        107
+      ],
+      [
+        1797338324160,
+        179,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        107
+      ],
+      [
+        1797338324625,
+        180,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        107
+      ],
+      [
+        1797338324673,
+        181,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        108
+      ],
+      [
+        1797338324710,
+        182,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        109
+      ],
+      [
+        1797338325211,
+        183,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        110
+      ],
+      [
+        1797338325719,
+        184,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        110
+      ],
+      [
+        1797338325757,
+        185,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        111
+      ],
+      [
+        1797338326255,
+        186,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        112
+      ],
+      [
+        1797338326318,
+        187,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        113
+      ],
+      [
+        1797338326813,
+        188,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        114
+      ],
+      [
+        1797338327319,
+        189,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        114
+      ],
+      [
+        1797338327358,
+        190,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        115
+      ],
+      [
+        1797338327856,
+        191,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        116
+      ],
+      [
+        1797338327911,
+        192,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        117
+      ],
+      [
+        1797338328416,
+        193,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        118
+      ],
+      [
+        1797338328925,
+        194,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        118
+      ],
+      [
+        1797338328964,
+        195,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        119
+      ],
+      [
+        1797338330012,
+        196,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        120
+      ],
+      [
+        1797338331260,
+        197,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        121
+      ],
+      [
+        1797338331260,
+        198,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        121
+      ],
+      [
+        1797338331260,
+        199,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        121
+      ],
+      [
+        1797338331307,
+        200,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        121
+      ],
+      [
+        1797338331314,
+        201,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        122
+      ],
+      [
+        1797338331803,
+        202,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        122
+      ],
+      [
+        1797338331854,
+        203,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        123
+      ],
+      [
+        1797338332361,
+        204,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        124
+      ],
+      [
+        1797338332414,
+        205,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        125
+      ],
+      [
+        1797338332909,
+        206,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        126
+      ],
+      [
+        1797338333407,
+        207,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        127
+      ],
+      [
+        1797338333904,
+        208,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        127
+      ],
+      [
+        1797338333953,
+        209,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        128
+      ],
+      [
+        1797338334033,
+        210,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        129
+      ],
+      [
+        1797338334629,
+        211,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        130
+      ],
+      [
+        1797338335002,
+        212,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        131
+      ],
+      [
+        1797338335510,
+        213,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        131
+      ],
+      [
+        1797338335554,
+        214,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        133
+      ],
+      [
+        1797338335609,
+        215,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        133
+      ],
+      [
+        1797338336055,
+        216,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        133
+      ],
+      [
+        1797338336113,
+        217,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        134
+      ],
+      [
+        1797338336605,
+        218,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        135
+      ],
+      [
+        1797338336661,
+        219,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        135
+      ],
+      [
+        1797338337105,
+        220,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        135
+      ],
+      [
+        1797338337157,
+        221,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        137
+      ],
+      [
+        1797338337210,
+        222,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        137
+      ],
+      [
+        1797338337386,
+        223,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        137
+      ],
+      [
+        1797338338353,
+        224,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        137
+      ],
+      [
+        1797338339353,
+        225,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        137
+      ],
+      [
+        1797338340356,
+        226,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        137
+      ]
+    ],
+    [
+      [
+        1797338300593,
+        102,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        51
+      ],
+      [
+        1797338300606,
+        103,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        51
+      ],
+      [
+        1797338300651,
+        104,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        53
+      ],
+      [
+        1797338301352,
+        105,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        53
+      ],
+      [
+        1797338302203,
+        106,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        55
+      ],
+      [
+        1797338302248,
+        107,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        55
+      ],
+      [
+        1797338302356,
+        108,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        55
+      ],
+      [
+        1797338303348,
+        109,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        55
+      ],
+      [
+        1797338303705,
+        110,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        55
+      ],
+      [
+        1797338303751,
+        111,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        57
+      ],
+      [
+        1797338303811,
+        112,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        57
+      ],
+      [
+        1797338304464,
+        113,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        57
+      ],
+      [
+        1797338304622,
+        114,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        58
+      ],
+      [
+        1797338304639,
+        115,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        58
+      ],
+      [
+        1797338304906,
+        116,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        58
+      ],
+      [
+        1797338304959,
+        117,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        59
+      ],
+      [
+        1797338305455,
+        118,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        60
+      ],
+      [
+        1797338305516,
+        119,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        61
+      ],
+      [
+        1797338306012,
+        120,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        61
+      ],
+      [
+        1797338306061,
+        121,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        62
+      ],
+      [
+        1797338306559,
+        122,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        63
+      ],
+      [
+        1797338307055,
+        123,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        64
+      ],
+      [
+        1797338307118,
+        124,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        65
+      ],
+      [
+        1797338307613,
+        125,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        66
+      ],
+      [
+        1797338307659,
+        126,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        66
+      ],
+      [
+        1797338308113,
+        127,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        66
+      ],
+      [
+        1797338308156,
+        128,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        67
+      ],
+      [
+        1797338308654,
+        129,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        69
+      ],
+      [
+        1797338309151,
+        130,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        69
+      ],
+      [
+        1797338309203,
+        131,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        70
+      ],
+      [
+        1797338309702,
+        132,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        71
+      ],
+      [
+        1797338309748,
+        133,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        71
+      ],
+      [
+        1797338310202,
+        134,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        71
+      ],
+      [
+        1797338310253,
+        135,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        73
+      ],
+      [
+        1797338310754,
+        136,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        74
+      ],
+      [
+        1797338310803,
+        137,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        74
+      ],
+      [
+        1797338311254,
+        138,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        74
+      ],
+      [
+        1797338311300,
+        139,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        75
+      ],
+      [
+        1797338311801,
+        140,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        76
+      ],
+      [
+        1797338311855,
+        141,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        77
+      ],
+      [
+        1797338312352,
+        142,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        78
+      ],
+      [
+        1797338312856,
+        143,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        78
+      ],
+      [
+        1797338312901,
+        144,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        79
+      ],
+      [
+        1797338313402,
+        145,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        81
+      ],
+      [
+        1797338313453,
+        146,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        81
+      ],
+      [
+        1797338313913,
+        147,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        81
+      ],
+      [
+        1797338313964,
+        148,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        82
+      ],
+      [
+        1797338314451,
+        149,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        83
+      ],
+      [
+        1797338314955,
+        150,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        83
+      ],
+      [
+        1797338315002,
+        151,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        85
+      ],
+      [
+        1797338315507,
+        152,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        86
+      ],
+      [
+        1797338316005,
+        153,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        86
+      ],
+      [
+        1797338316051,
+        154,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        87
+      ],
+      [
+        1797338316553,
+        155,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        89
+      ],
+      [
+        1797338317056,
+        156,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        89
+      ],
+      [
+        1797338317103,
+        157,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        90
+      ],
+      [
+        1797338317605,
+        158,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        90
+      ],
+      [
+        1797338317751,
+        159,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        91
+      ],
+      [
+        1797338318251,
+        160,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        92
+      ],
+      [
+        1797338318309,
+        161,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        93
+      ],
+      [
+        1797338318802,
+        162,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        94
+      ],
+      [
+        1797338319311,
+        163,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        94
+      ],
+      [
+        1797338319351,
+        164,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        95
+      ],
+      [
+        1797338319856,
+        165,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        97
+      ],
+      [
+        1797338320357,
+        166,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        97
+      ],
+      [
+        1797338320408,
+        167,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        98
+      ],
+      [
+        1797338320917,
+        168,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        99
+      ],
+      [
+        1797338321415,
+        169,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        99
+      ],
+      [
+        1797338321468,
+        170,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        100
+      ],
+      [
+        1797338321525,
+        171,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        101
+      ],
+      [
+        1797338322030,
+        172,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        102
+      ],
+      [
+        1797338322532,
+        173,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        102
+      ],
+      [
+        1797338322565,
+        174,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        103
+      ],
+      [
+        1797338323071,
+        175,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        104
+      ],
+      [
+        1797338323131,
+        176,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        105
+      ],
+      [
+        1797338323625,
+        177,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        106
+      ],
+      [
+        1797338324117,
+        178,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        107
+      ],
+      [
+        1797338324171,
+        179,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        107
+      ],
+      [
+        1797338324641,
+        180,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        107
+      ],
+      [
+        1797338324686,
+        181,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        108
+      ],
+      [
+        1797338324731,
+        182,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        109
+      ],
+      [
+        1797338325225,
+        183,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        110
+      ],
+      [
+        1797338325736,
+        184,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        110
+      ],
+      [
+        1797338325764,
+        185,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        111
+      ],
+      [
+        1797338326271,
+        186,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        112
+      ],
+      [
+        1797338326333,
+        187,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        113
+      ],
+      [
+        1797338326835,
+        188,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        114
+      ],
+      [
+        1797338327336,
+        189,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        114
+      ],
+      [
+        1797338327369,
+        190,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        115
+      ],
+      [
+        1797338327866,
+        191,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        116
+      ],
+      [
+        1797338327927,
+        192,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        117
+      ],
+      [
+        1797338328430,
+        193,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        118
+      ],
+      [
+        1797338328943,
+        194,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        118
+      ],
+      [
+        1797338328974,
+        195,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        119
+      ],
+      [
+        1797338330017,
+        196,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        120
+      ],
+      [
+        1797338331239,
+        197,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        121
+      ],
+      [
+        1797338331239,
+        198,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        121
+      ],
+      [
+        1797338331239,
+        199,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        121
+      ],
+      [
+        1797338331244,
+        200,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        121
+      ],
+      [
+        1797338331322,
+        201,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        122
+      ],
+      [
+        1797338331808,
+        202,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        122
+      ],
+      [
+        1797338331871,
+        203,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        123
+      ],
+      [
+        1797338332376,
+        204,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        124
+      ],
+      [
+        1797338332419,
+        205,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        125
+      ],
+      [
+        1797338332930,
+        206,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        126
+      ],
+      [
+        1797338333410,
+        207,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        127
+      ],
+      [
+        1797338333928,
+        208,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        127
+      ],
+      [
+        1797338333956,
+        209,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        128
+      ],
+      [
+        1797338334041,
+        210,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        129
+      ],
+      [
+        1797338334636,
+        211,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        130
+      ],
+      [
+        1797338335015,
+        212,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        131
+      ],
+      [
+        1797338335521,
+        213,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        131
+      ],
+      [
+        1797338335557,
+        214,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        133
+      ],
+      [
+        1797338335613,
+        215,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        133
+      ],
+      [
+        1797338336064,
+        216,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        133
+      ],
+      [
+        1797338336120,
+        217,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        134
+      ],
+      [
+        1797338336613,
+        218,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        135
+      ],
+      [
+        1797338336689,
+        219,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        135
+      ],
+      [
+        1797338337120,
+        220,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        135
+      ],
+      [
+        1797338337168,
+        221,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        137
+      ],
+      [
+        1797338337223,
+        222,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        137
+      ],
+      [
+        1797338337407,
+        223,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        137
+      ],
+      [
+        1797338338356,
+        224,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        137
+      ],
+      [
+        1797338339356,
+        225,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        137
+      ],
+      [
+        1797338340357,
+        226,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        137
+      ]
+    ]
+  ],
+  "readyAfterPairMs": 1477,
+  "success": true
+}

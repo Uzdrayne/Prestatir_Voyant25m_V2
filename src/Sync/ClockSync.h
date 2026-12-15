@@ -22,6 +22,15 @@ struct ClockQuality {
     uint8_t sampleCount;
 };
 
+struct ClockDiagnostics {
+    uint8_t usable = 0;
+    uint8_t expired = 0;
+    uint8_t slow = 0;
+    uint32_t newestAgeMs = UINT32_MAX;
+    uint32_t worstRecentRttMs = 0;
+    uint32_t uncertaintyMs = 0;
+};
+
 // Timestamps use monotonic 32-bit milliseconds; all measured intervals must be
 // shorter than half the clock range.
 bool estimateClock(uint32_t masterSend, uint32_t peerReceive,
@@ -35,7 +44,8 @@ public:
     bool addSample(uint32_t masterSend, uint32_t peerReceive,
                    uint32_t peerSend, uint32_t masterReceive);
     bool quality(uint32_t nowMs, uint32_t maxAgeMs, uint32_t maxRoundTripMs,
-                 uint32_t maxUncertaintyMs, ClockQuality& result) const;
+                 uint32_t maxUncertaintyMs, ClockQuality& result,
+                 ClockDiagnostics* diagnostics = nullptr) const;
 
 private:
     struct Sample {

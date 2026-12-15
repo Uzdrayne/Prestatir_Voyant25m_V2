@@ -994,6 +994,29 @@ void testMissingStopAckCancelsTheDeferredStop() {
     assert(n.node.seriesSession().state() == SeriesSessionState::Idle);
 }
 
+void testClockAcquisitionThenBlockedPoll() {
+    Network n;
+    n.pair();
+    const auto poll = [&](uint32_t now) {
+        const bool sent = n.leader.synchronizeClocks(now, ClockPoll::Acquisition);
+        if (sent) n.pump(now);
+        return sent;
+    };
+    assert(poll(2200));
+    assert(!poll(2349));
+    assert(poll(2350));
+    assert(poll(2500));
+    assert(poll(2650));
+    assert(poll(2800));
+    assert(!poll(3249));
+    n.leader.prepareSeries(704, {60000, 2000, 3000, 1}, 7, 3250);
+    assert(!poll(3250));
+    n.pump(3251);
+    assert(poll(3275));
+    assert(!poll(3724));
+    assert(poll(3725));
+}
+
 void testClockSyncResumesAfterAllScheduledActionAcks() {
     Network n;
     n.pair();
@@ -1024,6 +1047,11 @@ void testStopWithStaleClocksFallsBackToImmediateRecovery() {
     n.node.update(3320);
     n.leader.stopSeries(9, 5000);
     assert(n.leader.operation().rollingBack);
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    assert(strcmp(n.leader.operation().refusal, "samples") == 0);
+    assert(n.leader.operation().refusedMember == n.b);
+    assert(n.leader.operation().clockDiagnostics.expired >= 3);
+#endif
     assert(n.leader.operation().result == Result::Unavailable);
     n.pump(5000);
     assert(n.leader.operation().rollbackComplete);
@@ -1471,7 +1499,51 @@ void testLowBatteryMasterAllowsMembersToFinishAfterLeaseExpiry() {
     assert(n.node.role() == Role::Free);
 }
 
+void testReceiptRotationAfterInactivity() {
+    Network n;
+    GroupMessage pair;
+    pair.type = MessageType::Pair;
+    pair.targetBoot = 200;
+    pair.group = 9;
+    pair.sequence = 1;
+    uint32_t now = 0xffff0000U;
+    GroupMessage first;
+    for (uint8_t i = 0; i < GroupController::maxPeers + 2; ++i) {
+        pair.owner = MacAddress{2, 1, 2, 3, 4, i};
+        pair.boot = 500 + i;
+        if (i == 0) first = pair;
+        if (i == GroupController::maxPeers) {
+            n.node.receive(pair.owner, pair, now);
+            assert(n.frames.back().message.value == static_cast<uint8_t>(Result::Full));
+            now += GroupController::leaseMs;
+            n.node.update(now);
+        }
+        GroupMessage announcement;
+        announcement.boot = pair.boot;
+        announcement.group = pair.group;
+        announcement.value = static_cast<uint8_t>(Role::Leader);
+        announcement.owner = pair.owner;
+        n.node.receive(pair.owner, announcement, now);
+        n.node.receive(pair.owner, pair, now);
+        assert(n.node.role() == Role::Follower && n.node.owner() == pair.owner);
+        GroupMessage release = pair;
+        release.type = MessageType::Release;
+        release.sequence++;
+        n.node.receive(pair.owner, release, now);
+        assert(n.node.role() == Role::Free);
+        ++now;
+    }
+    n.node.receive(first.owner, first, now);
+    assert(n.node.role() == Role::Free);
+    GroupMessage freeAnnouncement;
+    freeAnnouncement.boot = first.boot;
+    n.node.receive(first.owner, freeAnnouncement, now);
+    n.node.receive(first.owner, first, now);
+    assert(n.node.role() == Role::Free);
+}
+
 int main() {
+    testReceiptRotationAfterInactivity();
     testFinishedSeriesReturnsToStandbyOnCancel();
     testNameIsBroadcastInChunksAndReassembled();
     testBrightnessIsCarriedBySeriesPreparationOnly();
@@ -1510,6 +1582,7 @@ int main() {
     testLostSkipOrderIsRetriedAt100MsForTheOriginal500MsDeadline();
     testMissingStopAckCancelsTheDeferredStop();
     testClockSyncResumesAfterAllScheduledActionAcks();
+    testClockAcquisitionThenBlockedPoll();
     testStopWithStaleClocksFallsBackToImmediateRecovery();
     testRejectedTimedActionAbortsWithoutWaitingForOtherAcks();
     testLateRecoveryStopsAnAlreadyStartedSeries();

@@ -12,7 +12,11 @@ namespace {
 constexpr uint8_t batteryPin = 3;
 constexpr uint8_t waitingLevel = 5;
 constexpr uint8_t activeLevel = 255;
+#ifdef PRESTATIR_CLOCK_TRIAL
+constexpr uint32_t clockSyncPollIntervalMs = 25;
+#else
 constexpr uint32_t clockSyncPollIntervalMs = 500;
+#endif
 constexpr uint32_t previewHoldMs = 3000;
 }
 
@@ -53,16 +57,20 @@ void Application::begin() {
 }
 
 void Application::update() {
-    const uint32_t nowMs = millis();
-    updateBattery(nowMs);
+    updateBattery(millis());
     if (discoveryReady_) {
         discovery_.update();
+        const uint32_t nowMs = millis();
         if (group_.role() == Role::Leader) {
             if (!clockSyncPolling_
                 || nowMs - lastClockSyncPollMs_ >= clockSyncPollIntervalMs) {
                 clockSyncPolling_ = true;
                 lastClockSyncPollMs_ = nowMs;
+#ifdef PRESTATIR_CLOCK_TRIAL
+                group_.synchronizeClocks(nowMs, ClockPoll::Acquisition);
+#else
                 group_.synchronizeClocks(nowMs);
+#endif
             }
         } else {
             clockSyncPolling_ = false;
@@ -71,6 +79,7 @@ void Application::update() {
     if (webReady_) {
         DiagnosticServer::Command command;
         if (web_.takeCommand(command)) {
+            const uint32_t nowMs = millis();
             if (command.action == Action::SeriesPrepare) {
                 group_.prepareSeries(command.requestId, command.seriesConfig, command.requestId, nowMs);
             } else if (command.action == Action::SeriesCancel) {
@@ -90,15 +99,15 @@ void Application::update() {
         }
         DiagnosticServer::SettingsRequest settingsRequest;
         if (web_.takeSettings(settingsRequest)) {
-            applySettings(settingsRequest, nowMs);
+            applySettings(settingsRequest, millis());
         }
     }
     updateLeds(millis());
     if (webReady_) {
-        web_.publish(group_, discovery_.droppedEvents(), nowMs);
+        web_.publish(group_, discovery_.droppedEvents(), millis());
         web_.update();
     }
-    if (battery_.sleepDue(nowMs)) {
+    if (battery_.sleepDue(millis())) {
         Serial.println("BATTERY: entering deep sleep; external battery protection still required");
         if (ledsReady_) leds_.set(0, 0);
         if (!WiFi.mode(WIFI_OFF)) Serial.println("ERROR: Wi-Fi shutdown failed before deep sleep");
@@ -139,6 +148,9 @@ void Application::applySettings(const DiagnosticServer::SettingsRequest& request
         return;
     }
     if (!idle || group_.role() == Role::Follower) {
+        if (request.mode == Mode::Save) {
+            web_.sendSettingsResult(request, !idle ? "series-active" : "follower");
+        }
         return;
     }
     if (request.mode == Mode::Preview) {
@@ -162,6 +174,7 @@ void Application::applySettings(const DiagnosticServer::SettingsRequest& request
         Serial.println("ERROR: settings could not be saved");
     }
     web_.setSettings(settings_, settingsRevision_, settingsSaveFailed_);
+    web_.sendSettingsResult(request, settingsSaveFailed_ ? "storage" : "none");
 }
 
 void Application::updateLeds(uint32_t nowMs) {

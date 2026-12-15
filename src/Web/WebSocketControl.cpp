@@ -48,6 +48,9 @@ bool readSeriesConfig(JsonVariantConst value, SeriesConfig& config) {
 void DiagnosticServer::socketEvent(AsyncWebSocketClient* client, AwsEventType type,
                                    void* arg, uint8_t* data, size_t length) {
     SocketEvent event;
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    event.receivedMs = millis();
+#endif
     event.client = client->id();
     if (type == WS_EVT_CONNECT) {
         if (socket_.count() > maxClients) {
@@ -128,6 +131,9 @@ void DiagnosticServer::update() {
             const auto result = session->frame.append(event.frame, event.index, event.frameLength,
                                                        event.final, event.data, event.length);
             if (result == FrameResult::Complete) {
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+                session->receivedMs = event.receivedMs;
+#endif
                 handleMessage(*session);
             } else if (result == FrameResult::Invalid || result == FrameResult::TooLarge) {
                 Serial.println("ERROR: invalid WebSocket fragmentation");
@@ -161,16 +167,23 @@ void DiagnosticServer::sendFrame(uint32_t client, const String& frame) {
     }
 }
 
-void DiagnosticServer::sendState(uint32_t client) {
-    if (++revision_ == 0) ++revision_;
-    const String frame = "{\"v\":1,\"type\":\"state\",\"revision\":" + String(revision_)
-        + ",\"status\":" + statusJson() + "}";
-    if (client) {
-        sendFrame(client, frame);
-    } else {
-        for (const auto& session : sessions_) {
-            if (session.active && session.journal >= 0) sendFrame(session.client, frame);
+void DiagnosticServer::flushStates() {
+    // A slow client retains a dirty bit, never a backlog of obsolete snapshots.
+    String frame;
+    for (auto& session : sessions_) {
+        if (!session.active || session.journal < 0 || !session.statePending || session.awaitingRevision) continue;
+        if (frame.isEmpty()) {
+            if (++revision_ == 0) ++revision_;
+            frame = "{\"v\":1,\"type\":\"state\",\"revision\":" + String(revision_)
+                + ",\"status\":" + statusJson();
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+            frame += ",\"serverMs\":" + String(millis());
+#endif
+            frame += '}';
         }
+        session.statePending = false;
+        if (session.stateAck) session.awaitingRevision = revision_;
+        sendFrame(session.client, frame);
     }
 }
 
@@ -179,7 +192,7 @@ void DiagnosticServer::sendError(uint32_t client, const char* error, uint32_t se
         + ",\"seq\":" + String(sequence) + ",\"code\":\"" + error + "\"}");
 }
 
-void DiagnosticServer::sendReceipt(uint32_t client, const WebReceipt& receipt) {
+void DiagnosticServer::sendReceipt(uint32_t client, const WebReceipt& receipt, const Session* source) {
     const char* phase = receipt.phase == WebPhase::Accepted ? "accepted"
         : receipt.phase == WebPhase::Completed ? "completed" : "rejected";
     const char* error = receipt.error == WebError::Busy ? "busy"
@@ -191,6 +204,20 @@ void DiagnosticServer::sendReceipt(uint32_t client, const WebReceipt& receipt) {
         frame += ",\"operation\":";
         appendOperation(frame, receipt.operation);
     }
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    if (source) frame += ",\"receivedMs\":" + String(source->receivedMs);
+    if (receipt.phase == WebPhase::Completed) {
+        const auto& probes = receipt.operation.probes;
+        frame += ",\"blockedPolls\":" + String(probes.blocked)
+            + ",\"probeTimeouts\":" + String(probes.timeouts)
+            + ",\"probeSendFailures\":" + String(probes.sendFailures);
+    }
+    const auto* connection = socket_.client(client);
+    if (connection) frame += ",\"queued\":" + String(connection->queueLen());
+    frame += ",\"serverMs\":" + String(millis());
+#else
+    (void)source;
+#endif
     frame += '}';
     sendFrame(client, frame);
 }
@@ -228,8 +255,11 @@ void DiagnosticServer::handleMessage(Session& session) {
         }
         session.journal = slot;
         session.lastHeardMs = millis();
-        sendFrame(session.client, "{\"v\":1,\"type\":\"welcome\",\"bootId\":" + String(snapshot_.boot) + "}");
-        sendState(session.client);
+        session.stateAck = document["stateAck"].is<bool>() && document["stateAck"].as<bool>();
+        sendFrame(session.client, "{\"v\":1,\"type\":\"welcome\",\"bootId\":" + String(snapshot_.boot)
+            + (session.stateAck ? ",\"stateAck\":true}" : "}"));
+        session.statePending = true;
+        flushStates();
         if (!document["pending"].isNull()) {
             if (!document["pending"]["seq"].is<uint32_t>() || !document["pending"]["bootId"].is<uint32_t>()) {
                 sendError(session.client, "invalid-pending");
@@ -249,6 +279,15 @@ void DiagnosticServer::handleMessage(Session& session) {
     }
     if (session.journal < 0) {
         sendError(session.client, "hello-required");
+        return;
+    }
+    if (strcmp(type, "state-ack") == 0 && session.stateAck) {
+        if (!document["revision"].is<uint32_t>() || !session.awaitingRevision
+            || document["revision"].as<uint32_t>() != session.awaitingRevision) {
+            sendError(session.client, "invalid-state-ack");
+            return;
+        }
+        session.awaitingRevision = 0;
         return;
     }
     if (strcmp(type, "ping") == 0 && document["id"].is<uint32_t>()) {
@@ -318,7 +357,7 @@ void DiagnosticServer::handleMessage(Session& session) {
         pendingRequestId_ = command.requestId;
         commandInFlight_ = true;
     }
-    sendReceipt(session.client, receipt);
+    sendReceipt(session.client, receipt, &session);
 }
 
 void DiagnosticServer::setSettings(const DeviceSettings& settings, uint32_t revision, bool saveFailed) {
@@ -334,16 +373,31 @@ bool DiagnosticServer::takeSettings(SettingsRequest& request) {
     return true;
 }
 
-// Aperçu et enregistrement des réglages locaux. Le résultat est lu dans l'état publié ; seules
-// les demandes invalides ou interdites pendant une série reçoivent une erreur.
+void DiagnosticServer::sendSettingsResult(const SettingsRequest& request, const char* error) {
+    sendFrame(request.client, "{\"v\":1,\"type\":\"settings-result\",\"bootId\":" + String(snapshot_.boot)
+        + ",\"seq\":" + String(request.sequence) + ",\"error\":\"" + error + "\"}");
+}
+
 void DiagnosticServer::handleSettings(Session& session, JsonDocument& document) {
+    const char* mode = document["mode"] | "";
+    SettingsRequest request;
+    request.client = session.client;
+    if (strcmp(mode, "save") == 0) {
+        if (!document["seq"].is<uint32_t>() || !document["seq"].as<uint32_t>()) {
+            sendError(session.client, "invalid-settings");
+            return;
+        }
+        request.sequence = document["seq"].as<uint32_t>();
+    }
+    const auto reject = [&](const char* error) {
+        if (request.sequence) sendSettingsResult(request, error);
+        else sendError(session.client, error);
+    };
     if (!document["bootId"].is<uint32_t>() || document["bootId"].as<uint32_t>() != snapshot_.boot) {
-        sendError(session.client, "restarted");
+        reject("restarted");
         return;
     }
     session.lastHeardMs = millis();
-    const char* mode = document["mode"] | "";
-    SettingsRequest request;
     if (strcmp(mode, "preview-end") == 0) {
         request.mode = SettingsRequest::Mode::PreviewEnd;
     } else if (strcmp(mode, "preview") == 0 || strcmp(mode, "save") == 0) {
@@ -351,7 +405,7 @@ void DiagnosticServer::handleSettings(Session& session, JsonDocument& document) 
         if (!document["red"].is<uint32_t>() || !document["green"].is<uint32_t>()
             || !validBrightnessPercent(document["red"].as<uint32_t>())
             || !validBrightnessPercent(document["green"].as<uint32_t>())) {
-            sendError(session.client, "invalid-settings");
+            reject("invalid-settings");
             return;
         }
         request.settings.redPercent = static_cast<uint8_t>(document["red"].as<uint32_t>());
@@ -366,9 +420,17 @@ void DiagnosticServer::handleSettings(Session& session, JsonDocument& document) 
             request.previewGreen = document["litGreen"].as<bool>();
         }
         if (request.mode == SettingsRequest::Mode::Save) {
+            if (!document["revision"].is<uint32_t>() || document["revision"].as<uint32_t>() != settingsRevision_) {
+                reject("stale");
+                return;
+            }
+            if (settingsPending_ && pendingSettings_.mode == SettingsRequest::Mode::Save) {
+                reject("busy");
+                return;
+            }
             const char* name = document["name"] | static_cast<const char*>(nullptr);
             if (!name || (name[0] != '\0' && !validDeviceName(name))) {
-                sendError(session.client, "invalid-settings");
+                reject("invalid-settings");
                 return;
             }
             strncpy(request.settings.name, name, sizeof(request.settings.name) - 1);
@@ -381,11 +443,11 @@ void DiagnosticServer::handleSettings(Session& session, JsonDocument& document) 
         && (snapshot_.seriesState == SeriesSessionState::Prepared
             || snapshot_.seriesState == SeriesSessionState::Scheduled
             || snapshot_.seriesState == SeriesSessionState::Running)) {
-        sendError(session.client, "series-active");
+        reject("series-active");
         return;
     }
     // Un enregistrement en attente ne doit pas être écrasé par un aperçu plus récent.
-    if (!settingsPending_ || request.mode == SettingsRequest::Mode::Save) {
+    if (!settingsPending_ || pendingSettings_.mode != SettingsRequest::Mode::Save) {
         pendingSettings_ = request;
         settingsPending_ = true;
     }

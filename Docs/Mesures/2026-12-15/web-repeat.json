@@ -1,0 +1,664 @@
+{
+  "operations": [
+    {
+      "action": "create",
+      "seq": 1,
+      "ms": 36,
+      "result": "ok",
+      "requestId": 1,
+      "targets": 0
+    },
+    {
+      "action": "pair",
+      "seq": 2,
+      "ms": 125,
+      "result": "ok",
+      "requestId": 2,
+      "targets": 1
+    },
+    {
+      "action": "series-prepare",
+      "seq": 3,
+      "ms": 43,
+      "result": "ok",
+      "requestId": 3,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 4,
+      "ms": 535,
+      "result": "ok",
+      "requestId": 4,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 5,
+      "ms": 520,
+      "result": "ok",
+      "requestId": 5,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 6,
+      "ms": 570,
+      "result": "ok",
+      "requestId": 6,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 7,
+      "ms": 46,
+      "result": "ok",
+      "requestId": 7,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 8,
+      "ms": 532,
+      "result": "ok",
+      "requestId": 8,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 9,
+      "ms": 544,
+      "result": "ok",
+      "requestId": 9,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 10,
+      "ms": 557,
+      "result": "ok",
+      "requestId": 10,
+      "targets": 2
+    },
+    {
+      "action": "series-prepare",
+      "seq": 11,
+      "ms": 58,
+      "result": "ok",
+      "requestId": 11,
+      "targets": 2
+    },
+    {
+      "action": "series-start",
+      "seq": 12,
+      "ms": 519,
+      "result": "ok",
+      "requestId": 12,
+      "targets": 2
+    },
+    {
+      "action": "series-skip-reload",
+      "seq": 13,
+      "ms": 520,
+      "result": "ok",
+      "requestId": 13,
+      "targets": 2
+    },
+    {
+      "action": "series-stop",
+      "seq": 14,
+      "ms": 105,
+      "result": "unavailable",
+      "requestId": 14,
+      "targets": 2
+    }
+  ],
+  "states": [
+    [
+      [
+        1797338229787,
+        1,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        0
+      ],
+      [
+        1797338229936,
+        3,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "leader",
+        1
+      ],
+      [
+        1797338230022,
+        4,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        2
+      ],
+      [
+        1797338230373,
+        5,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        2
+      ],
+      [
+        1797338231358,
+        6,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        2
+      ],
+      [
+        1797338232358,
+        7,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        2
+      ],
+      [
+        1797338232408,
+        8,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        2
+      ],
+      [
+        1797338232464,
+        9,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        3
+      ],
+      [
+        1797338232519,
+        10,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        4
+      ],
+      [
+        1797338232560,
+        11,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        4
+      ],
+      [
+        1797338233016,
+        12,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        5
+      ],
+      [
+        1797338233079,
+        13,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        5
+      ],
+      [
+        1797338233537,
+        14,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        5
+      ],
+      [
+        1797338233612,
+        15,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        6
+      ],
+      [
+        1797338234123,
+        16,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        7
+      ],
+      [
+        1797338234184,
+        17,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        8
+      ],
+      [
+        1797338234256,
+        18,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        8
+      ],
+      [
+        1797338234668,
+        19,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        8
+      ],
+      [
+        1797338234715,
+        20,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        9
+      ],
+      [
+        1797338235212,
+        21,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        9
+      ],
+      [
+        1797338235263,
+        22,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        10
+      ],
+      [
+        1797338235780,
+        23,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        10
+      ],
+      [
+        1797338235878,
+        24,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        12
+      ],
+      [
+        1797338236366,
+        25,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        13
+      ],
+      [
+        1797338236415,
+        26,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        13
+      ],
+      [
+        1797338236867,
+        27,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        13
+      ],
+      [
+        1797338236927,
+        28,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        14
+      ]
+    ],
+    [
+      [
+        1797338229853,
+        2,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "free",
+        0
+      ],
+      [
+        1797338229960,
+        3,
+        1325012254,
+        "idle",
+        0,
+        null,
+        "leader",
+        1
+      ],
+      [
+        1797338230049,
+        4,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        2
+      ],
+      [
+        1797338230386,
+        5,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        2
+      ],
+      [
+        1797338231399,
+        6,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        2
+      ],
+      [
+        1797338232374,
+        7,
+        1325012254,
+        "idle",
+        0,
+        false,
+        "leader",
+        2
+      ],
+      [
+        1797338232420,
+        8,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        2
+      ],
+      [
+        1797338232503,
+        9,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        3
+      ],
+      [
+        1797338232533,
+        10,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        4
+      ],
+      [
+        1797338232595,
+        11,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        4
+      ],
+      [
+        1797338233031,
+        12,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        5
+      ],
+      [
+        1797338233103,
+        13,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        5
+      ],
+      [
+        1797338233550,
+        14,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        5
+      ],
+      [
+        1797338233640,
+        15,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        6
+      ],
+      [
+        1797338234168,
+        16,
+        1325012254,
+        "idle",
+        0,
+        true,
+        "leader",
+        7
+      ],
+      [
+        1797338234214,
+        17,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        8
+      ],
+      [
+        1797338234269,
+        18,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        8
+      ],
+      [
+        1797338234681,
+        19,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        8
+      ],
+      [
+        1797338234731,
+        20,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        9
+      ],
+      [
+        1797338235226,
+        21,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        9
+      ],
+      [
+        1797338235275,
+        22,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        10
+      ],
+      [
+        1797338235793,
+        23,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        10
+      ],
+      [
+        1797338235922,
+        24,
+        1325012254,
+        "scheduled",
+        0,
+        true,
+        "leader",
+        12
+      ],
+      [
+        1797338236378,
+        25,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        13
+      ],
+      [
+        1797338236430,
+        26,
+        1325012254,
+        "reloading",
+        0,
+        true,
+        "leader",
+        13
+      ],
+      [
+        1797338236891,
+        27,
+        1325012254,
+        "red",
+        0,
+        true,
+        "leader",
+        13
+      ],
+      [
+        1797338236943,
+        28,
+        1325012254,
+        "finished",
+        0,
+        true,
+        "leader",
+        14
+      ]
+    ]
+  ],
+  "readyAfterPairMs": 2394,
+  "error": "{\"v\":1,\"type\":\"command\",\"bootId\":1325012254,\"seq\":14,\"requestId\":14,\"phase\":\"completed\",\"error\":\"none\",\"operation\":{\"requestId\":14,\"action\":\"series-stop\",\"sessionId\":11,\"startAtMs\":29800,\"running\":false,\"scheduled\":true,\"recoveryPairing\":false,\"rollbackAttempted\":true,\"rollingBack\":false,\"rollbackComplete\":true,\"result\":\"unavailable\",\"targets\":[{\"mac\":\"E4:B3:23:C2:41:44\",\"confirmation\":\"pending\",\"result\":\"ok\",\"rollbackRequired\":true,\"rollbackConfirmation\":\"confirmed\",\"rollbackResult\":\"ok\"},{\"mac\":\"AC:EB:E6:4B:66:54\",\"confirmation\":\"pending\",\"result\":\"ok\",\"rollbackRequired\":true,\"rollbackConfir"
+}
