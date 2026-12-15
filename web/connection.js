@@ -127,7 +127,7 @@
       }
     }
 
-    lose(reason) {
+    lose(reason, immediate = false) {
       const socket = this.socket;
       this.socket = null;
       this.ready = false;
@@ -135,14 +135,17 @@
       this.callbacks.onConnection('reconnecting', reason);
       if (socket) socket.close();
       clearTimeout(this.retryTimer);
-      if (this.started) {
+      if (this.started && immediate) {
+        this.retryMs = 500;
+        this.connect();
+      } else if (this.started) {
         this.retryTimer = setTimeout(() => this.connect(), this.retryMs);
         this.retryMs = Math.min(this.retryMs * 2, 8000);
       }
     }
 
     reconnect() {
-      if (this.started) this.lose('resynchronizing');
+      if (this.started) this.lose('resynchronizing', true);
     }
 
     receive(frame) {
@@ -228,10 +231,16 @@
       }
     }
 
-    command(action, mac, config) {
-      if (!this.ready || this.pending || !this.socket || this.socket.readyState !== WebSocket.OPEN) {
+    requireFreshState() {
+      if (this.ready && performance.now() - this.lastStateMs >= stateTimeoutMs) this.lose('state-timeout');
+      if (!this.ready || !this.socket || this.socket.readyState !== WebSocket.OPEN) {
         throw new Error('not-ready');
       }
+    }
+
+    command(action, mac, config) {
+      this.requireFreshState();
+      if (this.pending) throw new Error('not-ready');
       if (this.record.seq === 0xffffffff) throw new Error('sequence-exhausted');
       const seq = ++this.record.seq;
       this.record.pending = {seq, bootId: this.boot, action};
@@ -247,9 +256,7 @@
 
     // Les sauvegardes ont leur propre séquence, indépendante du journal des commandes.
     sendSettings(fields) {
-      if (!this.ready || !this.socket || this.socket.readyState !== WebSocket.OPEN) {
-        throw new Error('not-ready');
-      }
+      this.requireFreshState();
       if (!this.send({v: 1, type: 'settings', bootId: this.boot, ...fields})) {
         throw new Error('transport-error');
       }

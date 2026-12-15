@@ -75,6 +75,12 @@
     else notice.hidden = true;
 
     $('firmware-version').textContent = 'Firmware ' + (s && s.settings ? s.settings.firmware : '—');
+    const otaHint = !s ? 'Connexion au voyant nécessaire.'
+      : s.role !== 'free' ? 'Libérez le voyant dans Groupe avant la mise à jour.'
+      : s.busy || s.series.state !== 'idle' || s.series.uncertain || saving ? 'Voyant occupé.'
+      : dirty() ? 'Enregistrez ou annulez vos modifications avant de continuer.' : '';
+    $('ota-hint').textContent = otaHint || 'Fichier signé .bin depuis ce téléphone ou un ordinateur.';
+    $('ota-file').disabled = Boolean(otaHint);
     if (s && s.settings) {
       const stored = fromStatus(s);
       if (!baseline) {
@@ -168,6 +174,10 @@
     location.assign('/');
   });
   $('settings-back').addEventListener('click', stopPreview);
+  $('ota-file').addEventListener('click', () => {
+    stopPreview();
+    location.assign('/ota.html');
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') stopPreview();
     else syncPreview();

@@ -106,6 +106,15 @@ void DiagnosticServer::detach(Session& session) {
 }
 
 void DiagnosticServer::update() {
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    const uint32_t startedUs = micros();
+    const uint32_t updateMs = millis();
+    const uint32_t gapMs = updateMs - lastUpdateMs_;
+    lastUpdateMs_ = updateMs;
+    for (auto& session : sessions_) {
+        if (session.active && gapMs > session.maxLoopGapMs) session.maxLoopGapMs = gapMs;
+    }
+#endif
     dns_.processNextRequest();
     SocketEvent event;
     for (size_t count = 0; count < 16 && xQueueReceive(events_, &event, 0) == pdTRUE; ++count) {
@@ -155,7 +164,21 @@ void DiagnosticServer::update() {
             detach(session);
         }
     }
-    socket_.cleanupClients(maxClients);
+    // Disconnect callbacks already remove clients; only the fallback sweep needs polling.
+    if (nowMs - lastCleanupMs_ >= 50U) {
+        lastCleanupMs_ = nowMs;
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+        const uint32_t cleanupStartUs = micros();
+#endif
+        socket_.cleanupClients(maxClients);
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+        cleanupUs_ += micros() - cleanupStartUs;
+#endif
+    }
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    updateUs_ += micros() - startedUs;
+    ++updateCount_;
+#endif
 }
 
 void DiagnosticServer::sendFrame(uint32_t client, const String& frame) {
@@ -173,13 +196,20 @@ void DiagnosticServer::flushStates() {
     for (auto& session : sessions_) {
         if (!session.active || session.journal < 0 || !session.statePending || session.awaitingRevision) continue;
         if (frame.isEmpty()) {
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+            const uint32_t startedUs = micros();
+#endif
             if (++revision_ == 0) ++revision_;
-            frame = "{\"v\":1,\"type\":\"state\",\"revision\":" + String(revision_)
-                + ",\"status\":" + statusJson();
+            frame = "{\"v\":1,\"type\":\"state\",\"revision\":" + String(revision_) + ",\"status\":";
+            appendStatus(frame, snapshot_);
 #ifdef PRESTATIR_TIMING_DIAGNOSTICS
             frame += ",\"serverMs\":" + String(millis());
 #endif
             frame += '}';
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+            serializeUs_ += micros() - startedUs;
+            ++stateCount_;
+#endif
         }
         session.statePending = false;
         if (session.stateAck) session.awaitingRevision = revision_;
@@ -292,8 +322,36 @@ void DiagnosticServer::handleMessage(Session& session) {
     }
     if (strcmp(type, "ping") == 0 && document["id"].is<uint32_t>()) {
         session.lastHeardMs = millis();
-        sendFrame(session.client, "{\"v\":1,\"type\":\"pong\",\"bootId\":" + String(snapshot_.boot)
-            + ",\"id\":" + String(document["id"].as<uint32_t>()) + "}");
+        String pong = "{\"v\":1,\"type\":\"pong\",\"bootId\":" + String(snapshot_.boot)
+            + ",\"id\":" + String(document["id"].as<uint32_t>());
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+        pong += ",\"maxLoopGapMs\":" + String(session.maxLoopGapMs);
+        session.maxLoopGapMs = 0;
+        if (document["profile"].is<bool>() && document["profile"].as<bool>()) {
+            pong += ",\"updates\":" + String(updateCount_);
+            pong += ",\"updateUs\":" + String(updateUs_);
+            pong += ",\"cleanupUs\":" + String(cleanupUs_);
+            pong += ",\"publishUs\":" + String(publishUs_);
+            pong += ",\"serializeUs\":" + String(serializeUs_);
+            pong += ",\"states\":" + String(stateCount_);
+            pong += ",\"stackFreeMin\":" + String(uxTaskGetStackHighWaterMark(nullptr));
+        }
+        pong += ",\"dispatchMs\":" + String(millis() - session.receivedMs);
+#endif
+        pong += '}';
+        sendFrame(session.client, pong);
+        return;
+    }
+    if (ota_.active()) {
+        if (strcmp(type, "settings") == 0) {
+            SettingsRequest denied;
+            denied.client = session.client;
+            denied.sequence = document["seq"] | 0U;
+            if (denied.sequence) sendSettingsResult(denied, "busy");
+            else sendError(session.client, "busy");
+        } else {
+            sendError(session.client, "busy", document["seq"] | 0U);
+        }
         return;
     }
     if (strcmp(type, "settings") == 0) {

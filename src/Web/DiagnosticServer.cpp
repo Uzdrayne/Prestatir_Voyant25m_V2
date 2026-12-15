@@ -8,6 +8,27 @@
 
 namespace prestatir {
 namespace {
+bool acceptsGzip(String encodings) {
+    encodings.toLowerCase();
+    encodings.replace(" ", "");
+    encodings.replace("\t", "");
+    bool wildcard = false;
+    int start = 0;
+    while (start < static_cast<int>(encodings.length())) {
+        int end = encodings.indexOf(',', start);
+        if (end < 0) end = encodings.length();
+        const String item = encodings.substring(start, end);
+        const int param = item.indexOf(';');
+        const String coding = param < 0 ? item : item.substring(0, param);
+        const bool allowed = param < 0 || (item.substring(param).startsWith(";q=")
+            && item.substring(param + 3).toFloat() > 0);
+        if (coding == "gzip") return allowed;
+        if (coding == "*") wildcard = allowed;
+        start = end + 1;
+    }
+    return wildcard;
+}
+
 String macText(const MacAddress& mac) {
     char text[18];
     snprintf(text, sizeof(text), "%02X:%02X:%02X:%02X:%02X:%02X",
@@ -47,6 +68,7 @@ bool DiagnosticServer::begin(const IPAddress& address, const char* ssid, bool di
         events_ = nullptr;
         return false;
     }
+    ota_.begin(server_, macText(snapshot_.self), snapshot_.boot);
     server_.on("/api/status", HTTP_GET, [this](AsyncWebServerRequest* request) {
         sendStatus(request);
     });
@@ -75,6 +97,9 @@ bool DiagnosticServer::begin(const IPAddress& address, const char* ssid, bool di
 }
 
 void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEvents, uint32_t nowMs) {
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    const uint32_t startedUs = micros();
+#endif
     Snapshot next;
     memcpy(next.devices, group.peers(), sizeof(next.devices));
     for (size_t i = 0; i < GroupController::maxPeers; ++i) {
@@ -150,15 +175,17 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
         }
         flushStates();
     }
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    publishUs_ += micros() - startedUs;
+#endif
 }
 
-String DiagnosticServer::statusJson() {
-    Snapshot snapshot;
-    portENTER_CRITICAL(&snapshotLock_);
-    snapshot = snapshot_;
-    portEXIT_CRITICAL(&snapshotLock_);
-
-    String json = "{\"ap\":\"" + ssid_ + "\",\"discoveryReady\":";
+void DiagnosticServer::appendStatus(String& json, const Snapshot& snapshot) {
+    size_t capacity = json.length() + 1280;
+    for (const auto& device : snapshot.devices) if (device.active) capacity += 200;
+    for (const auto& member : snapshot.members) if (member.used) capacity += 256;
+    if (!json.reserve(capacity)) Serial.println("WARN: status buffer preallocation failed");
+    json += "{\"ap\":\"" + ssid_ + "\",\"discoveryReady\":";
     json += discoveryReady_ ? "true" : "false";
     json += ",\"self\":\"" + macText(snapshot.self) + "\",\"role\":\"";
     json += roleName(snapshot.role);
@@ -178,7 +205,7 @@ String DiagnosticServer::statusJson() {
         + ",\"greenPercent\":" + String(snapshot.settings.greenPercent)
         + ",\"revision\":" + String(snapshot.settingsRevision)
         + ",\"saveFailed\":" + String(snapshot.settingsSaveFailed ? "true" : "false")
-        + ",\"firmware\":\"v" + String(groupProtocolVersion) + " \\u00b7 " + __DATE__ + "\"}";
+        + ",\"firmware\":\"v" + OtaUpdate::version() + " \\u00b7 radio v" + String(groupProtocolVersion) + "\"}";
     json += ",\"series\":{\"sessionId\":";
     json += String(snapshot.seriesSessionId);
     json += ",\"state\":\"";
@@ -267,7 +294,6 @@ String DiagnosticServer::statusJson() {
     json += ",\"operation\":";
     appendOperation(json, snapshot.operation);
     json += '}';
-    return json;
 }
 
 void DiagnosticServer::appendBattery(String& json, const BatteryStatus& battery, uint32_t ageMs) {
@@ -341,7 +367,19 @@ void DiagnosticServer::appendOperation(String& json, const GroupOperation& opera
 }
 
 void DiagnosticServer::sendStatus(AsyncWebServerRequest* request) {
-    AsyncWebServerResponse* response = request->beginResponse(200, "application/json; charset=utf-8", statusJson());
+    // HTTP runs on another task; WebSocket broadcasts run on the snapshot's writer task.
+    Snapshot snapshot;
+    portENTER_CRITICAL(&snapshotLock_);
+    snapshot = snapshot_;
+    portEXIT_CRITICAL(&snapshotLock_);
+    String body;
+    appendStatus(body, snapshot);
+    AsyncWebServerResponse* response = request->beginResponse(200, "application/json; charset=utf-8", body);
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    response->addHeader("X-Free-Heap", String(ESP.getFreeHeap()));
+    response->addHeader("X-Min-Free-Heap", String(ESP.getMinFreeHeap()));
+    response->addHeader("X-Max-Alloc-Heap", String(ESP.getMaxAllocHeap()));
+#endif
     response->addHeader("Cache-Control", "no-store");
     request->send(response);
 }
@@ -380,11 +418,19 @@ void DiagnosticServer::handleOtherRequest(AsyncWebServerRequest* request) {
         const String assetPath = path == "/" ? "/index.html" : path;
         for (size_t i = 0; i < embeddedAssetCount; ++i) {
             const auto& asset = embeddedAssets[i];
-            if (assetPath == asset.path) {
-                AsyncWebServerResponse* response = request->beginResponse(
-                    200, asset.contentType, asset.data, asset.size);
-                response->addHeader("Cache-Control", strncmp(asset.contentType, "font/", 5) == 0
-                    ? "public, max-age=31536000, immutable" : "no-store");
+            const bool versioned = asset.versionedPath && assetPath == asset.versionedPath;
+            if (versioned || assetPath == asset.path) {
+                const String& validator = request->header("If-None-Match");
+                const bool cached = validator == asset.etag || validator == "*";
+                const bool gzip = asset.gzipData && !cached && acceptsGzip(request->header("Accept-Encoding"));
+                auto* response = cached ? request->beginResponse(304)
+                    : request->beginResponse(200, asset.contentType, gzip ? asset.gzipData : asset.data,
+                                             gzip ? asset.gzipSize : asset.size);
+                if (gzip) response->addHeader("Content-Encoding", "gzip");
+                if (asset.gzipData) response->addHeader("Vary", "Accept-Encoding");
+                response->addHeader("ETag", asset.etag);
+                response->addHeader("Cache-Control", versioned
+                    ? "public, max-age=31536000, immutable" : "no-cache");
                 request->send(response);
                 return;
             }

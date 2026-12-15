@@ -9,6 +9,7 @@
 #include "../Group/GroupController.h"
 #include "../Hardware/DeviceSettings.h"
 #include "CommandJournal.h"
+#include "OtaUpdate.h"
 
 namespace prestatir {
 
@@ -38,6 +39,10 @@ public:
     bool takeSettings(SettingsRequest& request);
     void sendSettingsResult(const SettingsRequest& request, const char* error);
     void update();
+    bool enterLoop() { return ota_.enterLoop(); }
+    void leaveLoop(bool available) {
+        ota_.leaveLoop(available && !commandInFlight_ && !settingsPending_);
+    }
 
 private:
     struct MemberSnapshot {
@@ -96,6 +101,7 @@ private:
     struct Session {
 #ifdef PRESTATIR_TIMING_DIAGNOSTICS
         uint32_t receivedMs = 0;
+        uint32_t maxLoopGapMs = 0;
 #endif
         uint32_t client = 0;
         uint32_t lastHeardMs = 0;
@@ -110,7 +116,7 @@ private:
     void sendStatus(AsyncWebServerRequest* request);
     void sendDisciplines(AsyncWebServerRequest* request);
     void handleOtherRequest(AsyncWebServerRequest* request);
-    String statusJson();
+    void appendStatus(String& json, const Snapshot& snapshot);
     void appendOperation(String& json, const GroupOperation& operation);
     void appendBattery(String& json, const BatteryStatus& battery, uint32_t ageMs);
     bool changed(const Snapshot& left, const Snapshot& right) const;
@@ -124,6 +130,7 @@ private:
     void sendError(uint32_t client, const char* error, uint32_t sequence = 0);
 
     DNSServer dns_;
+    OtaUpdate ota_;
     AsyncWebServer server_{80};
     AsyncWebSocket socket_{"/ws"};
     portMUX_TYPE snapshotLock_ = portMUX_INITIALIZER_UNLOCKED;
@@ -146,7 +153,17 @@ private:
     bool settingsPending_ = false;
     uint32_t lastPushMs_ = 0;
     uint32_t lastCheckMs_ = 0;
+    uint32_t lastCleanupMs_ = 0;
     uint32_t revision_ = 0;
+#ifdef PRESTATIR_TIMING_DIAGNOSTICS
+    uint32_t lastUpdateMs_ = 0;
+    uint32_t updateCount_ = 0;
+    uint32_t updateUs_ = 0;
+    uint32_t cleanupUs_ = 0;
+    uint32_t publishUs_ = 0;
+    uint32_t serializeUs_ = 0;
+    uint32_t stateCount_ = 0;
+#endif
 };
 
 } // namespace prestatir

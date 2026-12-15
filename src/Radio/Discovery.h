@@ -14,6 +14,9 @@ class Discovery : public GroupTransport {
 public:
     bool begin(GroupController& controller);
     void update();
+    void discardPending() {
+        if (uxQueueMessagesWaiting(incoming_)) xQueueReset(incoming_);
+    }
     bool send(const MacAddress& target, const GroupMessage& message) override;
     uint32_t droppedEvents() const { return droppedEvents_.load(); }
 

@@ -58,7 +58,9 @@ void Application::begin() {
 
 void Application::update() {
     updateBattery(millis());
-    if (discoveryReady_) {
+    const bool maintenance = webReady_ && !web_.enterLoop();
+    if (maintenance && discoveryReady_) discovery_.discardPending();
+    if (!maintenance && discoveryReady_) {
         discovery_.update();
         const uint32_t nowMs = millis();
         if (group_.role() == Role::Leader) {
@@ -76,7 +78,7 @@ void Application::update() {
             clockSyncPolling_ = false;
         }
     }
-    if (webReady_) {
+    if (webReady_ && !maintenance) {
         DiagnosticServer::Command command;
         if (web_.takeCommand(command)) {
             const uint32_t nowMs = millis();
@@ -106,6 +108,11 @@ void Application::update() {
     if (webReady_) {
         web_.publish(group_, discovery_.droppedEvents(), millis());
         web_.update();
+        if (!maintenance) {
+            web_.leaveLoop(group_.role() == Role::Free && group_.seriesSession().state() == SeriesSessionState::Idle
+                && !group_.seriesUncertain() && !group_.operation().running && !previewActive_
+                && batteryReady(group_.batteryStatus()));
+        }
     }
     if (battery_.sleepDue(millis())) {
         Serial.println("BATTERY: entering deep sleep; external battery protection still required");

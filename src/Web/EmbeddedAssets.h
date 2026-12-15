@@ -10,6 +10,10 @@ struct EmbeddedAsset {
     const char* contentType;
     const uint8_t* data;
     size_t size;
+    const uint8_t* gzipData;
+    size_t gzipSize;
+    const char* etag;
+    const char* versionedPath;
 };
 
 extern const EmbeddedAsset embeddedAssets[];

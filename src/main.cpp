@@ -6,8 +6,7 @@ namespace {
 prestatir::Application application;
 }
 
-// Le serveur web copie plusieurs fois l'état de la radio (noms compris) sur la pile de la boucle :
-// la pile par défaut de 8 Ko déborde, d'où cette taille explicite.
+// La publication construit un instantané local ; conserver la marge au-delà des 8 Ko par défaut.
 size_t getArduinoLoopTaskStackSize(void) {
     return 16 * 1024;
 }

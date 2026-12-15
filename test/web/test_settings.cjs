@@ -68,6 +68,24 @@ test('settings page starts from the stored values and only enables Save after a 
   assert.equal(h.node('settings-notice').hidden, true);
 });
 
+test('OTA navigation requires a free idle device and never discards an unsaved draft', () => {
+  const h = harness();
+  h.node('ota-file').click();
+  assert.deepEqual(h.redirects, []);
+  h.status.role = 'free';
+  h.status.series.state = 'prepared';
+  h.update();
+  assert.equal(h.node('ota-file').disabled, true);
+  h.status.series.state = 'idle';
+  h.update();
+  h.node('name-input').type('Nouveau');
+  h.node('ota-file').click();
+  assert.deepEqual(h.redirects, []);
+  h.node('name-input').type('Poste 1');
+  h.node('ota-file').click();
+  assert.deepEqual(h.redirects, ['/ota.html']);
+});
+
 test('checked colours light up at their slider value and stay lit until unchecked', () => {
   const h = harness();
   h.node('red-slider').type('50');

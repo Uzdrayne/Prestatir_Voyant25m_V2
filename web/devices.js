@@ -60,12 +60,8 @@
     toast.textContent = text;
     toast.className = isError ? 'err' : '';
     toast.hidden = false;
-    try { toast.showPopover(); } catch (e) { /* déjà ouvert ou non géré */ }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toast.hidden = true;
-      try { toast.hidePopover(); } catch (e) { /* ignoré */ }
-    }, isError ? 8000 : 2500);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, isError ? 8000 : 1500);
   }
 
   // Reprend le texte calculé par common.js ("Appairage : terminé"...) sans toast au chargement.

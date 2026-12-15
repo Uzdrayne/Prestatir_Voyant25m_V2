@@ -186,12 +186,8 @@
     toast.textContent = text;
     toast.className = '';
     toast.hidden = false;
-    try { toast.showPopover(); } catch (e) { /* déjà ouvert ou non géré */ }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toast.hidden = true;
-      try { toast.hidePopover(); } catch (e) { /* ignoré */ }
-    }, 2500);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 1500);
   }
   function successToastText(status) {
     const operation = status.operation;

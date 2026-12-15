@@ -83,6 +83,23 @@ test('a delayed burst cannot resurrect stale controls before the watchdog tick',
   assert.equal(h.states.at(-1), null);
 });
 
+for (const action of ['command', 'settings']) {
+  test(`${action} cannot use an expired state between watchdog ticks`, () => {
+    const h = harness();
+    const socket = h.handshake();
+    h.advance(100);
+    socket.receive({v: 1, type: 'state', revision: 2, status: {bootId: 10}});
+    h.advance(3000);
+    const count = socket.sent.length;
+    assert.throws(() => action === 'command' ? h.link.command('create')
+      : h.link.sendSettings({mode: 'save', seq: 1}), /not-ready/);
+    assert.equal(socket.sent.length, count);
+    assert.equal(h.link.ready, false);
+    assert.equal(h.states.at(-1), null);
+    assert.equal(h.link.pending, null);
+  });
+}
+
 test('fresh states do not replace heartbeat acknowledgements', () => {
   const h = harness();
   assert.equal(h.link.ready, false);
@@ -114,6 +131,22 @@ test('pongs and duplicate states cannot keep stale controls alive or replay an o
   const next = h.handshake();
   assert.equal(next.sent[0].pending.seq, 1);
   assert.equal(next.sent.length, 1);
+});
+
+test('foreground recovery bypasses backoff and cancels the old retry without replay', () => {
+  const h = harness();
+  const first = h.handshake();
+  h.link.command('green-off');
+  first.close();
+  h.advance(500);
+  h.sockets.at(-1).close();
+  h.link.reconnect();
+  assert.equal(h.sockets.length, 3);
+  const resumed = h.handshake();
+  assert.equal(resumed.sent[0].pending.seq, 1);
+  h.advance(1000);
+  assert.equal(h.sockets.length, 3);
+  assert.equal(resumed.sent.length, 1);
 });
 
 test('recovers a completed command after loss without resending it', () => {

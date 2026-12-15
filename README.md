@@ -1,8 +1,12 @@
 # Prestatir Voyant 25 m
 
-Ce projet est en cours de refonte. Les besoins et le plan de travail sont décrits dans le [cahier des charges](Docs/Cahier_des_charges_refonte.md).
+Ce projet est en cours de refonte. Les besoins et le plan de travail sont décrits dans le [cahier des charges](Docs/00_Cahier_des_charges_refonte.md).
 
-**Pour reprendre le projet : consulter le [suivi d'avancement et des tests](Docs/SUIVI_AVANCEMENT.md)** (état implémenté, résultats, limites et prochaines étapes).
+**Pour reprendre le projet : consulter le [suivi d'avancement et des tests](Docs/01_SUIVI_AVANCEMENT.md)** (état implémenté, résultats, limites et prochaines étapes).
+
+**Développement Android et iOS :** [référence HTTP et WebSocket v1](Docs/07_API_WEB_WEBSOCKET_V1.md) — requêtes JSON, groupes, séries, réglages, confirmations et reconnexion.
+
+**[Mises à jour Wi-Fi, version et signature](Docs/09_MISE_A_JOUR_OTA.md)** : chaque compilation exporte un fichier signé dans `firmware/<profil>/`. Avant un premier build sur un autre poste, restaurer la clé de signature hors dépôt.
 
 ## Organisation
 
@@ -19,6 +23,7 @@ Ce projet est en cours de refonte. Les besoins et le plan de travail sont décri
 - `test/web/` : tests du générateur, du journal de commandes, de la liaison et des pages navigateur.
 - `experiments/transport_probe/` : firmwares de diagnostic pour comparer ESP-NOW et TCP.
 - `web/` : ressources web intégrées automatiquement au firmware par PlatformIO.
+  Les textes sont précompressés en gzip si cela réduit leur taille. La compilation versionne les liens absolus HTML vers les scripts et styles, et les URL CSS des polices, sous `/_v/<empreinte>/<chemin>`. Seules ces URL exactes sont immuables pendant un an. Les pages et chemins d'origine sont revalidés par ETag (`no-cache`), les API restent en `no-store`.
 - `tools/` : générateur des ressources et intégration à PlatformIO.
 - `platformio.ini` : configuration et dépendances du firmware.
 
@@ -30,7 +35,8 @@ Ce projet est en cours de refonte. Les besoins et le plan de travail sont décri
 - `web/common.js` : validation des états, nommage des voyants (Maître, Voyant 2…), batterie et accès aux commandes.
 - `web/session.html` et `web/session.js` : choix de discipline, réglages personnalisés et préparation confirmée.
 - `web/game.html` et `web/game.js` : écrans plein couleur (rechargement, rouge, vert, terminé), liaison perdue, arrêt non confirmé, Passer, Stop et Recommencer.
-- `web/settings.html` et `web/settings.js` : nom du voyant, luminosité rouge/vert avec aperçu, bloc OTA grisé « Bientôt disponible ».
+- `web/settings.html` et `web/settings.js` : nom, luminosités avec aperçu et accès à la mise à jour locale.
+- `web/ota.html` et `web/ota.js` : sélection du fichier signé, progression et contrôle de version après redémarrage.
 
 L'ancienne interface est conservée dans `legacy/web_v7/` (référence de fonctionnement, non embarquée). Les maquettes d'origine sont dans `web/new_web_migration/`.
 
@@ -58,7 +64,7 @@ Après récupération réussie, les anciennes mesures d'horloge sont invalidées
 
 Le maître actualise les mesures d'horloge toutes les 500 ms et l'interface indique si chaque membre a une mesure récente (au moins trois échantillons, âge maximal 2 s, RTT maximal 20 ms, incertitude maximale 8 ms). Ces seuils sont provisoires et non validés sur carte. La préparation est refusée si l'appartenance, la liaison ou l'horloge d'un membre n'est pas prête ; une préparation échouée déclenche l'annulation des préparations confirmées ou incertaines. La préparation passe à l'état confirmé dès que tous les voyants ont répondu, sans attendre la limite de 10 s. Le rechargement ne commence qu'après l'ordre distinct de départ ; son temps n'est pas utilisé pour attendre des confirmations.
 
-`series-start`, `series-skip-reload` et le Stop utilisateur programment une échéance commune à +500 ms, traduite dans l'horloge de chaque membre. Le départ exige une préparation confirmée ; les trois actions exigent liaisons et horloges qualifiées. **Passer** exige aussi plus de 500 ms de rechargement restant. Les ACK confirment la programmation, pas la commutation physique ; les contrôles restent occupés jusqu'à l'échéance. Une seule retransmission ciblée est faite à +100 ms ; un refus ou une confirmation manquante à +250 ms déclenche une récupération immédiate sur toutes les cibles. Cette récupération annule vers l'attente si possible, sinon termine en rouge, sans relancer automatiquement. Si Stop ne peut pas être programmé, l'erreur est signalée et cette récupération est tentée immédiatement. Un arrêt non confirmé bloque une nouvelle préparation, mais laisse Stop disponible et est retenté au retour du membre. **Recommencer** prépare la même discipline et attend un nouveau départ. Le protocole ne garantit pas une annulation atomique sous perte radio ; vérifier physiquement les voyants non confirmés. Voir le [plan et les limites](Docs/PLAN_SYNCHRONISATION_500MS.md).
+`series-start`, `series-skip-reload` et le Stop utilisateur programment une échéance commune à +500 ms, traduite dans l'horloge de chaque membre. Le départ exige une préparation confirmée ; les trois actions exigent liaisons et horloges qualifiées. **Passer** exige aussi plus de 500 ms de rechargement restant. Les ACK confirment la programmation, pas la commutation physique ; les contrôles restent occupés jusqu'à l'échéance. Une seule retransmission ciblée est faite à +100 ms ; un refus ou une confirmation manquante à +250 ms déclenche une récupération immédiate sur toutes les cibles. Cette récupération annule vers l'attente si possible, sinon termine en rouge, sans relancer automatiquement. Si Stop ne peut pas être programmé, l'erreur est signalée et cette récupération est tentée immédiatement. Un arrêt non confirmé bloque une nouvelle préparation, mais laisse Stop disponible et est retenté au retour du membre. **Recommencer** prépare la même discipline et attend un nouveau départ. Le protocole ne garantit pas une annulation atomique sous perte radio ; vérifier physiquement les voyants non confirmés. Voir le [plan et les limites](Docs/03_PLAN_SYNCHRONISATION_500MS.md).
 
 Le parcours matériel à effectuer après flash, avec les cas qui attendent le départ synchronisé, est décrit dans [Docs/TESTS_MATERIEL.md](Docs/TESTS_MATERIEL.md).
 
@@ -128,18 +134,18 @@ Depuis un PC connecté au point d'accès du voyant COM14, le DNS captif, la page
 
 ## Compilation et ressources web
 
-Depuis la racine, compiler sans flasher :
+Depuis la racine, compiler sans flasher, après [configuration de la clé OTA](Docs/09_MISE_A_JOUR_OTA.md). Choisir le profil exact du voyant, par exemple pour COM13 :
 
 ```powershell
-pio run -e esp32-c3-devkitc-02
+pio run -e esp32-c3-clock-trial
 ```
 
 PlatformIO exécute `tools/platformio_web.py`, qui utilise `tools/embed_web.py` pour générer les ressources dans le répertoire de build. Toute modification, création ou suppression dans `web/` est prise en compte à la compilation suivante, sauf le dossier source `web/new_web_migration/`, qui est explicitement exclu de l'embarquement. Le générateur utilise uniquement la bibliothèque standard Python, sans installation implicite ni minification. Il exige `index.html`, ignore les fichiers cachés et refuse les formats ou chemins non pris en charge ailleurs dans `web/` au lieu de les omettre silencieusement. Les types acceptés et l'exclusion sont définis dans `tools/embed_web.py`.
 
-Tests du générateur :
+Tests des générateurs web et OTA (Python PlatformIO avec `cryptography`) :
 
 ```powershell
-python -m unittest discover -s test\web -p "test_*.py" -v
+& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" -B -m unittest discover -s test\web -p "test_*.py" -v
 ```
 
 Tests de la connexion et des pages navigateur, sans paquet Node externe ni matériel :
@@ -159,7 +165,7 @@ g++ -std=c++11 -Wall -Wextra -Werror -Itest\settings\fakes src\App\SettingsStore
 
 ### Diagnostic temporel sur deux C3 de banc
 
-`esp32-c3-timing` conserve la cadence de référence. Le profil USB expérimental `esp32-c3-clock-trial` ajoute une annonce rapide après appairage et cinq premières sondes espacées de 150 ms, puis 450 ms par membre. Les seuils et l'avance de 500 ms ne changent pas. Voir la [recette du 15 décembre](Docs/REVUE_FIABILITE_2026-12-15.md).
+`esp32-c3-timing` conserve la cadence de référence. Le profil USB expérimental `esp32-c3-clock-trial` ajoute une annonce rapide après appairage et cinq premières sondes espacées de 150 ms, puis 450 ms par membre. Les seuils et l'avance de 500 ms ne changent pas. Voir la [recette du 15 décembre](Docs/05_REVUE_FIABILITE_2026-12-15.md).
 
 Les profils de diagnostic ajoutent `serverMs` aux états et reçus WebSocket, `receivedMs` à l'admission et `queued` aux reçus. Les compteurs de sondes sont échantillonnés à la qualification d'un membre, pas pour les commandes de gestion. Lors d'un refus de qualification, `operation.refusal` conserve le motif, la MAC et les statistiques disponibles, y compris après repli.
 
@@ -170,6 +176,12 @@ node test\web\check_timing.cjs ws://192.168.4.1/ws <MAC_MAITRE> <MAC_MEMBRE> pai
 node test\web\check_timing.cjs ws://192.168.4.1/ws <MAC_MAITRE> <MAC_MEMBRE> cycles.jsonl
 node test\web\check_timing.cjs ws://192.168.4.1/ws <MAC_MAITRE> "<MAC_1>,<MAC_2>" trois.jsonl --single
 ```
+
+Contrôle HTTP en lecture seule depuis le PC connecté au voyant : `node test\web\check_http.cjs http://192.168.4.1 <MAC_MAITRE>`. Ajouter `--baseline` pour mesurer les cinq ressources Jeu sur un ancien firmware sans exiger la compression. Sans cette option, le contrôle compare aussi les ressources HTML/CSS/JS aux fichiers locaux, vérifie le repli brut et les réponses 304. Les profils de diagnostic exposent le tas libre, son minimum et le plus grand bloc disponible en en-têtes de `/api/status`.
+
+Mesure WebSocket sans commande sur firmware diagnostic à jour : `node test\web\check_latency.cjs ws://192.168.4.1/ws <MAC_MAITRE>`. Le script acquitte les états et mesure 20 pings espacés de 250 ms après réponse. `dispatchMs` va du callback de réception de la dernière partie du ping à la construction du pong, avant envoi. `maxLoopGapMs` indique le plus grand intervalle entre entrées dans la mise à jour web depuis le ping précédent de ce client (depuis la connexion pour le premier). Ces mesures n'incluent pas toute la pile TCP.
+
+Ajouter `--profile` au test de latence pour demander les compteurs au premier et au dernier ping. Les moyennes sont en µs par tour : `cleanupUsPerLoop` est inclus dans `updateUsPerLoop`. `publishUsPerLoop` est distinct ; `serializeUs` cumule les constructions de trames d’état sur la fenêtre. `stackFreeMin` est la marge minimale de pile en octets depuis le démarrage de la tâche. Les compteurs sont communs à tous les clients et réservés au firmware diagnostic.
 
 Tests du journal et du réassemblage, avec un compilateur C++11 :
 
