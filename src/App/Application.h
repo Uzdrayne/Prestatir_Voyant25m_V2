@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../Hardware/LedOutput.h"
-#include "../Radio/Discovery.h"
-#include "../Radio/WifiAccessPoint.h"
+#include "../Hardware/HardwareSettings.h"
+#include "../Radio/GroupRadio.h"
+#include <PrestatirNetwork.h>
 #include "../Web/DiagnosticServer.h"
 #include "SettingsStore.h"
 
@@ -19,9 +19,9 @@ private:
     void applySettings(const DiagnosticServer::SettingsRequest& request, uint32_t nowMs);
 
     BatteryMonitor battery_;
-    LedOutput leds_;
+    LedDriver leds_;
     WifiAccessPoint accessPoint_;
-    Discovery discovery_;
+    GroupRadio discovery_;
     GroupController group_;
     DiagnosticServer web_;
     SettingsStore store_;

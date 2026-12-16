@@ -190,10 +190,7 @@
     api.returnToStandby();
   }
   function loadCatalog() {
-    fetch('/api/disciplines', { cache: 'no-store' }).then(response => {
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      return response.json();
-    }).then(value => {
+    readPrestatirJson('/api/disciplines').then(value => {
       const valid = value && Number.isSafeInteger(value.defaultReloadMs) && value.defaultReloadMs > 0
         && Array.isArray(value.presets) && value.presets.length > 0
         && value.presets.every(preset => Number.isInteger(preset.id) && typeof preset.name === 'string'

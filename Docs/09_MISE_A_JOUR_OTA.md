@@ -2,14 +2,24 @@
 
 **OTA** signifie ici installer une nouvelle application sur **un seul voyant** depuis un téléphone ou un ordinateur connecté à son Wi-Fi. Pas besoin d’Internet, de compte GitHub ni d’application mobile pour l’installation. Le premier firmware contenant cette fonction doit être installé par USB sur chaque ancienne carte.
 
+## Migration USB des C3 de 4 Mo
+
+Les deux profils C3 utilisent [la même table](../partitions/ota_4mb.csv). Chaque application dispose de 2 031 616 octets (1 984 Kio) au lieu de 1 310 720. `app0` commence à `0x10000`, `app1` à `0x200000`. Les pages sont intégrées à l’application : il n’y a plus de partition SPIFFS. Les anciennes données SPIFFS éventuelles ne sont pas conservées. NVS, otadata et coredump gardent leurs emplacements.
+
+**Une fois par carte**, sur alimentation stable et hors groupe, faire un téléversement USB complet du bon profil (`pio run -e <profil> -t upload --upload-port <port>`), sans effacement global. Vérifier que le flash inclut la table à `0x8000`, le sélecteur `boot_app0.bin` à `0xe000` et l’application à `0x10000`. L’ancienne application secondaire n’est plus utilisable. Un paquet Wi-Fi seul ne déplace pas `app1`, même si son profil est accepté.
+
+Après redémarrage, vérifier la MAC, le profil, le build et `capacity: 2031616` sur `GET /api/ota`. Même si cette capacité est déjà correcte, passer de `esp32-c3-devkitm-1` à `c3-test` ou de `esp32-c3-battery` à `c3-pcb` exige un flash USB : le nom du profil est signé.
+
 ## Installer une mise à jour
+
+**Développement : `PTOTA002` uniquement.** Flasher une première fois par USB les cartes `PTOTA001`, puis exporter un build ultérieur pour l’essai Wi-Fi. Aucun pont entre formats. L’identité signée combine `custom_ota_product = voyant25m-v2` et le profil PlatformIO exact, qui distingue les variantes matérielles et expérimentales.
 
 1. Copier le fichier `.bin` **signé** du dossier `firmware/<profil>/` sur le téléphone ou le PC avant de quitter Internet. Ne pas utiliser le `firmware.bin` brut de `.pio`.
 2. Libérer le groupe, terminer les aperçus et sauvegarder les réglages. Maintenir une alimentation fiable pendant toute l’opération. Pour les essais, préférer une alimentation USB stable.
 3. Rejoindre le Wi-Fi du voyant. Ouvrir directement **http://192.168.4.1/ota.html**, ou passer par **Réglages → Mettre à jour ce voyant**. La page Groupe peut créer un groupe automatiquement, la page OTA non.
-4. Contrôler la MAC et le profil. Sélectionner le fichier. Comparer la version et l’heure UTC. Le message « Profil compatible » ne signifie pas encore « signature valide ».
+4. Contrôler la MAC, le produit et le profil. Sélectionner le fichier. Comparer la version et l’heure UTC. La compatibilité affichée ne garantit pas la signature.
 5. Appuyer sur **Installer la mise à jour**. Laisser la page ouverte. La barre indique le transfert vers le voyant, pas la validation de l’installation.
-6. Attendre le redémarrage. Si le téléphone bascule sur un autre Wi-Fi, rejoindre à nouveau celui du voyant. La page vérifie la même MAC, un nouveau `bootId`, le profil, la version et le build attendus. **Revérifier le voyant** relance uniquement la lecture, pas le transfert.
+6. Attendre le redémarrage. Si le téléphone bascule sur un autre Wi-Fi, rejoindre à nouveau celui du voyant. La page vérifie la même MAC, un nouveau `bootId`, le format, le produit, le profil, la version et le build attendus. **Revérifier l’appareil** relance uniquement la lecture, pas le transfert.
 7. Si le résultat est inconnu, lire la version installée avant toute autre action. Vérifier les réglages. Les autres voyants ne sont pas mis à jour automatiquement.
 
 ## Quel numéro choisir ?
@@ -27,10 +37,10 @@ La version produit est `custom_version` dans la section `[env]` de [platformio.i
 Le build est daté automatiquement en UTC au début de la compilation. Exemple :
 
 ```text
-firmware/esp32-c3-clock-trial/Prestatir-esp32-c3-clock-trial-v0.1.0-20261215T142921Z.bin
+firmware/c3-test/Prestatir-voyant25m-v2-c3-test-v0.1.0-20261216T210000Z.bin
 ```
 
-`20261215T142921Z` = 15 décembre 2026, 14:29:21 UTC. Vérifier l’heure du PC : le voyant exige un **build strictement plus récent** que celui installé, indépendamment de la version produit. Une correction peut donc être testée sans changer `0.1.0`. Ne pas lancer deux compilations du même profil dans la même seconde. Recompiler d’anciennes sources avec une date nouvelle ne constitue pas une garantie contre une régression fonctionnelle.
+`20261216T210000Z` = 16 décembre 2026, 21:00 UTC. Vérifier l’heure du PC : le voyant exige un **build strictement plus récent** que celui installé, indépendamment de la version produit. Une correction peut donc être testée sans changer `0.1.0`. Ne pas lancer deux compilations du même profil dans la même seconde. Recompiler d’anciennes sources avec une date nouvelle ne constitue pas une garantie contre une régression fonctionnelle.
 
 La version radio `v9`, la version WebSocket `v:1` et la version produit `0.1.0` sont indépendantes. Une mise à jour OTA ne rend pas compatibles deux protocoles radio différents.
 
@@ -39,22 +49,46 @@ La version radio `v9`, la version WebSocket `v:1` et la version produit `0.1.0` 
 Le poste initial est déjà configuré. Les scripts [platformio_ota.py](../tools/platformio_ota.py) et [ota_package.py](../tools/ota_package.py) utilisent Python PlatformIO avec `cryptography`. Utiliser **Build** dans PlatformIO ou, depuis la racine sous Windows :
 
 ```powershell
-& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -e esp32-c3-clock-trial
+$env:PRESTATIR_OTA_PACKAGE = "1"
+try { & "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -e c3-test }
+finally { Remove-Item Env:\PRESTATIR_OTA_PACKAGE }
 ```
 
 | Profil PlatformIO | Usage |
 |---|---|
-| `esp32-c3-clock-trial` | COM13 du banc lors de la recette, diagnostics et cadence expérimentale. |
-| `esp32-c3-devkitm-1` | C3 standard ; non interchangeable avec le profil précédent en OTA. |
-| `esp32s3n16r8` | PCB cible S3. Compilation vérifiée seulement ; batterie toujours désactivée dans la configuration commune actuelle. |
+| `c3-test` | Banc USB, batterie désactivée (par défaut). |
+| `c3-pcb` | PCB final ESP32-C3-WROOM-02U, 4 Mo, batterie activée. |
 
 Le chemin du paquet est affiché après `OTA:`. Le dossier `firmware/` est ignoré par Git et distinct du cache de build. Les paquets s’accumulent volontairement. Conserver le fichier exact utilisé pour chaque livraison et archiver les anciens séparément. Un changement de profil, de table de partitions, de chargeur ou de clé de confiance nécessite ici une installation USB. Ne jamais envoyer le paquet OTA au flasheur USB brut.
 
 ### Clé de signature
 
-**Sauvegarde indispensable :** sur ce poste Windows, la clé privée se trouve dans `%USERPROFILE%\.prestatir\ota-signing.pem`. Elle n’est ni intégrée au firmware ni stockée dans le dépôt. Le fichier local n’est pas chiffré ; protéger le compte Windows et conserver une copie de secours chiffrée hors du PC. Ne jamais publier cette clé, la joindre à une release ou la transmettre aux utilisateurs.
+**La clé privée est la capacité de signer des mises à jour acceptées par les voyants.** Le firmware embarque uniquement la clé publique. La clé privée locale d’origine se trouve dans `%USERPROFILE%\.prestatir\ota-signing.pem` et n’est pas chiffrée. Après conversion, le dépôt privé contient `tools/ota-signing-key.pem`, chiffrée avec une phrase de passe d’au moins 16 caractères. La phrase de passe ne doit être ni committée, ni inscrite dans le dépôt, ni envoyée aux utilisateurs.
 
-Pour changer de PC, restaurer la même clé à cet emplacement **avant** de compiler. Si elle manque, le build échoue explicitement au lieu de changer de clé en silence. Seul un poste autorisé à signer doit la détenir. En cas de perte sans sauvegarde, une nouvelle clé ne sera pas reconnue par les voyants en service ; prévoir leur réinstallation par USB.
+Pour transformer une flotte existante, depuis la racine du dépôt, exécuter une fois dans un terminal :
+
+```powershell
+& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" -B tools\ota_package.py --export-public-key
+& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" -B tools\ota_package.py --encrypt-existing-key
+```
+
+La première commande exporte uniquement la clé publique DER vers `tools/ota-signing-public.der`, nécessaire pour compiler sans clé privée. La seconde demande deux fois une phrase de passe sans l’afficher (via l’invite sécurisée Windows), lit la clé existante et refuse d’écraser un fichier chiffré déjà présent. Elle ne génère pas une nouvelle clé et ne modifie pas la clé locale d’origine. Ajouter au dépôt `tools/ota-signing-public.der` et `tools/ota-signing-key.pem` (chiffrée), jamais le mot de passe ni la clé locale. Transférer et sauvegarder la phrase de passe via un gestionnaire de mots de passe, séparément du dépôt.
+
+Une fois le fichier chiffré récupéré depuis le dépôt sur chaque PC, un build PlatformIO demande la phrase de passe dans le terminal. Pour un build non interactif, la fournir dans `PRESTATIR_OTA_KEY_PASSWORD` dans l’environnement du processus ; ne jamais écrire la valeur littéralement dans un script versionné. Si le build est lancé depuis un outil qui ne peut pas présenter cette invite, utiliser le terminal intégré avec la commande PlatformIO documentée ci-dessus.
+
+Pour un build avant l’ajout de la clé chiffrée, le script conserve la compatibilité avec la clé locale existante. Si aucune clé ne peut être chargée, le build échoue explicitement plutôt que de changer la clé en silence. En cas de perte simultanée de la clé ou de sa phrase de passe, une nouvelle clé ne sera pas reconnue par les voyants en service ; prévoir leur réinstallation par USB. Une clé en clair dans l’historique Git reste exposée même après suppression du fichier : le caractère privé du dépôt limite les lecteurs, mais ne remplace pas le chiffrement.
+
+### Build de débogage sans paquet OTA
+
+Le paquet `.bin` signé n’est nécessaire que pour une mise à jour par Wi-Fi. Pour déboguer sans saisir la phrase de passe et sans exporter ce paquet, conserver la clé publique versionnée et désactiver la génération pour cette compilation :
+
+```powershell
+$env:PRESTATIR_OTA_PACKAGE = "0"
+& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -e c3-test
+Remove-Item Env:\PRESTATIR_OTA_PACKAGE
+```
+
+Par défaut `custom_ota_package = 0` : seule la clé publique est nécessaire. La variable `PRESTATIR_OTA_PACKAGE` est prioritaire. Seul un export activé charge la clé privée. Le `.bin` brut de `.pio/build` n’est pas un paquet OTA installable. Les anciens exports sont conservés.
 
 Uniquement pour une **nouvelle flotte indépendante**, sans clé existante :
 
@@ -83,7 +117,7 @@ Le voyant doit être libre et inactif, sans opération, aperçu, sauvegarde ou i
 `GET /api/ota` renvoie la version installée, le profil de build, la capacité en octets de la prochaine partition applicative (hors en-tête du paquet), l’identité et l’état du transfert. `active:false` ne garantit pas que le voyant soit libre : vérifier également `GET /api/status`.
 
 ```json
-{"version":"0.1.0","build":"20261215T142531Z","profile":"esp32-c3-clock-trial","capacity":1310720,"self":"E4:B3:23:C2:51:E8","bootId":610820932,"active":false}
+{"version":"0.1.0","build":"20261216T221154Z","format":"PTOTA002","product":"voyant25m-v2","profile":"c3-test","capacity":2031616,"self":"AC:EB:E6:4B:66:54","bootId":4017280878,"available":true,"active":false}
 ```
 
 `POST /api/ota` : corps binaire brut, `Content-Type: application/octet-stream`, longueur connue, pas de `multipart/form-data` ni de transfert chunked. En-tête `X-Prestatir-Target: <self>/<bootId>` construit à partir de la lecture précédente. Ce contrôle évite d’installer sur un autre voyant après un changement de réseau ; ce n’est pas un mot de passe.
@@ -92,20 +126,29 @@ Le voyant doit être libre et inactif, sans opération, aperçu, sauvegarde ou i
 - `409 {"error":"busy"}` : appareil indisponible ou autre installation en cours.
 - `400 {"error":"..."}` : `target` ou `origin` (contexte), `format`, `profile`, `signature`, `not-newer`, `capacity` (paquet refusé), `flash`, `hash`, `image`, `boot` (échec d’installation). Timeout ou coupure : consulter la version et ne pas renvoyer automatiquement.
 
-### Format `PTOTA001`
+`available` indique la dernière décision de la boucle métier. Le serveur reprend le verrou avant écriture et peut encore refuser avec `busy`. `product` indique un produit incompatible (HTTP 400).
+
+### Format `PTOTA002`
 
 | Octets inclus | Contenu |
 |---|---|
-| 0–7 | ASCII `PTOTA001` |
+| 0–7 | ASCII `PTOTA002` |
 | 8–39 | Profil PlatformIO ASCII, complété de zéros |
 | 40–55 | Version produit ASCII, complétée de zéros |
 | 56–71 | UTC ASCII `YYYYMMDDTHHMMSSZ` |
 | 72–75 | Taille de l’image seule, entier 32 bits little-endian |
 | 76–107 | SHA-256 de l’image, 32 octets |
-| 108–179 | Signature ECDSA P-256/SHA-256 des octets 0–107, DER complété de zéros à 72 octets |
-| 180–fin | Image applicative PlatformIO inchangée |
+| 108–139 | Identifiant produit ASCII, complété de zéros |
+| 140–211 | Signature ECDSA P-256/SHA-256 des octets 0–139, DER complété de zéros à 72 octets |
+| 212–fin | Image applicative PlatformIO inchangée |
 
-## Recette du 15 décembre 2026
+## Recette PTOTA002 du 16 décembre 2026
+
+COM7 seul, `esp32-c3-devkitm-1` : amorçage USB `20261216T203638Z`, puis transfert Wi-Fi via l’API du paquet signé `20261216T204805Z` (0.1.0). Signature vérifiée localement et image identique au binaire de compilation. SHA-256 du paquet : `778956cec1fce4e11c5e165a51ead5b4b066fb9f85c8e5fc24820bed5deef337`.
+
+Refus HTTP 400 vérifiés sur des copies modifiées (format v1, produit, profil, signature). Paquet intact accepté (202), nouvelle date et nouveau `bootId` confirmés sur la même MAC. Nom et luminosités 60/60 conservés, voyant libre et série inactive. Réinstallation du même paquet refusée (`not-newer`) sans redémarrage. 16 ressources et 13 alias versionnés vérifiés. Cette recette ne couvre pas le transfert depuis l’interface navigateur ni le PCB S3.
+
+## Recette historique du 15 décembre 2026 (PTOTA001 uniquement)
 
 COM13 uniquement, profil `esp32-c3-clock-trial` : amorçage USB `20261215T142454Z`, puis installation depuis le navigateur du PC par Wi-Fi de `20261215T142531Z`. Nouveau démarrage et version confirmés par la page et l’API. Même MAC, nom vide et niveaux 100/100 inchangés, retour libre et inactif. Les autres cartes n’ont pas été flashées.
 

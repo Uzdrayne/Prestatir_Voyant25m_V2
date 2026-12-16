@@ -47,6 +47,14 @@ Notation : `u32` = entier JSON de 0 à 4 294 967 295 inclus, **pas** une chaîne
 
 ## 2. Routes HTTP
 
+`GET /api/status` ajoute `neighbors` à la réponse HTTP (pas aux états WebSocket du voyant).
+Chaque voisin PND v2 expose `mac`, `bootId`, `name`, `productId`, `capabilityMask`, `ageMs`
+([format et codes](../../Prestatir_Network/README.md#découverte-multi-produit)).
+Cette liste alimente Infos, pas les commandes de groupe : `devices` reste la liste métier
+v9 avec son propre contrôle de compatibilité. Les deux annonces expirent indépendamment.
+Le champ `devices[].name` vient de la présence correspondant à la même MAC et au même
+démarrage. Il vaut `""` en l’absence de nom ou de correspondance. Ne jamais identifier un appareil par son nom.
+
 | Méthode et chemin | Réponse et usage |
 |---|---|
 | `GET /api/status` | `200 application/json`, objet `status` directement, sans enveloppe WebSocket. Lecture ponctuelle de l’identité et diagnostic. |
@@ -159,6 +167,7 @@ Exemple de structure avec un maître et un membre. Pour `GET /api/status`, ne co
     },
     "members":[
       {"mac":"02:00:00:00:00:02","paired":true,"reachable":true,"clockReady":true,
+       "clockRttMs":6,"clockUncertaintyMs":4,
        "battery":{"state":"disabled","millivolts":null,"percent":null,"ageMs":240}}
     ],
     "devices":[
@@ -166,6 +175,7 @@ Exemple de structure avec un maître et un membre. Pour `GET /api/status`, ne co
        "battery":{"state":"disabled","millivolts":null,"percent":null,"ageMs":240}}
     ],
     "droppedEvents":0,
+    "radioHealth":{"dequeued":35,"stale":0,"invalid":0,"lastQueueMs":1,"maxQueueMs":4,"sendAttempts":22,"sendFailures":0},
     "operation":{
       "requestId":102,"action":"pair","sessionId":0,"startAtMs":0,
       "running":false,"scheduled":false,"recoveryPairing":false,
@@ -185,12 +195,18 @@ Exemple de structure avec un maître et un membre. Pour `GET /api/status`, ne co
 | `discoveryReady`, `busy` | Radio initialisée ; commande web en cours. Un socket ouvert ne garantit ni disponibilité ni admission. |
 | `green` | Indication locale de vert, pas une confirmation pour tous les membres. |
 | `devices[]` | Voisins détectés, y compris des membres ou des appareils occupés. `compatible` filtre le protocole ; `ageMs` indique l’ancienneté de l’annonce. Le nom peut être vide. |
+| `identity` | Fiche locale commune : `mac` et `bootId` reprennent `self` et `bootId`, `name` est le nom d’affichage, `product` le type de produit et `version` la version du firmware sans préfixe. Absente sur les anciens firmwares, `null` si la sérialisation échoue. Ne pas utiliser le nom pour le routage. |
+| `capabilities` | Liste facultative de libellés pour Infos. Ne pas en déduire des droits, des commandes à envoyer ou une compatibilité de firmware. |
 | `members[]` | Membres distants du groupe, **sans le maître**. `paired` = association confirmée, `reachable` = joignable, `clockReady` = horloge qualifiée selon le firmware. Ne pas assimiler la présence dans cette liste à une association réussie. |
 | `battery` | État local ou distant. Un objet distant peut être `null`. États : `disabled`, `measuring`, `normal`, `low`, `shutdown`, `fault`. Tension en mV et pourcentage estimé susceptibles d’être `null`, jamais à interpréter comme zéro. `ageMs` local vaut 0. |
 | `settings` | Nom, luminosités en %, révision, échec de la dernière écriture et libellé du firmware. Ne pas interpréter ce libellé comme version WebSocket. |
 | `series` | État courant de la session et de son moteur, détaillé ci-dessous. |
 | `operation` | Dernière opération globale connue, éventuellement émise par un autre client. **Ne remplace jamais un reçu privé.** `requestId:0` peut correspondre à l’état initial sans commande. |
-| `droppedEvents` | Compteur d’événements radio perdus signalés. Ce n’est ni un compteur de pertes TCP ni un décompte des révisions WebSocket sautées. |
+| `members[].clockRttMs`, `clockUncertaintyMs` | Meilleur aller-retour des sondes retenues (hors traitement distant) et incertitude estimée en ms. `null` si l’horloge n’est pas qualifiée. |
+| `droppedEvents` | Débordements de la file locale ESP-NOW uniquement. Ce n’est pas le nombre de trames perdues sur les ondes. |
+| `radioHealth` | Depuis le démarrage, compteurs 32 bits : trames retirées (`dequeued`), périmées (`stale`) ou non décodées (`invalid`) après retrait ; tentatives d’envoi (`sendAttempts`) et erreurs immédiates (`sendFailures`). Dernière attente locale et maximum en ms (`lastQueueMs`, `maxQueueMs`, zéro avant la première réception). Une soumission réussie ne confirme pas la livraison. |
+
+Les anciens firmwares n’exposent pas `radioHealth`, `clockRttMs` ni `clockUncertaintyMs`. Ces mesures sont jointes aux états publiés, sans publication systématique à chaque trame radio.
 
 Associer `members` et `devices` par MAC, jamais par indice, nom ou ordre d’apparition. Un membre sans annonce récente ne doit pas disparaître silencieusement de la liste du groupe. Présenter les mesures anciennes comme telles ; l’interface prend 3 s comme seuil de fraîcheur des annonces batterie. Le firmware considère `normal` et `disabled` comme prêts pour les opérations nécessitant une batterie disponible.
 
@@ -433,11 +449,11 @@ Les profils `PRESTATIR_TIMING_DIAGNOSTICS` ajoutent des données **facultatives*
 
 | Sujet | Source de référence |
 |---|---|
-| Wi-Fi et HTTP | [Point d’accès](../src/Radio/WifiAccessPoint.cpp), [serveur et JSON](../src/Web/DiagnosticServer.cpp), [ressources](../tools/embed_web.py) |
-| Transport, validations, erreurs | [WebSocketControl.cpp](../src/Web/WebSocketControl.cpp), [limites](../src/Web/DiagnosticServer.h), [journal](../src/Web/CommandJournal.cpp) |
+| Wi-Fi et HTTP | [Point d’accès](../../Prestatir_Network/src/Wifi/WifiAccessPoint.cpp), [portail](../../Prestatir_Network/src/Web/WebPortal.cpp), [serveur et JSON](../src/Web/DiagnosticServer.cpp), [ressources](../../Prestatir_Network/tools/embed_web.py) |
+| Transport, validations, erreurs | [Transport et limites](../../Prestatir_Network/src/WebSocket/WebSocketV1.h), [journal](../../Prestatir_Network/src/WebSocket/Journal.h), [commandes du voyant](../src/Web/WebSocketControl.cpp) |
 | Actions et états | [Contrôleur](../src/Group/GroupController.cpp), [libellés](../src/Group/GroupProtocol.cpp), [sessions](../src/Game/SeriesSession.cpp), [moteur](../src/Game/SeriesEngine.cpp), [catalogue](../src/Game/Disciplines.cpp) |
-| Réglages | [Application](../src/App/Application.cpp), [contraintes](../src/Hardware/DeviceSettings.h), [validation](../src/Hardware/DeviceSettings.cpp) |
-| Client web existant | [Transport](../web/connection.js), [validation](../web/common.js), [Groupe](../web/devices.js), [Discipline](../web/session.js), [Partie](../web/game.js), [Réglages](../web/settings.js) |
-| Tests de référence | [Reconnexion et reçus](../test/web/test_connection.cjs), [réglages](../test/web/test_settings.cjs), [HTTP en lecture seule](../test/web/check_http.cjs), [latence sans commande](../test/web/check_latency.cjs) |
+| Réglages | [Application](../src/App/Application.cpp), [contraintes, validation et conversion PWM](../src/Hardware/HardwareSettings.h) |
+| Client web existant | [Transport](../../Prestatir_Network/web-control/connection.js), [validation](../web/common.js), [Groupe](../web/devices.js), [Discipline](../web/session.js), [Partie](../web/game.js), [Réglages](../web/settings.js) |
+| Tests de référence | [Reconnexion et reçus](../../Prestatir_Network/test/web/test_connection.cjs), [réglages](../test/web/test_settings.cjs), [HTTP en lecture seule](../test/web/check_http.cjs), [latence sans commande](../test/web/check_latency.cjs) |
 
 Lors d’une évolution du firmware, vérifier en priorité les chaînes d’action, le format des messages, les champs facultatifs et la stratégie de reprise. Aucun exemple de commande de ce document ne doit être envoyé automatiquement au lancement de l’application.

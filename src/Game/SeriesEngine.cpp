@@ -1,4 +1,5 @@
 #include "SeriesEngine.h"
+#include <Sync/Deadline.h>
 
 #include <limits.h>
 
@@ -21,7 +22,7 @@ bool SeriesEngine::configure(const SeriesConfig& config) {
 }
 
 bool SeriesEngine::schedule(uint32_t nowMs, uint32_t startMs) {
-    if (state_ != SeriesState::Idle || startMs - nowMs > INT32_MAX) {
+    if (state_ != SeriesState::Idle || !Deadline{startMs}.hasLead(nowMs, 0)) {
         return false;
     }
 
@@ -96,8 +97,7 @@ void SeriesEngine::update(uint32_t nowMs) {
 
 uint32_t SeriesEngine::remainingMs(uint32_t nowMs) const {
     if (state_ == SeriesState::Scheduled) {
-        const uint32_t remaining = startMs_ - nowMs;
-        return remaining <= INT32_MAX ? remaining : 0;
+        return Deadline{startMs_}.remaining(nowMs);
     }
 
     if (state_ == SeriesState::Reloading) {

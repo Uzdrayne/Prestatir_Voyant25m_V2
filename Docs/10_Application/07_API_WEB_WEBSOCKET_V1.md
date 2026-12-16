@@ -436,7 +436,7 @@ Les profils `PRESTATIR_TIMING_DIAGNOSTICS` ajoutent des données **facultatives*
 | Wi-Fi et HTTP | Point d’accès (`src/Radio/WifiAccessPoint.cpp`), serveur et JSON (`src/Web/DiagnosticServer.cpp`), ressources (`tools/embed_web.py`) |
 | Transport, validations, erreurs | WebSocketControl.cpp (`src/Web/WebSocketControl.cpp`), limites (`src/Web/DiagnosticServer.h`), journal (`src/Web/CommandJournal.cpp`) |
 | Actions et états | Contrôleur (`src/Group/GroupController.cpp`), libellés (`src/Group/GroupProtocol.cpp`), sessions (`src/Game/SeriesSession.cpp`), moteur (`src/Game/SeriesEngine.cpp`), catalogue (`src/Game/Disciplines.cpp`) |
-| Réglages | Application (`src/App/Application.cpp`), contraintes (`src/Hardware/DeviceSettings.h`), validation (`src/Hardware/DeviceSettings.cpp`) |
+| Réglages | Application (`src/App/Application.cpp`), contraintes, validation et conversion PWM (`src/Hardware/HardwareSettings.h`) |
 | Client web existant | Transport (`web/connection.js`), validation (`web/common.js`), Groupe (`web/devices.js`), Discipline (`web/session.js`), Partie (`web/game.js`), Réglages (`web/settings.js`) |
 | Tests de référence | Reconnexion et reçus (`test/web/test_connection.cjs`), réglages (`test/web/test_settings.cjs`), HTTP en lecture seule (`test/web/check_http.cjs`), latence sans commande (`test/web/check_latency.cjs`) |
 

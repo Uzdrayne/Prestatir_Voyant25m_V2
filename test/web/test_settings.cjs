@@ -42,7 +42,7 @@ function harness(overrides = {}) {
   const code = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'settings.js'), 'utf8');
   vm.runInNewContext(code, {
     window: {prestatir: api, addEventListener() {}},
-    document, console, Date,
+    document, console, Date, TextEncoder,
     location: {assign: destination => redirects.push(destination)},
     setInterval: callback => { interval = callback; return 1; },
     clearInterval() { interval = null; },
@@ -54,6 +54,15 @@ function harness(overrides = {}) {
     receipt: (error, seq = 1, bootId = 10) => listeners['settings-result']({detail: {seq, bootId, error}})
   };
 }
+
+test('names count code points and UTF-8 bytes separately and can be cleared', () => {
+  const h = harness();
+  for (const [name, allowed] of [['😀'.repeat(15), true], ['😀'.repeat(16), false],
+    ['é'.repeat(21), false], ['名'.repeat(20), true], ['a\0b', false], ['', true]]) {
+    h.node('name-input').type(name);
+    assert.equal(h.node('save-settings').disabled, !allowed);
+  }
+});
 
 test('settings page starts from the stored values and only enables Save after a change', () => {
   const h = harness();

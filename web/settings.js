@@ -13,6 +13,8 @@
 
   const ready = s => Boolean(s && s.discoveryReady);
   const characters = text => Array.from(text).length;
+  const validName = text => characters(text) <= 20 && !/[\x00-\x1f\x7f\ud800-\udfff]/u.test(text)
+    && new TextEncoder().encode(text).length <= 60;
   const editable = s => Boolean(ready(s) && s.role !== 'follower' && s.settings
     && !['prepared', 'scheduled', 'running'].includes(s.series.state));
   const percentText = value => value + ' %';
@@ -102,7 +104,12 @@
       $('red-value').textContent = percentText(draft.red);
       $('green-value').textContent = percentText(draft.green);
     }
-    $('save-settings').disabled = !canEdit || !dirty() || Boolean(saving) || characters(draft ? draft.name : '') > 20;
+    const invalidName = draft && !validName(draft.name);
+    if (canEdit && invalidName) {
+      notice.textContent = 'Nom invalide : 20 caractères et 60 octets UTF-8 maximum, sans caractère de contrôle.';
+      notice.hidden = false;
+    }
+    $('save-settings').disabled = !canEdit || !dirty() || Boolean(saving) || invalidName;
     $('save-settings').textContent = saving ? 'Enregistrement…' : 'Sauvegarder';
     if (!canEdit && (lit.red || lit.green)) {
       lit.red = lit.green = false;
@@ -131,7 +138,7 @@
   }
   $('save-settings').addEventListener('click', () => {
     const s = api.status;
-    if (!draft || !editable(s) || !dirty() || saving) return;
+    if (!draft || !editable(s) || !dirty() || saving || !validName(draft.name)) return;
     const request = {seq: ++sequence, bootId: s.bootId};
     saving = request;
     saveError = '';

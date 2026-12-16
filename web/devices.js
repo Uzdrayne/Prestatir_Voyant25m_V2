@@ -461,7 +461,6 @@
       && !s.series.uncertain);
     $('cancel-preparation').hidden = !canCancelPreparation;
     $('cancel-preparation').disabled = !canCancelPreparation || !api.canCommand('series-stop');
-    $('drops').textContent = s ? 'Débordements de la file locale : ' + s.droppedEvents : 'Compteur de débordements indisponible.';
     if (sheet.open) {
       const key = computeSheetKey();
       if (key !== sheetKey) { sheetKey = key; buildSheet(); }

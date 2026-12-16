@@ -8,15 +8,17 @@ Ce projet est en cours de refonte. Les besoins et le plan de travail sont décri
 
 **[Mises à jour Wi-Fi, version et signature](Docs/09_MISE_A_JOUR_OTA.md)** : chaque compilation exporte un fichier signé dans `firmware/<profil>/`. Avant un premier build sur un autre poste, restaurer la clé de signature hors dépôt.
 
+**Compilation locale :** placer [Prestatir_Network](../Prestatir_Network/README.md) avec le lot 2.4 ESP-NOW à côté de ce dépôt. PlatformIO utilise directement ses sources via `symlink://../Prestatir_Network` ; la révision initiale `df641c4` ne suffit pas.
+
 ## Organisation
 
 - `legacy/` : copie du firmware de référence le plus récent, avec ses pages web et ses outils.
 - `legacy_original/` : ancienne copie de référence, conservée pour ne pas perdre son contenu.
 - `src/App/` et `src/main.cpp` : initialisation et orchestration du prototype.
-- `src/Game/`, `src/Sync/`, `src/Hardware/` : moteur et cycle local de session de série, calcul d'horloge et commande des LED.
-- `src/Radio/` : point d'accès Wi-Fi et découverte ESP-NOW.
+- `src/Game/`, `src/Hardware/` : moteur et cycle local de session de série, commande des LED. Horloges et échéances : [Prestatir Network](../Prestatir_Network/src/Sync/).
+- `src/Radio/` : adaptateur radio du voyant (trames v9 et annonces historiques). Le Wi-Fi, le transport ESP-NOW et le registre des voisins et membres viennent de `Prestatir_Network`.
 - `src/Group/` : protocole portable de groupe, confirmations, préparation, départ et commandes de jeu.
-- `src/Web/` : ressources HTTP, diagnostic, portail DNS captif et commandes WebSocket.
+- `src/Web/` : ressources HTTP, diagnostic, portail DNS captif et commandes du voyant. Le [transport WebSocket v1](../Prestatir_Network/src/WebSocket/) et les reçus sont dans le socle.
 - `test/series/` : tests du moteur de série exécutables sur ordinateur.
 - `test/group/` : tests du protocole avec radio simulée, pertes et redémarrages.
 - `test/settings/` : tests du nom et de la luminosité du voyant.
@@ -31,12 +33,12 @@ Ce projet est en cours de refonte. Les besoins et le plan de travail sont décri
 
 - `web/index.html` et `web/devices.js` : page « Mon groupe » (voyants numérotés, incident de liaison, voyants à proximité).
 - `web/styles.css` : système visuel commun (Barlow Condensed embarquée dans `web/fonts/`, licence OFL dans `Docs/OFL_BarlowCondensed.txt`).
-- `web/connection.js` : transport WebSocket, heartbeat, reconnexion, récupération des reçus et trames de réglages.
+- [Client WebSocket commun](../Prestatir_Network/web-control/connection.js) : heartbeat, reconnexion et récupération des reçus. `web/common.js` adapte les commandes et les réglages du voyant.
 - `web/common.js` : validation des états, nommage des voyants (Maître, Voyant 2…), batterie et accès aux commandes.
 - `web/session.html` et `web/session.js` : choix de discipline, réglages personnalisés et préparation confirmée.
 - `web/game.html` et `web/game.js` : écrans plein couleur (rechargement, rouge, vert, terminé), liaison perdue, arrêt non confirmé, Passer, Stop et Recommencer.
 - `web/settings.html` et `web/settings.js` : nom, luminosités avec aperçu et accès à la mise à jour locale.
-- `web/ota.html` et `web/ota.js` : sélection du fichier signé, progression et contrôle de version après redémarrage.
+- [Page OTA commune](../Prestatir_Network/web-ota/ota.html) : sélection du paquet PTOTA002, progression et contrôle après redémarrage.
 
 L'ancienne interface est conservée dans `legacy/web_v7/` (référence de fonctionnement, non embarquée). Les maquettes d'origine sont dans `web/new_web_migration/`.
 
@@ -68,7 +70,9 @@ Le maître actualise les mesures d'horloge toutes les 500 ms et l'interface indi
 
 Le parcours matériel à effectuer après flash, avec les cas qui attendent le départ synchronisé, est décrit dans [Docs/TESTS_MATERIEL.md](Docs/TESTS_MATERIEL.md).
 
-Les paquets ESP-NOW utilisent des trames explicites de 50 octets en protocole de groupe v9 ; les annonces v3 à v8 restent visibles mais incompatibles (« mise à jour requise »). Tous les voyants doivent être reflashés ensemble. La trame `SeriesPrepare` porte les luminosités rouge/vert du maître (octets 47 et 48). Chaque annonce porte un morceau de 10 octets du nom personnalisé du voyant (octets 34 à 46, rotation, 6 morceaux au plus) ; les autres voyants le réassemblent et ne l'affichent qu'une fois complet et vérifié. Le nom ne sert qu'à l'affichage : les voyants restent identifiés par leur adresse MAC. Les membres refusent une action programmée reçue avec moins de 50 ms de marge. Les autres commandes gardent leurs délais existants. Chaque ordre porte un numéro, le groupe et un identifiant de démarrage du destinataire ; les doublons ne déplacent pas l'échéance et ne réappliquent pas l'action. La récupération utilise un ordre immédiat `SeriesAbort` avec une nouvelle barrière de séquence. Les annonces expirent après dix secondes. Sans annonce ou commande valide du maître pendant deux minutes, un membre quitte le groupe après la fin de sa série programmée ou en cours et retrouve l'attente. Le maître ne libère pas automatiquement son groupe à la déconnexion du téléphone.
+Le protocole de groupe v9 utilise des trames ESP-NOW de 50 octets ; les annonces v3 à v8 restent visibles mais incompatibles (« mise à jour requise »). Tous les voyants doivent être reflashés ensemble : les octets 34 à 46 des annonces de groupe sont désormais réservés à zéro. Le nom complet est transmis séparément en une seule annonce [PND v2](../Prestatir_Network/src/Discovery/Announcement.h). Il ne sert qu'à l'affichage : les voyants restent identifiés par leur adresse MAC. La puissance maximale Wi-Fi demandée est de 17 dBm.
+
+La trame `SeriesPrepare` porte les luminosités rouge/vert du maître (octets 47 et 48). Les membres refusent une action programmée reçue avec moins de 50 ms de marge. Les autres commandes gardent leurs délais existants. Chaque ordre porte un numéro, le groupe et un identifiant de démarrage du destinataire ; les doublons ne déplacent pas l'échéance et ne réappliquent pas l'action. La récupération utilise un ordre immédiat `SeriesAbort` avec une nouvelle barrière de séquence. Les annonces expirent après dix secondes. Sans annonce ou commande valide du maître pendant deux minutes, un membre quitte le groupe après la fin de sa série programmée ou en cours et retrouve l'attente. Le maître ne libère pas automatiquement son groupe à la déconnexion du téléphone.
 
 Ce premier groupe est limité aux essais : la demande de libération à un autre utilisateur, la phase rouge de cinq secondes à la libération et la séquence finale de libération restent à implémenter. Le bail est désormais différé jusqu'à la fin d'une série, notamment si le maître s'éteint sur batterie faible. Les échanges logiciels sur deux cartes ne valident pas la précision physique des LED. Les règles définitives de tir du cahier des charges restent à valider.
 
@@ -76,10 +80,12 @@ Les callbacks WebSocket placent les événements dans une file bornée ; seule l
 
 ### Batterie LiPo 1S
 
+Le PCB final utilise un **ESP32-C3-WROOM-02U (4 Mo)** avec le profil `c3-pcb`. [Première recette sur PCB](Docs/01_SUIVI_AVANCEMENT.md) : mesure et diffusion vérifiées, pas la calibration ni la protection électrique.
+
 Le câblage retenu est celui du legacy : **GPIO 3, diviseur par 2, LiPo 1S à 4,2 V maximum**. Ne jamais raccorder directement la LiPo à l'ADC. Vérifier la tension au multimètre et le diviseur avant d'activer le profil batterie.
 
-- Les profils `esp32-c3-devkitm-1` et `esp32-c3-timing` définissent `PRESTATIR_BATTERY_ENABLED=0` : aucune lecture ADC ni extinction automatique. L'interface affiche **Batterie non mesurée**, pas 0 %. On ne peut pas détecter sûrement une batterie absente à partir d'une entrée flottante.
-- Le profil `esp32-c3-battery` définit `PRESTATIR_BATTERY_ENABLED=1`. Il lit `analogReadMilliVolts(GPIO3)` toutes les 200 ms, multiplie par deux, puis moyenne 25 échantillons. La première mesure filtrée prend environ cinq secondes. Les nouvelles préparations/départs et Passer sont bloqués pendant l'initialisation, une tension basse, une mesure invalide ou l'extinction ; Stop reste disponible.
+- `c3-test` définit `PRESTATIR_BATTERY_ENABLED=0` : aucune lecture ADC ni extinction automatique. L'interface affiche **Batterie non mesurée**, pas 0 %. On ne peut pas détecter sûrement une batterie absente à partir d'une entrée flottante.
+- `c3-pcb` définit `PRESTATIR_BATTERY_ENABLED=1`. Il lit `analogReadMilliVolts(GPIO3)` toutes les 200 ms, multiplie par deux, puis moyenne 25 échantillons. La première mesure filtrée prend environ cinq secondes. Les nouvelles préparations/départs et Passer sont bloqués pendant l'initialisation, une tension basse, une mesure invalide ou l'extinction ; Stop reste disponible.
 - Une tension **strictement inférieure à 3 500 mV pendant cinq secondes après filtrage** déclenche une protection locale irréversible jusqu'au redémarrage : arrêt de la série locale, trois clignotements rouges de 300 ms ON / 300 ms OFF à 50/255, puis 500 ms éteint et sommeil profond sans réveil programmé. Aucun `delay()` dans cette séquence : radio et interface continuent jusqu'à la veille.
 - **Les autres voyants ne reçoivent pas de Stop automatique et poursuivent leur série.** Si le maître s'éteint, son Wi-Fi disparaît ; les membres peuvent terminer même au-delà du bail de deux minutes. Le rouge de cinq secondes avant libération reste à ajouter.
 - Le pourcentage utilise une interpolation non linéaire indicative : par exemple 3,5 V → environ 5 %, 3,7 V → 20 %, 3,8 V → 50 %, 4,2 V → 100 %. Ce n'est pas une jauge calibrée : charge des LED, température, chimie et vieillissement modifient la correspondance. Le seuil d'arrêt est indépendant du pourcentage et ne signifie donc pas « batterie à 0 % ». La courbe doit être ajustée à la batterie réelle.
@@ -134,13 +140,14 @@ Depuis un PC connecté au point d'accès du voyant COM14, le DNS captif, la page
 
 ## Compilation et ressources web
 
-Depuis la racine, compiler sans flasher, après [configuration de la clé OTA](Docs/09_MISE_A_JOUR_OTA.md). Choisir le profil exact du voyant, par exemple pour COM13 :
+Depuis la racine, compiler sans flasher. `c3-test` est le profil par défaut. Le passage des anciens noms aux nouveaux profils [nécessite une installation USB](Docs/09_MISE_A_JOUR_OTA.md) sur chaque carte.
 
 ```powershell
-pio run -e esp32-c3-clock-trial
+pio run -e c3-test
+pio run -e c3-pcb
 ```
 
-PlatformIO exécute `tools/platformio_web.py`, qui utilise `tools/embed_web.py` pour générer les ressources dans le répertoire de build. Toute modification, création ou suppression dans `web/` est prise en compte à la compilation suivante, sauf le dossier source `web/new_web_migration/`, qui est explicitement exclu de l'embarquement. Le générateur utilise uniquement la bibliothèque standard Python, sans installation implicite ni minification. Il exige `index.html`, ignore les fichiers cachés et refuse les formats ou chemins non pris en charge ailleurs dans `web/` au lieu de les omettre silencieusement. Les types acceptés et l'exclusion sont définis dans `tools/embed_web.py`.
+`custom_network_web = web` active le [générateur de Prestatir Network](../Prestatir_Network/tools/embed_web.py) via le [script PlatformIO de la bibliothèque](../Prestatir_Network/tools/platformio_web.py). Le catalogue est généré dans le répertoire de compilation. Il ignore les fichiers cachés et `web/new_web_migration/`, refuse les chemins et formats non pris en charge et sert `web/index.html` (Groupe) à la racine. Sans accueil produit, la racine sert Infos.
 
 Tests des générateurs web et OTA (Python PlatformIO avec `cryptography`) :
 
@@ -151,21 +158,21 @@ Tests des générateurs web et OTA (Python PlatformIO avec `cryptography`) :
 Tests de la connexion et des pages navigateur, sans paquet Node externe ni matériel :
 
 ```powershell
-node --test test\web\test_common.cjs test\web\test_connection.cjs test\web\test_devices.cjs test\web\test_game.cjs test\web\test_session.cjs test\web\test_settings.cjs
+node --test test\web\test_*.cjs ..\Prestatir_Network\test\web\test_*.cjs
 ```
 
 Tests des réglages (nom, luminosité) :
 
 ```powershell
-g++ -std=c++11 -Wall -Wextra -Werror src\Hardware\DeviceSettings.cpp test\settings\test_settings.cpp -o test_settings.exe
+g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src test\settings\test_settings.cpp -o test_settings.exe
 .\test_settings.exe
-g++ -std=c++11 -Wall -Wextra -Werror -Itest\settings\fakes src\App\SettingsStore.cpp src\Hardware\DeviceSettings.cpp test\settings\test_store.cpp -o test_store.exe
+g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src -Itest\settings\fakes src\App\SettingsStore.cpp test\settings\test_store.cpp -o test_store.exe
 .\test_store.exe
 ```
 
 ### Diagnostic temporel sur deux C3 de banc
 
-`esp32-c3-timing` conserve la cadence de référence. Le profil USB expérimental `esp32-c3-clock-trial` ajoute une annonce rapide après appairage et cinq premières sondes espacées de 150 ms, puis 450 ms par membre. Les seuils et l'avance de 500 ms ne changent pas. Voir la [recette du 15 décembre](Docs/05_REVUE_FIABILITE_2026-12-15.md).
+Pour instrumenter les deux profils, décommenter `-DPRESTATIR_TIMING_DIAGNOSTICS` dans `[env]` de [platformio.ini](platformio.ini), puis recompiler. Recommenter avant un export de livraison : l’identité OTA ne distingue pas les builds instrumentés. La cadence reste celle de référence (500 ms), sans la variante expérimentale de la [recette du 15 décembre](Docs/05_REVUE_FIABILITE_2026-12-15.md).
 
 Les profils de diagnostic ajoutent `serverMs` aux états et reçus WebSocket, `receivedMs` à l'admission et `queued` aux reçus. Les compteurs de sondes sont échantillonnés à la qualification d'un membre, pas pour les commandes de gestion. Lors d'un refus de qualification, `operation.refusal` conserve le motif, la MAC et les statistiques disponibles, y compris après repli.
 
@@ -177,6 +184,8 @@ node test\web\check_timing.cjs ws://192.168.4.1/ws <MAC_MAITRE> <MAC_MEMBRE> cyc
 node test\web\check_timing.cjs ws://192.168.4.1/ws <MAC_MAITRE> "<MAC_1>,<MAC_2>" trois.jsonl --single
 ```
 
+**Diagnostic et accès → Infos appareil et diagnostic réseau** ouvre `/info.html` dans un nouvel onglet. La page affiche la fiche locale, les compteurs depuis le démarrage et les horloges des membres. Utiliser **Actualiser** pour obtenir un nouvel instantané. La consultation n’envoie aucune commande. PlatformIO fusionne [les ressources communes](../Prestatir_Network/web/) avec celles du voyant avant versionnage et compression ; un doublon de chemin bloque la génération.
+
 Contrôle HTTP en lecture seule depuis le PC connecté au voyant : `node test\web\check_http.cjs http://192.168.4.1 <MAC_MAITRE>`. Ajouter `--baseline` pour mesurer les cinq ressources Jeu sur un ancien firmware sans exiger la compression. Sans cette option, le contrôle compare aussi les ressources HTML/CSS/JS aux fichiers locaux, vérifie le repli brut et les réponses 304. Les profils de diagnostic exposent le tas libre, son minimum et le plus grand bloc disponible en en-têtes de `/api/status`.
 
 Mesure WebSocket sans commande sur firmware diagnostic à jour : `node test\web\check_latency.cjs ws://192.168.4.1/ws <MAC_MAITRE>`. Le script acquitte les états et mesure 20 pings espacés de 250 ms après réponse. `dispatchMs` va du callback de réception de la dernière partie du ping à la construction du pong, avant envoi. `maxLoopGapMs` indique le plus grand intervalle entre entrées dans la mise à jour web depuis le ping précédent de ce client (depuis la connexion pour le premier). Ces mesures n'incluent pas toute la pile TCP.
@@ -186,7 +195,7 @@ Ajouter `--profile` au test de latence pour demander les compteurs au premier et
 Tests du journal et du réassemblage, avec un compilateur C++11 :
 
 ```powershell
-g++ -std=c++11 -Wall -Wextra -Werror src\Web\CommandJournal.cpp src\Group\GroupProtocol.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp src\Sync\ClockSync.cpp src\Hardware\DeviceSettings.cpp test\web\test_web_protocol.cpp -o test_web.exe
+g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src ..\Prestatir_Network\src\WebSocket\TextFrame.cpp src\Group\GroupProtocol.cpp test\web\test_web_protocol.cpp -o test_web.exe
 .\test_web.exe
 ```
 
@@ -205,14 +214,14 @@ Les [prototypes de transport](experiments/transport_probe/README.md) compilent s
 Les tests peuvent être compilés avec un compilateur C++11 :
 
 ```powershell
-g++ -std=c++11 -Wall -Wextra -Werror src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp src\Game\Disciplines.cpp src\Sync\ClockSync.cpp test\series\test_series.cpp -o test_series.exe
+g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp src\Game\Disciplines.cpp ..\Prestatir_Network\src\Sync\ClockSync.cpp test\series\test_series.cpp -o test_series.exe
 .\test_series.exe
 ```
 
 Tests du protocole de groupe, sans ESP32 :
 
 ```powershell
-g++ -std=c++11 -Wall -Wextra -Werror src\Group\GroupController.cpp src\Group\GroupProtocol.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp src\Sync\ClockSync.cpp src\Hardware\DeviceSettings.cpp test\group\test_group.cpp -o test_group.exe
+g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src src\Group\GroupController.cpp src\Group\GroupProtocol.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp ..\Prestatir_Network\src\Sync\ClockSync.cpp ..\Prestatir_Network\src\Sync\ClockExchange.cpp test\group\test_group.cpp -o test_group.exe
 .\test_group.exe
 ```
 

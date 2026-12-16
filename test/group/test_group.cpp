@@ -101,6 +101,42 @@ struct Network {
     }
 };
 
+void testRosterExpiryAndReboot() {
+    network::Roster<GroupPeer, GroupMember, 1, 1> roster;
+    const MacAddress leader{2, 0, 0, 0, 0, 1};
+    const MacAddress first{2, 0, 0, 0, 0, 2};
+    const MacAddress second{2, 0, 0, 0, 0, 3};
+    bool added;
+    auto* peer = roster.observe(first, UINT32_MAX - 4, added);
+    assert(added && peer);
+    peer->boot = 10;
+    peer->compatible = true;
+    peer->role = Role::Follower;
+    peer->owner = leader;
+    peer->group = 17;
+    auto* member = roster.reserve(*peer);
+    assert(member && !roster.reachable(*member, leader, 17, 1, 10));
+    member->paired = true;
+    assert(roster.reachable(*member, leader, 17, 4, 10));
+    assert(!roster.reachable(*member, leader, 18, 4, 10));
+    assert(!roster.observe(second, 4, added) && !added);
+    roster.expire(5, 10);
+    assert(!roster.findPeer(first) && roster.contains(first));
+    peer = roster.observe(second, 6, added);
+    assert(added && peer && !peer->compatible && !peer->boot);
+    assert(!roster.reserve(*peer));
+    roster.expire(16, 10);
+    peer = roster.observe(first, 17, added);
+    assert(added && peer);
+    peer->boot = 11;
+    peer->compatible = true;
+    peer->role = Role::Follower;
+    peer->owner = leader;
+    peer->group = 17;
+    assert(roster.reserve(*peer) == member && member->boot == 10);
+    assert(!roster.reachable(*member, leader, 17, 17, 10));
+}
+
 void testProtocol() {
     GroupMessage message;
     message.type = MessageType::GreenOn;
@@ -111,6 +147,12 @@ void testProtocol() {
     message.owner = MacAddress{1, 2, 3, 4, 5, 6};
     uint8_t bytes[groupPacketSize];
     encodeGroupMessage(message, bytes);
+    const uint8_t reference[50] = {
+        'P', 'V', '2', 'G', 9, 4, 0, 0,
+        0x78, 0x56, 0x34, 0x12, 200, 0, 0, 0,
+        10, 0, 0, 0, 20, 0, 0, 0, 1, 2, 3, 4, 5, 6
+    };
+    assert(sizeof(bytes) == sizeof(reference) && memcmp(bytes, reference, sizeof(bytes)) == 0);
     GroupMessage decoded;
     assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
     assert(decoded.boot == message.boot && decoded.owner == message.owner
@@ -900,6 +942,18 @@ void testClockSyncExchangeAndQuality() {
     assert(quality.sampleCount == 3);
 }
 
+void testRadioTimestampAtCounterLimit() {
+    Network n;
+    n.pair(UINT32_MAX - 1500);
+    n.synchronizeClock(UINT32_MAX - 234, 28, 6, 2, 6);
+    n.synchronizeClock(UINT32_MAX - 134, 28, 6, 2, 6);
+    // Both T2 and T4 fall on the last tick, before their respective queues drain.
+    n.synchronizeClock(UINT32_MAX - 34, 28, 6, 2, 6);
+    ClockQuality quality{};
+    assert(n.leader.clockQuality(n.b, 15, 2000, 20, 8, quality));
+    assert(quality.sampleCount == 3 && quality.offsetMs == 28 && quality.roundTripMs == 12);
+}
+
 void testTimedStartRetriesOnceWithoutMovingDeadline() {
     Network n;
     prepareAndStart(n, 2700);
@@ -1329,49 +1383,15 @@ void testFollowerAppliesTheLeaderBrightnessAfterPreparation() {
     assert(red == 100 && green == 100);
 }
 
-void testNameIsBroadcastInChunksAndReassembled() {
-    Network n;
-    const char* name = "Poste 1 gauche \xc3\xa9";  // 17 octets : deux morceaux
-    n.leader.setName(name);
-    n.discover(1000);
-    n.discover(2000);
-    n.discover(3000);
-    const GroupPeer* seen = nullptr;
-    for (size_t i = 0; i < GroupController::maxPeers; ++i) {
-        if (n.node.peers()[i].active && n.node.peers()[i].mac == n.a) seen = &n.node.peers()[i];
-    }
-    assert(seen && strcmp(seen->name, name) == 0);
-
-    // Un nom plus long, puis un nom vide, remplacent l'ancien une fois reçus en entier.
-    n.leader.setName("12345678901234567890");
-    n.discover(4000);
-    assert(strcmp(seen->name, name) == 0);
-    n.discover(5000);
-    n.discover(6000);
-    assert(strcmp(seen->name, "12345678901234567890") == 0);
-    n.leader.setName("");
-    n.discover(7000);
-    assert(seen->name[0] == '\0');
-
-    // Un voyant sans nom n'ajoute rien, et un morceau incohérent est refusé.
+void testGroupAnnouncementDoesNotCarryNames() {
     GroupMessage message;
     message.boot = 1;
     uint8_t bytes[groupPacketSize];
     encodeGroupMessage(message, bytes);
+    for (size_t i = 34; i < 47; ++i) assert(bytes[i] == 0);
+    bytes[35] = 1;
+    bytes[37] = 'A';
     GroupMessage decoded;
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded) && decoded.nameCount == 0);
-    message.nameCount = 2;
-    message.nameIndex = 2;
-    encodeGroupMessage(message, bytes);
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
-    message.nameCount = static_cast<uint8_t>(maxNameChunks + 1);
-    message.nameIndex = 0;
-    encodeGroupMessage(message, bytes);
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
-    message.nameCount = 1;
-    message.nameData[0] = 'A';
-    message.nameData[2] = 'B';  // donnée après un octet nul
-    encodeGroupMessage(message, bytes);
     assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
 }
 
@@ -1543,9 +1563,10 @@ void testReceiptRotationAfterInactivity() {
 }
 
 int main() {
+    testRosterExpiryAndReboot();
     testReceiptRotationAfterInactivity();
     testFinishedSeriesReturnsToStandbyOnCancel();
-    testNameIsBroadcastInChunksAndReassembled();
+    testGroupAnnouncementDoesNotCarryNames();
     testBrightnessIsCarriedBySeriesPreparationOnly();
     testFollowerAppliesTheLeaderBrightnessAfterPreparation();
     testLowBatteryMasterAllowsMembersToFinishAfterLeaseExpiry();
@@ -1577,6 +1598,7 @@ int main() {
     testStopAndReprepareSameDiscipline();
     testUnconfirmedStopRetriesWhenMemberReturns();
     testClockSyncExchangeAndQuality();
+    testRadioTimestampAtCounterLimit();
     testTimedStartRetriesOnceWithoutMovingDeadline();
     testMissingSkipAckStopsBeforeTheScheduledRed();
     testLostSkipOrderIsRetriedAt100MsForTheOriginal500MsDeadline();

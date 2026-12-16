@@ -1,10 +1,23 @@
-#include "../../src/Web/CommandJournal.h"
+#include "../../src/Web/WebCommand.h"
+#include <WebSocket/Journal.h>
+#include <WebSocket/TextFrame.h>
 
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
 using namespace prestatir;
+using namespace prestatir::network;
+
+using CommandJournal = Journal<WebCommand, GroupOperation>;
+
+WebCommand command(Action action, MacAddress target, SeriesConfig config) {
+    WebCommand value;
+    value.action = action;
+    value.target = target;
+    value.seriesConfig = config;
+    return value;
+}
 
 void testJournalRecoveryAndDeduplication() {
     CommandJournal journal;
@@ -12,36 +25,34 @@ void testJournalRecoveryAndDeduplication() {
     assert(slot >= 0);
     const MacAddress target{1, 2, 3, 4, 5, 6};
     const SeriesConfig emptyConfig{0, 0, 0, 0};
-    assert(journal.submit(slot, 1, Action::Identify, target, emptyConfig, 10, false, true, 101) == Admission::New);
+    assert(journal.submit(slot, 1, command(Action::Identify, target, emptyConfig), 10, false, true, 101) == Admission::New);
     assert(journal.receipt(slot).phase == WebPhase::Accepted);
-    assert(journal.submit(slot, 1, Action::Identify, target, emptyConfig, 11, true, true, 102) == Admission::Replay);
-    assert(journal.submit(slot, 1, Action::Pair, target, emptyConfig, 11, true, true, 102) == Admission::Conflict);
-    assert(journal.submit(slot, 2, Action::Pair, target, emptyConfig, 11, true, true, 102) == Admission::InFlight);
+    assert(journal.submit(slot, 1, command(Action::Identify, target, emptyConfig), 11, true, true, 102) == Admission::Replay);
+    assert(journal.submit(slot, 1, command(Action::Pair, target, emptyConfig), 11, true, true, 102) == Admission::Conflict);
+    assert(journal.submit(slot, 2, command(Action::Pair, target, emptyConfig), 11, true, true, 102) == Admission::InFlight);
     journal.disconnect(slot);
     assert(journal.open("0000000000000001", 1, 200) == slot);
     assert(journal.lookup(slot, 1)->requestId == 10);
     GroupOperation operation;
     operation.requestId = 10;
     operation.action = Action::Identify;
-    operation.running = true;
-    assert(!journal.complete(operation));
-    operation.running = false;
-    assert(journal.complete(operation));
+    assert(!journal.complete(11, operation));
+    assert(journal.complete(operation.requestId, operation));
     assert(journal.lookup(slot, 1)->phase == WebPhase::Completed);
-    assert(journal.submit(slot, 1, Action::Identify, target, emptyConfig, 11, false, true, 201) == Admission::Replay);
-    assert(journal.submit(slot, 2, Action::Pair, target, emptyConfig, 11, false, true, 202) == Admission::New);
-    assert(journal.submit(slot, 1, Action::Identify, target, emptyConfig, 12, true, true, 203) == Admission::Stale);
+    assert(journal.submit(slot, 1, command(Action::Identify, target, emptyConfig), 11, false, true, 201) == Admission::Replay);
+    assert(journal.submit(slot, 2, command(Action::Pair, target, emptyConfig), 11, false, true, 202) == Admission::New);
+    assert(journal.submit(slot, 1, command(Action::Identify, target, emptyConfig), 12, true, true, 203) == Admission::Stale);
 }
 
 void testRejectedCommandsCannotBecomeAcceptedOnRetry() {
     CommandJournal journal;
     const int slot = journal.open("0000000000000001", 0, 100);
     const SeriesConfig emptyConfig{0, 0, 0, 0};
-    assert(journal.submit(slot, 1, Action::Create, {}, emptyConfig, 10, true, true, 101) == Admission::New);
+    assert(journal.submit(slot, 1, command(Action::Create, {}, emptyConfig), 10, true, true, 101) == Admission::New);
     assert(journal.receipt(slot).phase == WebPhase::Rejected && journal.receipt(slot).requestId == 0);
-    assert(journal.submit(slot, 1, Action::Create, {}, emptyConfig, 10, false, true, 102) == Admission::Replay);
+    assert(journal.submit(slot, 1, command(Action::Create, {}, emptyConfig), 10, false, true, 102) == Admission::Replay);
     assert(journal.receipt(slot).error == WebError::Busy);
-    assert(journal.submit(slot, 2, Action::Create, {}, emptyConfig, 10, false, false, 103) == Admission::New);
+    assert(journal.submit(slot, 2, command(Action::Create, {}, emptyConfig), 10, false, false, 103) == Admission::New);
     assert(journal.receipt(slot).error == WebError::Unavailable);
 }
 
@@ -49,12 +60,12 @@ void testSeriesConfigIsPartOfCommandIdentity() {
     CommandJournal journal;
     const int slot = journal.open("0000000000000001", 0, 100);
     const SeriesConfig config{60000, 7000, 10000, 1};
-    assert(journal.submit(slot, 1, Action::SeriesPrepare, {}, config, 10, false, true, 101)
+    assert(journal.submit(slot, 1, command(Action::SeriesPrepare, {}, config), 10, false, true, 101)
         == Admission::New);
-    assert(journal.submit(slot, 1, Action::SeriesPrepare, {}, config, 11, true, true, 102)
+    assert(journal.submit(slot, 1, command(Action::SeriesPrepare, {}, config), 11, true, true, 102)
         == Admission::Replay);
-    assert(journal.submit(slot, 1, Action::SeriesPrepare, {},
-                          {60000, 7000, 10000, 2}, 11, true, true, 103)
+    assert(journal.submit(slot, 1, command(Action::SeriesPrepare, {},
+                          {60000, 7000, 10000, 2}), 11, true, true, 103)
         == Admission::Conflict);
 }
 
@@ -63,8 +74,8 @@ void testBoundedJournalAndForgottenPendingBarrier() {
     const int first = journal.open("0000000000000001", 5, 100);
     assert(!journal.lookup(first, 5));
     const SeriesConfig emptyConfig{0, 0, 0, 0};
-    assert(journal.submit(first, 5, Action::Create, {}, emptyConfig, 10, false, true, 101) == Admission::Stale);
-    assert(journal.submit(first, 6, Action::Create, {}, emptyConfig, 10, false, true, 102) == Admission::New);
+    assert(journal.submit(first, 5, command(Action::Create, {}, emptyConfig), 10, false, true, 101) == Admission::Stale);
+    assert(journal.submit(first, 6, command(Action::Create, {}, emptyConfig), 10, false, true, 102) == Admission::New);
     journal.disconnect(first);
     for (size_t i = 1; i < CommandJournal::capacity; ++i) {
         char token[17];
@@ -74,12 +85,12 @@ void testBoundedJournalAndForgottenPendingBarrier() {
     assert(journal.open("0000000000000099", 0, 300) == -1); // Pending receipts cannot be evicted.
     GroupOperation operation;
     operation.requestId = 10;
-    assert(journal.complete(operation));
+    assert(journal.complete(operation.requestId, operation));
     assert(journal.open("0000000000000099", 0, 301) == first);
     journal.disconnect(first);
     const int revived = journal.open("0000000000000001", 6, 302);
     assert(revived >= 0 && !journal.lookup(revived, 6));
-    assert(journal.submit(revived, 6, Action::Create, {}, emptyConfig, 11, false, true, 303) == Admission::Stale);
+    assert(journal.submit(revived, 6, command(Action::Create, {}, emptyConfig), 11, false, true, 303) == Admission::Stale);
 }
 
 void testFramesAreReassembledAndBounded() {

@@ -25,11 +25,13 @@ function harness(status, actionFilter) {
     dispatchEvent() {}
   };
   if (actionFilter) document.getElementById('operation-targets').dataset.actionFilter = actionFilter;
-  const sent = [];
+  const sent = [], messages = [];
+  let handlers;
   class ControlConnection {
     constructor(url, callbacks) {
       this.url = url;
       this.callbacks = callbacks;
+      handlers = callbacks;
       this.ready = true;
       this.pending = null;
     }
@@ -38,6 +40,7 @@ function harness(status, actionFilter) {
       this.callbacks.onState(status);
     }
     command(action) { sent.push(action); }
+    sendProductMessage(type, fields) { messages.push({type, fields}); }
     reconnect() {}
   }
   const window = {
@@ -51,8 +54,22 @@ function harness(status, actionFilter) {
     window, document, CustomEvent: class {},
     location: window.location, console
   });
-  return {window, nodes, sent};
+  return {window, nodes, sent, handlers, messages};
 }
+
+test('the voyant owns settings extensions and rejects incomplete or running completions', () => {
+  const {window, handlers, messages} = harness(status());
+  const fields = {mode: 'preview-end'};
+  assert.equal(window.prestatir.sendSettings(fields), true);
+  assert.deepEqual(messages, [{type: 'settings', fields}]);
+  assert.equal(handlers.onProductMessage({type: 'unknown'}), false);
+  assert.equal(handlers.onProductMessage({type: 'settings-result', seq: 2, error: 'none'}), true);
+  assert.throws(() => handlers.onProductMessage({type: 'settings-result', seq: 0, error: ''}), /invalid-settings-result/);
+  assert.throws(() => handlers.onReport({phase: 'completed', requestId: 1,
+    operation: {result: 'ok', number: 1}}), /invalid-command-report/);
+  assert.throws(() => handlers.onReport({phase: 'completed', requestId: 1,
+    operation: {...status().operation, requestId: 1, running: true}}), /invalid-command-report/);
+});
 
 function status() {
   return {

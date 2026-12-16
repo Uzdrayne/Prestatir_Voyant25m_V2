@@ -1,4 +1,4 @@
-#include "LedOutput.h"
+#include "HardwareSettings.h"
 
 #include <Arduino.h>
 
@@ -12,7 +12,7 @@ constexpr uint32_t pwmFrequency = 5000;
 constexpr uint8_t pwmResolution = 8;
 }
 
-bool LedOutput::begin() {
+bool LedDriver::begin() {
     if (ledcSetup(redChannel, pwmFrequency, pwmResolution) == 0
         || ledcSetup(greenChannel, pwmFrequency, pwmResolution) == 0) {
         return false;
@@ -23,7 +23,7 @@ bool LedOutput::begin() {
     return true;
 }
 
-void LedOutput::set(uint8_t red, uint8_t green) {
+void LedDriver::set(uint8_t red, uint8_t green) {
     ledcWrite(greenChannel, 0);
     ledcWrite(redChannel, red);
     ledcWrite(greenChannel, green);

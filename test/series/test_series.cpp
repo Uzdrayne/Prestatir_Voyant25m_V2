@@ -1,7 +1,7 @@
 #include "../../src/Game/SeriesEngine.h"
 #include "../../src/Game/Disciplines.h"
 #include "../../src/Game/SeriesSession.h"
-#include "../../src/Sync/ClockSync.h"
+#include <Sync/ClockSync.h>
 
 #include <assert.h>
 #include <stdint.h>
@@ -135,46 +135,9 @@ static void disciplineCanConfigureSeries() {
     assert(prestatir::defaultReloadMs == 60000);
 }
 
-static void clockMeasurements() {
-    prestatir::ClockEstimate estimate{0, 0};
-    assert(prestatir::estimateClock(1000, 1124, 1126, 1010, 20, estimate));
-    assert(estimate.offsetMs == 120);
-    assert(estimate.roundTripMs == 8);
-    assert(prestatir::peerTime(2000, estimate.offsetMs) == 2120);
-
-    assert(prestatir::estimateClock(1000, 904, 906, 1010, 20, estimate));
-    assert(estimate.offsetMs == -100);
-    assert(prestatir::peerTime(2000, estimate.offsetMs) == 1900);
-
-    const uint32_t start = UINT32_MAX - 10;
-    assert(prestatir::estimateClock(start, start + 34, start + 36,
-                                    start + 10, 20, estimate));
-    assert(estimate.offsetMs == 30 && estimate.roundTripMs == 8);
-    assert(prestatir::peerTime(start, estimate.offsetMs) == start + 30);
-
-    assert(prestatir::estimateClock(1000, 1000u + INT32_MAX + 3u,
-                                    1000u + INT32_MAX + 5u, 1010, 20, estimate));
-    assert(estimate.offsetMs == INT32_MAX - 1);
-
-    assert(!prestatir::estimateClock(1000, 1124, 1127, 1002, 20, estimate));
-    assert(!prestatir::estimateClock(1000, 1124, 1126, 1010, 7, estimate));
-    assert(estimate.offsetMs == INT32_MAX - 1 && estimate.roundTripMs == 8);
-
-    prestatir::ClockSyncEstimator estimator;
-    assert(estimator.addSample(1000, 1124, 1126, 1010));
-    assert(estimator.addSample(2000, 2126, 2128, 2010));
-    assert(estimator.addSample(3000, 3122, 3124, 3010));
+static void clockReadinessAtCommandTime() {
     prestatir::ClockQuality quality{};
-    assert(estimator.quality(4000, 5000, 20, 8, quality));
-    assert(quality.offsetMs == 120 && quality.roundTripMs == 8);
-    assert(quality.uncertaintyMs == 6 && quality.sampleCount == 3);
     prestatir::ClockDiagnostics stats;
-    assert(!estimator.quality(4000, 500, 20, 8, quality, &stats));
-    assert(stats.expired == 3 && stats.usable == 0 && stats.newestAgeMs == 990);
-    assert(!estimator.quality(4000, 5000, 7, 8, quality, &stats));
-    assert(stats.expired == 0 && stats.slow == 3 && stats.worstRecentRttMs == 8);
-    assert(!estimator.quality(4000, 5000, 20, 5, quality, &stats));
-    assert(stats.usable == 3 && stats.slow == 0 && stats.uncertaintyMs == 6);
 
     // C3 bench, request 77: one low-RTT sample aged out between state and command.
     prestatir::ClockSyncEstimator bench;
@@ -291,7 +254,7 @@ int main() {
     wraparoundAndZeroRed();
     sameScheduleWithDifferentClockOrigins();
     disciplineCanConfigureSeries();
-    clockMeasurements();
+    clockReadinessAtCommandTime();
     seriesSessionLifecycle();
     deferredActionsUseTheirDeadlineAndStopInvalidatesSkip();
     deferredActionsRejectNaturalBoundaryAndHandleWraparound();

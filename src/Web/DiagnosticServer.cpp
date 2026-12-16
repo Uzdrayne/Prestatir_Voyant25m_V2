@@ -3,69 +3,24 @@
 #include <ArduinoJson.h>
 #include <string.h>
 
-#include "EmbeddedAssets.h"
 #include "../Game/Disciplines.h"
 
 namespace prestatir {
 namespace {
-bool acceptsGzip(String encodings) {
-    encodings.toLowerCase();
-    encodings.replace(" ", "");
-    encodings.replace("\t", "");
-    bool wildcard = false;
-    int start = 0;
-    while (start < static_cast<int>(encodings.length())) {
-        int end = encodings.indexOf(',', start);
-        if (end < 0) end = encodings.length();
-        const String item = encodings.substring(start, end);
-        const int param = item.indexOf(';');
-        const String coding = param < 0 ? item : item.substring(0, param);
-        const bool allowed = param < 0 || (item.substring(param).startsWith(";q=")
-            && item.substring(param + 3).toFloat() > 0);
-        if (coding == "gzip") return allowed;
-        if (coding == "*") wildcard = allowed;
-        start = end + 1;
-    }
-    return wildcard;
-}
-
 String macText(const MacAddress& mac) {
     char text[18];
-    snprintf(text, sizeof(text), "%02X:%02X:%02X:%02X:%02X:%02X",
-             mac.bytes[0], mac.bytes[1], mac.bytes[2], mac.bytes[3], mac.bytes[4], mac.bytes[5]);
+    mac.format(text);
     return String(text);
-}
-
-// Les noms ont déjà été validés (pas de caractère de contrôle) : seuls " et \ doivent être échappés.
-void appendEscaped(String& json, const char* text) {
-    for (const char* c = text; *c; ++c) {
-        if (*c == '"' || *c == '\\') json += '\\';
-        json += *c;
-    }
 }
 
 }
 
 bool DiagnosticServer::begin(const IPAddress& address, const char* ssid, bool discoveryReady) {
     ssid_ = ssid;
-    portalUrl_ = "http://" + address.toString() + "/";
     discoveryReady_ = discoveryReady;
-    commands_ = xQueueCreate(1, sizeof(Command));
-    events_ = xQueueCreate(16, sizeof(SocketEvent));
-    if (!commands_ || !events_) {
-        Serial.println("ERROR: web queue allocation failed");
-        if (commands_) vQueueDelete(commands_);
-        if (events_) vQueueDelete(events_);
-        commands_ = nullptr;
-        events_ = nullptr;
-        return false;
-    }
-    if (!dns_.start(53, "*", address)) {
-        Serial.println("ERROR: captive DNS server failed");
-        vQueueDelete(commands_);
-        vQueueDelete(events_);
-        commands_ = nullptr;
-        events_ = nullptr;
+    if (!portal_.begin(server_, address)) return false;
+    if (!beginSocket(server_, snapshot_.boot)) {
+        portal_.stop();
         return false;
     }
     ota_.begin(server_, macText(snapshot_.self), snapshot_.boot);
@@ -78,32 +33,21 @@ bool DiagnosticServer::begin(const IPAddress& address, const char* ssid, bool di
     server_.on("/api/action", HTTP_POST, [](AsyncWebServerRequest* request) {
         request->send(405, "application/json", "{\"error\":\"use-websocket\"}");
     });
-    socket_.setFilter([](AsyncWebServerRequest* request) {
-        return (!request->hasHeader("Origin")
-                || request->getHeader("Origin")->value() == "http://" + request->host())
-            && (!request->hasHeader("Sec-Fetch-Site")
-                || request->getHeader("Sec-Fetch-Site")->value() != "cross-site");
-    });
-    socket_.onEvent([this](AsyncWebSocket*, AsyncWebSocketClient* client, AwsEventType type,
-                          void* arg, uint8_t* data, size_t length) {
-        socketEvent(client, type, arg, data, length);
-    });
-    server_.addHandler(&socket_);
-    server_.onNotFound([this](AsyncWebServerRequest* request) {
-        handleOtherRequest(request);
-    });
     server_.begin();
     return true;
 }
 
-void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEvents, uint32_t nowMs) {
+void DiagnosticServer::publish(const GroupController& group, const network::Discovery& discovery, uint32_t nowMs) {
 #ifdef PRESTATIR_TIMING_DIAGNOSTICS
     const uint32_t startedUs = micros();
 #endif
     Snapshot next;
-    memcpy(next.devices, group.peers(), sizeof(next.devices));
     for (size_t i = 0; i < GroupController::maxPeers; ++i) {
-        next.batteryFresh[i] = next.devices[i].active && nowMs - next.devices[i].lastSeenMs < 3000;
+        auto& device = next.devices[i];
+        static_cast<GroupPeer&>(device) = group.peers()[i];
+        if (!device.active) continue;
+        next.batteryFresh[i] = nowMs - device.lastSeenMs < 3000;
+        if (device.compatible) strcpy(device.name, discovery.nameFor(device.mac, device.boot));
     }
     for (size_t i = 0; i < GroupController::maxMembers - 1; ++i) {
         const auto& member = group.members()[i];
@@ -118,6 +62,10 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
             && group.clockQuality(member.mac, nowMs, clockReadinessMaxAgeMs,
                                   clockReadinessMaxRoundTripMs,
                                   clockReadinessMaxUncertaintyMs, quality);
+        if (next.clockReady[i]) {
+            next.clockRttMs[i] = quality.roundTripMs;
+            next.clockUncertaintyMs[i] = quality.uncertaintyMs;
+        }
     }
     next.self = group.self();
     next.owner = group.owner();
@@ -142,24 +90,14 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
     next.seriesPreparedConfirmed = group.seriesPreparedConfirmed();
     next.seriesUncertain = group.seriesUncertain();
     next.seriesRecoveryAvailable = group.seriesRecoveryAvailable(nowMs);
-    next.droppedEvents = droppedEvents;
-    const WebReceipt* completed = nullptr;
-    if (commandInFlight_ && next.operation.requestId == pendingRequestId_ && !next.operation.running) {
-        commandInFlight_ = false;
-        completed = journal_.complete(next.operation);
-    }
-    next.busy = commandInFlight_;
+    next.health = discovery.health();
+    portal_.publishNeighbors(discovery.neighbors());
+    const auto* completed = next.operation.running ? nullptr : complete(next.operation.requestId, next.operation);
+    next.busy = commandInFlight();
     portENTER_CRITICAL(&snapshotLock_);
     snapshot_ = next;
     portEXIT_CRITICAL(&snapshotLock_);
-    if (completed) {
-        for (const auto& session : sessions_) {
-            if (session.active && session.journal >= 0
-                && strcmp(journal_.receipt(session.journal).client, completed->client) == 0) {
-                sendReceipt(session.client, *completed);
-            }
-        }
-    }
+    if (completed) notify(*completed);
     if (nowMs - lastCheckMs_ >= 50) {
         lastCheckMs_ = nowMs;
         const bool seriesActive = next.seriesState == SeriesSessionState::Scheduled
@@ -169,9 +107,7 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
             || nowMs - lastPushMs_ >= 1000) {
             lastPublished_ = next;
             lastPushMs_ = nowMs;
-            for (auto& session : sessions_) {
-                if (session.active && session.journal >= 0) session.statePending = true;
-            }
+            markStatePending();
         }
         flushStates();
     }
@@ -180,8 +116,8 @@ void DiagnosticServer::publish(const GroupController& group, uint32_t droppedEve
 #endif
 }
 
-void DiagnosticServer::appendStatus(String& json, const Snapshot& snapshot) {
-    size_t capacity = json.length() + 1280;
+void DiagnosticServer::appendStatus(String& json, const Snapshot& snapshot, bool includeNeighbors) {
+    size_t capacity = json.length() + 1664;
     for (const auto& device : snapshot.devices) if (device.active) capacity += 200;
     for (const auto& member : snapshot.members) if (member.used) capacity += 256;
     if (!json.reserve(capacity)) Serial.println("WARN: status buffer preallocation failed");
@@ -193,6 +129,15 @@ void DiagnosticServer::appendStatus(String& json, const Snapshot& snapshot) {
     json += String(snapshot.group);
     json += ",\"bootId\":";
     json += String(snapshot.boot);
+    const network::DeviceInfo identity{snapshot.self, snapshot.boot, "Voyant 25 m",
+                                        OtaUpdate::version(), snapshot.settings.name};
+    json += ",\"identity\":";
+    const size_t identityStart = json.length();
+    if (!identity.appendJson(json)) {
+        Serial.println("ERROR: cannot serialize device identity");
+        json.remove(identityStart);
+        json += "null";
+    }
     json += ",\"green\":";
     json += snapshot.green ? "true" : "false";
     json += ",\"busy\":";
@@ -200,7 +145,7 @@ void DiagnosticServer::appendStatus(String& json, const Snapshot& snapshot) {
     json += ",\"battery\":";
     appendBattery(json, snapshot.battery, 0);
     json += ",\"settings\":{\"name\":\"";
-    appendEscaped(json, snapshot.settings.name);
+    network::WebPortal::appendDeviceName(json, snapshot.settings.name);
     json += "\",\"redPercent\":" + String(snapshot.settings.redPercent)
         + ",\"greenPercent\":" + String(snapshot.settings.greenPercent)
         + ",\"revision\":" + String(snapshot.settingsRevision)
@@ -249,6 +194,10 @@ void DiagnosticServer::appendStatus(String& json, const Snapshot& snapshot) {
         json += snapshot.reachable[i] ? "true" : "false";
         json += ",\"clockReady\":";
         json += snapshot.clockReady[i] ? "true" : "false";
+        json += ",\"clockRttMs\":";
+        json += snapshot.clockReady[i] ? String(snapshot.clockRttMs[i]) : String("null");
+        json += ",\"clockUncertaintyMs\":";
+        json += snapshot.clockReady[i] ? String(snapshot.clockUncertaintyMs[i]) : String("null");
         json += ",\"battery\":";
         const GroupPeer* peer = nullptr;
         for (const auto& device : snapshot.devices) {
@@ -282,15 +231,16 @@ void DiagnosticServer::appendStatus(String& json, const Snapshot& snapshot) {
         json += roleName(device.role);
         json += '"';
         json += ",\"name\":\"";
-        if (device.compatible) appendEscaped(json, device.name);
+        if (device.compatible) network::WebPortal::appendDeviceName(json, device.name);
         json += '"';
         json += ",\"battery\":";
         if (device.compatible) appendBattery(json, device.battery, nowMs - device.lastSeenMs);
         else json += "null";
         json += '}';
     }
-    json += "],\"droppedEvents\":";
-    json += String(snapshot.droppedEvents);
+    json += "],\"capabilities\":[\"Groupe\",\"Séries synchronisées\",\"Réglages\",\"OTA\"],\"otaReturn\":\"/settings.html\"";
+    network::WebPortal::appendRadioHealth(json, snapshot.health);
+    if (includeNeighbors) portal_.appendNeighbors(json);
     json += ",\"operation\":";
     appendOperation(json, snapshot.operation);
     json += '}';
@@ -342,7 +292,8 @@ void DiagnosticServer::appendOperation(String& json, const GroupOperation& opera
             + ",\"slow\":" + String(stats.slow)
             + ",\"newestAgeMs\":" + (stats.newestAgeMs == UINT32_MAX ? String("null") : String(stats.newestAgeMs))
             + ",\"worstRecentRttMs\":" + String(stats.worstRecentRttMs)
-            + ",\"uncertaintyMs\":" + (stats.usable < 3 ? String("null") : String(stats.uncertaintyMs)) + "}";
+            + ",\"uncertaintyMs\":" + (stats.usable < ClockSyncEstimator::minimumSamples
+                ? String("null") : String(stats.uncertaintyMs)) + "}";
     }
 #endif
     json += ",\"targets\":[";
@@ -373,7 +324,7 @@ void DiagnosticServer::sendStatus(AsyncWebServerRequest* request) {
     snapshot = snapshot_;
     portEXIT_CRITICAL(&snapshotLock_);
     String body;
-    appendStatus(body, snapshot);
+    appendStatus(body, snapshot, true);
     AsyncWebServerResponse* response = request->beginResponse(200, "application/json; charset=utf-8", body);
 #ifdef PRESTATIR_TIMING_DIAGNOSTICS
     response->addHeader("X-Free-Heap", String(ESP.getFreeHeap()));
@@ -404,39 +355,6 @@ void DiagnosticServer::sendDisciplines(AsyncWebServerRequest* request) {
         200, "application/json; charset=utf-8", body);
     response->addHeader("Cache-Control", "no-store");
     request->send(response);
-}
-
-void DiagnosticServer::handleOtherRequest(AsyncWebServerRequest* request) {
-    const String path = request->url();
-    if (request->method() == HTTP_GET) {
-        if (path == "/generate_204" || path == "/gen_204"
-            || path == "/hotspot-detect.html" || path == "/connecttest.txt"
-            || path == "/ncsi.txt" || path == "/redirect" || path == "/fwlink") {
-            request->redirect(portalUrl_);
-            return;
-        }
-        const String assetPath = path == "/" ? "/index.html" : path;
-        for (size_t i = 0; i < embeddedAssetCount; ++i) {
-            const auto& asset = embeddedAssets[i];
-            const bool versioned = asset.versionedPath && assetPath == asset.versionedPath;
-            if (versioned || assetPath == asset.path) {
-                const String& validator = request->header("If-None-Match");
-                const bool cached = validator == asset.etag || validator == "*";
-                const bool gzip = asset.gzipData && !cached && acceptsGzip(request->header("Accept-Encoding"));
-                auto* response = cached ? request->beginResponse(304)
-                    : request->beginResponse(200, asset.contentType, gzip ? asset.gzipData : asset.data,
-                                             gzip ? asset.gzipSize : asset.size);
-                if (gzip) response->addHeader("Content-Encoding", "gzip");
-                if (asset.gzipData) response->addHeader("Vary", "Accept-Encoding");
-                response->addHeader("ETag", asset.etag);
-                response->addHeader("Cache-Control", versioned
-                    ? "public, max-age=31536000, immutable" : "no-cache");
-                request->send(response);
-                return;
-            }
-        }
-    }
-    request->send(404, "text/plain; charset=utf-8", "Not found");
 }
 
 } // namespace prestatir

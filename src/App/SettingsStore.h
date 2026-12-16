@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Hardware/DeviceSettings.h"
+#include "../Hardware/HardwareSettings.h"
 
 namespace prestatir {
 

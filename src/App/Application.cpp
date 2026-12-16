@@ -12,18 +12,13 @@ namespace {
 constexpr uint8_t batteryPin = 3;
 constexpr uint8_t waitingLevel = 5;
 constexpr uint8_t activeLevel = 255;
-#ifdef PRESTATIR_CLOCK_TRIAL
-constexpr uint32_t clockSyncPollIntervalMs = 25;
-#else
 constexpr uint32_t clockSyncPollIntervalMs = 500;
-#endif
 constexpr uint32_t previewHoldMs = 3000;
 }
 
 void Application::begin() {
     settings_ = store_.load();
     group_.setBrightness(settings_.redPercent, settings_.greenPercent);
-    group_.setName(settings_.name);
     battery_.begin(PRESTATIR_BATTERY_ENABLED != 0);
     if (PRESTATIR_BATTERY_ENABLED) {
         pinMode(batteryPin, INPUT);
@@ -39,16 +34,18 @@ void Application::begin() {
         return;
     }
     updateLeds(millis());
-    if (!accessPoint_.begin()) {
+    if (!accessPoint_.begin("Prestatir-test-")) {
+        Serial.printf("ERROR: %s\n", accessPoint_.lastError());
         return;
     }
     discoveryReady_ = discovery_.begin(group_);
+    if (discoveryReady_) discovery_.setName(settings_.name);
     group_.setBatteryStatus(battery_.status(), millis());
     if (!discoveryReady_) {
         Serial.println("ERROR: discovery unavailable");
     }
     web_.setSettings(settings_, settingsRevision_, settingsSaveFailed_);
-    web_.publish(group_, discovery_.droppedEvents(), millis());
+    web_.publish(group_, discovery_, millis());
     webReady_ = web_.begin(accessPoint_.address(), accessPoint_.ssid(), discoveryReady_);
     if (webReady_) {
         Serial.printf("TEST ONLY: open AP %s; page http://%s/\n",
@@ -68,11 +65,7 @@ void Application::update() {
                 || nowMs - lastClockSyncPollMs_ >= clockSyncPollIntervalMs) {
                 clockSyncPolling_ = true;
                 lastClockSyncPollMs_ = nowMs;
-#ifdef PRESTATIR_CLOCK_TRIAL
-                group_.synchronizeClocks(nowMs, ClockPoll::Acquisition);
-#else
                 group_.synchronizeClocks(nowMs);
-#endif
             }
         } else {
             clockSyncPolling_ = false;
@@ -106,7 +99,7 @@ void Application::update() {
     }
     updateLeds(millis());
     if (webReady_) {
-        web_.publish(group_, discovery_.droppedEvents(), millis());
+        web_.publish(group_, discovery_, millis());
         web_.update();
         if (!maintenance) {
             web_.leaveLoop(group_.role() == Role::Free && group_.seriesSession().state() == SeriesSessionState::Idle
@@ -175,7 +168,7 @@ void Application::applySettings(const DiagnosticServer::SettingsRequest& request
         settings_ = request.settings;
         settingsSaveFailed_ = false;
         group_.setBrightness(settings_.redPercent, settings_.greenPercent);
-        group_.setName(settings_.name);
+        if (discoveryReady_) discovery_.setName(settings_.name);
     } else {
         settingsSaveFailed_ = true;
         Serial.println("ERROR: settings could not be saved");
@@ -210,8 +203,8 @@ void Application::updateLeds(uint32_t nowMs) {
         previewActive_ = false;
     }
     if (previewActive_ && phase == SeriesState::Idle && group_.role() != Role::Follower) {
-        red = previewRed_ ? scaleLevel(activeLevel, previewRedPercent_) : 0;
-        green = previewGreen_ ? scaleLevel(activeLevel, previewGreenPercent_) : 0;
+        red = previewRed_ ? LedDriver::scaleLevel(activeLevel, previewRedPercent_) : 0;
+        green = previewGreen_ ? LedDriver::scaleLevel(activeLevel, previewGreenPercent_) : 0;
     } else {
         uint8_t redPercent = maxBrightnessPercent;
         uint8_t greenPercent = maxBrightnessPercent;
@@ -222,8 +215,8 @@ void Application::updateLeds(uint32_t nowMs) {
             Serial.printf("LED brightness: red %u%%, green %u%% (%s)\n", redPercent, greenPercent,
                           group_.role() == Role::Follower ? "master value, RAM only" : "own settings");
         }
-        red = scaleLevel(red, redPercent);
-        green = scaleLevel(green, greenPercent);
+        red = LedDriver::scaleLevel(red, redPercent);
+        green = LedDriver::scaleLevel(green, greenPercent);
     }
     group_.ledOverride(nowMs, red, green);
     if (battery_.status().state == BatteryState::Shutdown) {

@@ -7,13 +7,17 @@ const {createHash} = require('node:crypto');
 const {gunzipSync} = require('node:zlib');
 
 const [, , base, mac, mode] = process.argv;
-assert(base && mac && (!mode || mode === '--baseline'), 'Usage: node check_http.cjs http://<device> MAC [--baseline]');
+assert(base && mac && (!mode || ['--baseline', '--sensor'].includes(mode)),
+  'Usage: node check_http.cjs http://<device> MAC [--baseline|--sensor]');
+const sensor = mode === '--sensor';
 const root = path.join(__dirname, '..', '..', 'web');
+const shared = path.join(__dirname, '..', '..', '..', 'Prestatir_Network', 'web');
+const roots = sensor ? [shared] : [root, shared, path.join(shared, '..', 'web-ota'), path.join(shared, '..', 'web-control')];
 const game = ['game.html', 'styles.css', 'connection.js', 'common.js', 'game.js'];
 const aliases = new Map();
 
 function embedded(name) {
-  const bytes = fs.readFileSync(path.join(root, name));
+  const bytes = fs.readFileSync(path.join(roots.find(dir => fs.existsSync(path.join(dir, name))), name));
   if (!/\.(css|html)$/.test(name)) return bytes;
   const text = bytes.toString().replace(/\/([\w./-]+\.(?:js|css|woff2?))(?=["')])/g, (url, dependency) => {
     const content = embedded(dependency);
@@ -43,19 +47,26 @@ async function status() {
   assert.equal(code, 200);
   assert.equal(headers['cache-control'], 'no-store');
   const state = JSON.parse(body);
-  assert.equal(state.self, mac);
+  assert.equal(sensor ? state.mac : state.self, mac);
+  if (mode !== '--baseline') {
+    assert.equal(state.identity.mac, mac);
+    assert.equal(state.identity.bootId, state.bootId);
+    assert(state.capabilities.length && Number.isInteger(state.radioHealth.dequeued));
+    if (sensor) assert.equal(state.samples, 0, 'Use a freshly restarted sample sensor');
+  }
   console.log('boot, heap free/min/max block:', state.bootId, headers['x-free-heap'], headers['x-min-free-heap'], headers['x-max-alloc-heap']);
   return state.bootId;
 }
 
 async function run() {
   const boot = await status();
-  const files = fs.readdirSync(root).filter(name => /\.(html|css|js)$/.test(name));
+  const files = roots.flatMap(dir => fs.readdirSync(dir))
+    .filter(name => /\.(html|css|js)$/.test(name));
   const headers = {'Accept-Encoding': 'deflate, gzip, br'};
   const tags = new Map();
   let raw = 0, wire = 0;
   const start = performance.now();
-  for (const name of game) {
+  for (const name of sensor ? files : game) {
     const response = await get(name, headers);
     assert.equal(response.code, 200);
     raw += response.headers['content-encoding'] === 'gzip' ? gunzipSync(response.body).length : response.body.length;
@@ -63,7 +74,7 @@ async function run() {
     tags.set(name, response.headers.etag);
   }
   console.log({raw, wire, sequentialMs: Math.round(performance.now() - start)});
-  if (mode) return;
+  if (mode === '--baseline') return;
   const warm = performance.now();
   for (const [name, tag] of tags) {
     const result = await get(name, {...headers, 'If-None-Match': tag});
@@ -71,7 +82,7 @@ async function run() {
     assert.equal(result.body.length, 0);
     assert.equal(result.headers.etag, tag);
   }
-  console.log('5 revalidations (ms):', Math.round(performance.now() - warm));
+  console.log(tags.size, 'revalidations (ms):', Math.round(performance.now() - warm));
   for (const name of files) {
     const expected = embedded(name);
     const compressed = await get(name, {...headers, 'If-None-Match': '"obsolete"'});
@@ -84,7 +95,11 @@ async function run() {
     assert.equal(plain.headers['content-encoding'], undefined);
     assert(plain.body.equals(expected), name);
   }
-  assert((await get('/')).body.equals(embedded('index.html')));
+  assert((await get('/')).body.equals(embedded(sensor ? 'info.html' : 'index.html')));
+  if (sensor) assert.equal((await get('/index.html')).code, 404);
+  const probe = await get('/generate_204');
+  assert.equal(probe.code, 302);
+  assert.equal(probe.headers.location, new URL('/', base).href);
   for (const [alias, expected] of aliases) {
     const response = await get(alias, headers);
     assert.equal(response.code, 200);

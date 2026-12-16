@@ -103,10 +103,14 @@ async function check(url, peer) {
     assert.equal(recovered.operation.action, 'create');
     result.recoveryAfterOtherClient = 'own completed receipt retained';
     a.send({type: 'command', bootId: boot, seq: 2, action: 'pair', mac: peer});
-    await a.wait(frame => frame.type === 'command' && frame.seq === 2 && frame.phase === 'accepted');
+    const accepted = await a.wait(frame => frame.type === 'command' && frame.seq === 2 && frame.phase === 'accepted');
     await a.close();
     a = await make({token, seq: 2, pending: {bootId: boot, seq: 2}});
     const paired = await a.wait(frame => frame.type === 'command' && frame.seq === 2 && frame.phase === 'completed');
+    assert.equal(paired.requestId, accepted.requestId);
+    assert.equal(paired.bootId, boot);
+    assert.equal(paired.operation.action, 'pair');
+    assert(!b.frames.some(frame => frame.type === 'command' && frame.requestId === accepted.requestId));
     assert.equal(paired.operation.result, 'ok');
     result.disconnectWhilePairing = 'receipt recovered without replay';
     await a.wait(frame => frame.type === 'state' && frame.status.members.some(member => member.mac === peer && member.reachable));

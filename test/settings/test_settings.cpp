@@ -1,4 +1,4 @@
-#include "../../src/Hardware/DeviceSettings.h"
+#include "../../src/Hardware/HardwareSettings.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -35,14 +35,14 @@ void testBrightnessRange() {
 }
 
 void testScaling() {
-    assert(scaleLevel(255, 100) == 255);
-    assert(scaleLevel(255, 80) == 204);
-    assert(scaleLevel(255, 60) == 153);
-    assert(scaleLevel(0, 60) == 0);
+    assert(LedDriver::scaleLevel(255, 100) == 255);
+    assert(LedDriver::scaleLevel(255, 80) == 204);
+    assert(LedDriver::scaleLevel(255, 60) == 153);
+    assert(LedDriver::scaleLevel(0, 60) == 0);
     // Un niveau non nul ne devient jamais éteint, même à la luminosité minimale.
-    assert(scaleLevel(1, minBrightnessPercent) == 1);
-    assert(scaleLevel(5, minBrightnessPercent) == 1);
-    assert(scaleLevel(5, 100) == 5);
+    assert(LedDriver::scaleLevel(1, minBrightnessPercent) == 1);
+    assert(LedDriver::scaleLevel(5, minBrightnessPercent) == 1);
+    assert(LedDriver::scaleLevel(5, 100) == 5);
 }
 
 int main() {

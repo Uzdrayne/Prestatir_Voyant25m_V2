@@ -43,10 +43,13 @@ function harness() {
     presets: [{id: 1, name: 'Test', redMs: 1000, greenMs: 1000, repetitions: 1}]
   })});
   const code = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'session.js'), 'utf8');
-  vm.runInNewContext(code, {
+  const context = vm.createContext({
     window: {prestatir: api, location: {replace: path => redirects.push(path)}},
-    document, fetch, console
+    document, fetch, console, AbortController, setTimeout, clearTimeout
   });
+  const http = path.join(__dirname, '..', '..', '..', 'Prestatir_Network', 'web', 'http.js');
+  vm.runInContext(fs.readFileSync(http, 'utf8'), context);
+  vm.runInContext(code, context);
   return {
     status, commands, redirects, node: id => document.getElementById(id),
     update: () => listeners['prestatir-update']()

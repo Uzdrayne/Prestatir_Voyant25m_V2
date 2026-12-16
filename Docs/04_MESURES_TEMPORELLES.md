@@ -178,10 +178,12 @@ l'ACK depuis le premier envoi, pas depuis la dernière retransmission.
 
 ## Refaire une campagne
 
+Décommenter `-DPRESTATIR_TIMING_DIAGNOSTICS` dans `[env]` de [platformio.ini](../platformio.ini).
+
 ```powershell
-& "$env:USERPROFILE\.platformio\penv\Scripts\platformio.exe" run -e esp32-c3-timing
-& "$env:USERPROFILE\.platformio\penv\Scripts\platformio.exe" run -e esp32-c3-timing -t upload --upload-port COM3
-& "$env:USERPROFILE\.platformio\penv\Scripts\platformio.exe" run -e esp32-c3-timing -t upload --upload-port COM7
+& "$env:USERPROFILE\.platformio\penv\Scripts\platformio.exe" run -e c3-test
+& "$env:USERPROFILE\.platformio\penv\Scripts\platformio.exe" run -e c3-test -t upload --upload-port COM3
+& "$env:USERPROFILE\.platformio\penv\Scripts\platformio.exe" run -e c3-test -t upload --upload-port COM7
 ```
 
 Le flash redémarre les cartes. Reconnecter le PC au Wi-Fi du maître, recréer
@@ -190,8 +192,7 @@ s'acquérir. Capturer avant les commandes et après leurs réponses, vérifier l
 compteurs de traces perdues, puis appliquer les calculs décrits ci-dessus.
 Ne pas assimiler l'heure de lecture Windows à l'heure d'arrivée radio.
 
-L'environnement normal `esp32-c3-devkitm-1` n'active pas ces traces. Reflasher
-cet environnement permet de revenir à un firmware sans instrumentation.
+Recommenter l’option et reflasher `c3-test` pour revenir à un firmware sans instrumentation.
 
 ## Campagne v6 à 500 ms du 4 décembre 2026
 

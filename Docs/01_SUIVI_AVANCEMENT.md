@@ -1,6 +1,10 @@
 # Suivi d'avancement et reprise du projet
 
-Dernière mise à jour : **15 décembre 2026**. Cette synthèse couvre les travaux et essais depuis le 2 décembre.
+**Prochaine session : [feuille de route du 17 décembre](11_FEUILLE_DE_ROUTE_PRESTATIR_NETWORK.md)** — commencer par les scripts OTA, puis la batterie commune avant de reprendre le lot web.
+
+Dernière mise à jour : **16 décembre 2026**. Cette synthèse couvre les travaux et essais depuis le 2 décembre.
+
+**[Prestatir Network](10_SUITE_PRESTATIR_NETWORK.md)** : lot 4 et compléments du lot 3 déployés sur COM7, COM13 et COM3 (`20261216T201319Z`). Portail testé avec les deux produits, trois confirmations et retour libre vérifiés. S3 compilé uniquement. La découverte intermittente de COM3 par COM7 reste à surveiller.
 
 **Application multiplateforme :** [dossier développeur autonome](10_Application/OUVRIR.html) et [cahier des charges illustré](10_Application/10_CAHIER_DES_CHARGES.md). Les captures utilisent des données simulées. Les annexes API et OTA sont des instantanés à actualiser avec le guide HTML avant une nouvelle diffusion si le contrat évolue.
 
@@ -48,7 +52,7 @@ Dernière mise à jour : **15 décembre 2026**. Cette synthèse couvre les trava
 - Protocole v8 : les voyants v7 deviennent « mise à jour requise » ; **tous les voyants doivent être reflashés ensemble**.
 - **Libérer le voyant maître :** « Libérer le groupe » libère aussi le maître, qui devient disponible pour un autre utilisateur. Ce choix est retenu par voyant dans le navigateur (`sessionStorage`) : au rechargement, le voyant libéré ne reprend pas de groupe tout seul. Toucher sa ligne (« Libre ») propose « Réutiliser dans mon groupe » ; ajouter un voyant à proximité le reprend aussi. Le nom des voyants (cf. v9) ne sert qu'à l'affichage.
 - **Retour à l'attente après une partie :** une série terminée garde tous les voyants en rouge (utile pour Recommencer). En quittant l'écran de jeu (Changer de discipline) ou en ouvrant la page Groupe, l'interface envoie une seule commande `series-cancel` si tous les voyants sont joignables ; maître et suiveurs repassent à l'affichage d'attente (rouge et vert faibles ensemble). Une récupération de groupe laisse en revanche la série terminée en rouge. Essai sur deux ESP32-C3 : confirmations des deux voyants, série revenue à `idle`.
-- Protocole **v9** : les annonces diffusent le nom personnalisé (morceaux de 10 octets), affiché sur la ligne du voyant, dans « À proximité » et sur la page d'un suiveur (« Piloté par le maître … »). Le nom est purement visuel ; l'identification reste l'adresse MAC. Essai sur deux ESP32-C3 : parcours identification, appairage, partie complète, libération, luminosité du maître propagée au suiveur sans écriture NVS côté suiveur. Un premier flash v9 plantait (`stack overflow in task loopTask` : les copies d'état avec les noms dépassaient la pile de 8 Ko) ; corrigé en sortant les tampons de réassemblage des copies et en portant la pile de boucle à 16 Ko.
+- Historique **v9** avant PND v2 : les annonces diffusaient le nom personnalisé par morceaux de 10 octets. Le nom est purement visuel ; l'identification reste l'adresse MAC. Essai sur deux ESP32-C3 : parcours identification, appairage, partie complète, libération, luminosité du maître propagée au suiveur sans écriture NVS côté suiveur. Un premier flash v9 plantait (`stack overflow in task loopTask` : les copies d'état avec les noms dépassaient la pile de 8 Ko) ; corrigé en sortant les tampons de réassemblage des copies et en portant la pile de boucle à 16 Ko.
 - Validation logicielle : tests web Node, suites C++ (groupe avec propagation de luminosité, réglages, série, protocole web), tests du générateur et compilation `esp32-c3-devkitm-1` (flash 84 %). Rendu vérifié dans un navigateur avec un WebSocket simulé (390 px). **Aucun flash ni essai sur téléphone réel ou sur LED pour ce lot.**
 
 ### Étape précédente : batterie intégrée dans les sources, non flashée
@@ -110,6 +114,22 @@ Ce fichier est le point d'entrée pour reprendre le développement, notamment su
 
 ## 1. Où en est-on ?
 
+**16 décembre — nettoyage du voyant** : réglages, validation des pourcentages et pilote LED réunis dans `HardwareSettings.h` et `HardwareSettings.cpp`. `GroupRadio` ignore désormais les anciennes annonces `PV2D` de cinq octets. Les trames de groupe de 50 octets, les traces spécifiques au voyant et la découverte PND v2 restent inchangées. Deux profils compilés et quatre suites natives réussies, sans flash.
+
+**16 décembre — deux profils actifs** : `c3-test` sur COM3 et COM7 (`20261216T221154Z`, réglages conservés) ; `c3-pcb` compilé, PCB débranché et non reflashé. Prochaine connexion du PCB : [migration USB du profil](09_MISE_A_JOUR_OTA.md) avant tout nouvel essai signé. Les anciens noms ci-dessous identifient les campagnes historiques. Diagnostics optionnels, cadence de référence conservée.
+
+**16 décembre — [migration des partitions C3](09_MISE_A_JOUR_OTA.md)** : les cinq profils compilés ont la même table. Migration USB vérifiée sur COM7 et COM3 (`20261216T220519Z`), puis COM12 batterie (`20261216T220557Z`). Sur chaque carte : capacité inactive 2 031 616 octets, réglages inchangés, 17 ressources et 14 URL versionnées vérifiées. Le fichier binaire batterie de 1 301 824 octets laisse 729 792 octets par partition. Reste à tester la bascule Wi-Fi signée vers le nouvel emplacement `app1`, puis le retour vers `app0` avec un second build plus récent.
+
+**16 décembre — premier PCB final** : ESP32-C3-WROOM-02U, 4 Mo, et non S3. COM12 sous `esp32-c3-battery` (`20261216T215725Z`, SHA-256 `DD7370B99BF1582F2874660EF7C8A5252FA34C69D3394A11DB41A157FA6EBA41`). USB connecté, LiPo 1S branchée. 25 relevés filtrés : 3 707 à 3 718 mV, moyenne 3 712 mV. Reprise après redémarrage et télémétrie reçue par COM7. Ni calibration au multimètre, ni seuil d’arrêt, ni autonomie validés par cet essai.
+
+17 ressources et 14 URL versionnées vérifiées, reconnexion WebSocket réussie. Groupe de trois avec COM3 et COM7 : horloges prêtes en 1 990 ms avec COM12 maître, 2 532 ms avec COM12 suiveur. Trois confirmations à chaque essai, annulation pendant le rechargement puis dissolution. Profil OTA vérifié par API, sans transfert signé. Image : 1 246 854 sur 1 310 720 octets.
+
+**16 décembre — [lot 6.1](10_SUITE_PRESTATIR_NETWORK.md)** : trois voyants C3 sous `20261216T214923Z`, PND v2 et Wi-Fi 17 dBm. Le nom complet est diffusé en une trame par le socle. Les annonces de groupe v9 ne portent plus de fragments ; mettre à jour toutes les cartes ensemble.
+
+**16 décembre — [lot 7 web](../../Prestatir_Network/Docs/PLAN_LOT_7_WEB.md)** : client WebSocket et lectures JSON communs. COM7 restauré en voyant `20261216T211957Z` après test de reprise sur capteur. COM3 et COM13 restent au lot 6.
+
+**16 décembre — [lot 6](10_SUITE_PRESTATIR_NETWORK.md)** : découverte multi-produit dans le socle, pilote voyant limité à l’adaptation v9. Trois C3 sous `20261216T205819Z`, libres après recette.
+
 **Le projet est un prototype de découverte, d'appairage et de commande manuelle. Ce n'est pas encore un voyant utilisable pour le tir.**
 
 - Le téléphone se connecte au Wi-Fi d'un voyant, sans centralisateur, routeur ni Internet.
@@ -162,9 +182,9 @@ Un voyant isolé ne peut pas recevoir un arrêt. Un Stop non confirmé reste exp
 | --- | --- | --- |
 | [App](../src/App/) et [main](../src/main.cpp) | Orchestration de préparation, départ, passage du rechargement et arrêt ; les sorties LED lisent l'engine de la session pilotée par le groupe. Protection batterie locale dans les sources v7. | LED v6 observées sur deux cartes ; timings non mesurés. Protection batterie non validée électriquement. |
 | [Game](../src/Game/) | Moteur à échéances absolues et `SeriesSession` : préparation idempotente, départ programmé, temps restant par phase, passage du rechargement, arrêt et nouvelle préparation après une session terminée. | Précision et transitions LED non mesurées physiquement. |
-| [Group](../src/Group/) et [Discovery](../src/Radio/Discovery.cpp) | Lancer/Passer/Stop utilisateur programmés à +500 ms avec horloges qualifiées ; retry ciblé à 100 ms, récupération immédiate à 250 ms ou sur refus. Annulation de préparation immédiate ; arrêts non confirmés retentés à la reconnexion. Protocole v7 dans les sources (batterie) ; annonces v3/v4/v5/v6 visibles mais incompatibles. | Pertes radio réelles, atomicité et synchronisation des LED à valider sur cartes. |
+| [Group](../src/Group/) et [GroupRadio](../src/Radio/GroupRadio.cpp) | Lancer/Passer/Stop utilisateur programmés à +500 ms avec horloges qualifiées ; retry ciblé à 100 ms, récupération immédiate à 250 ms ou sur refus. Annulation de préparation immédiate ; arrêts non confirmés retentés à la reconnexion. Protocole v9 distinct de la présence PND. | Pertes radio réelles, atomicité et synchronisation des LED à valider sur cartes. |
 | [Disciplines](../src/Game/Disciplines.cpp) | Huit préréglages et configuration personnalisée sur [session.html](../web/session.html), avec rechargement par défaut de 60 s. La page Jeu propose Passer pendant le rechargement, Stop pendant une partie, puis Recommencer la même discipline en re-préparant sans départ automatique. | Parcours v6 essayé sur deux cartes ; réglages de luminosité et libération définitive restent à terminer. |
-| [Sync](../src/Sync/) | Échanges d'horloge lancés automatiquement par le maître ; qualité affichée par membre après au moins trois mesures récentes. Seuil provisoire d'indication : âge ≤ 2 s, RTT ≤ 20 ms, incertitude ≤ 8 ms. | Seuils non validés sur carte et pas de suivi continu de dérive ; cet état indique la qualité mesurée, pas une garantie de simultanéité. |
+| [Sync](../../Prestatir_Network/src/Sync/) | Échanges d'horloge lancés automatiquement par le maître ; qualité affichée par membre après au moins trois mesures récentes. Seuil provisoire d'indication : âge ≤ 2 s, RTT ≤ 20 ms, incertitude ≤ 8 ms. | Seuils non validés sur carte et pas de suivi continu de dérive ; cet état indique la qualité mesurée, pas une garantie de simultanéité. |
 | [Hardware](../src/Hardware/) | Sorties LED PWM : GPIO 5 rouge, GPIO 6 vert. Attente provisoire : 5/255 sur les deux sorties ; test vert ON : rouge 0, vert 255. Batterie LiPo 1S filtrée, estimation non linéaire et protection locale dans le profil batterie v7. | Pas de réglage utilisateur des luminosités ni de mesure optique ; batterie non validée électriquement. |
 
 Une préparation confirmée signifie que chaque voyant a chargé la même configuration. La préparation attend les confirmations au plus 10 s ; dès que tous les voyants ont répondu OK, la page Jeu est disponible. La préparation et l'ouverture de page ne lancent aucun compte à rebours. Recommencer renvoie la même configuration puis attend un nouveau départ. Les actions programmées utilisent +500 ms, avec au moins 50 ms de marge exigée à réception. Un ACK confirme une programmation, pas la commutation physique des LED. Les seuils et la récupération ne garantissent pas une atomicité absolue sous perte radio.
@@ -184,7 +204,7 @@ Les modules [Radio](../src/Radio/) et [Web](../src/Web/) assurent :
 
 ### 3.4 Découverte, groupes et identification
 
-Le [contrôleur de groupe](../src/Group/) et le [transport ESP-NOW](../src/Radio/Discovery.cpp) implémentent :
+Le [contrôleur de groupe](../src/Group/) et le [transport ESP-NOW](../../Prestatir_Network/src/EspNow/EspNowTransport.cpp) implémentent :
 
 - Rôles libre / maître / membre ; découverte, disponibilité indicative, anciennes annonces reconnues comme incompatibles.
 - Création de groupe, appairage exclusif, libération individuelle et dissolution.
@@ -204,17 +224,17 @@ Le [contrôleur de groupe](../src/Group/) et le [transport ESP-NOW](../src/Radio
 - [styles.css](../web/styles.css) et [devices.js](../web/devices.js) : présentation, groupe automatique, états de disponibilité et navigation.
 - [common.js](../web/common.js) : validation des états, commandes et résultats par voyant.
 - `GET /api/disciplines` : catalogue canonique des préréglages et temps de rechargement par défaut, chargé par la page de sélection après la préparation du groupe.
-- [embed_web.py](../tools/embed_web.py) et [platformio_web.py](../tools/platformio_web.py) : génération déterministe à chaque compilation, sans paquet Python tiers ni commande manuelle ; `web/new_web_migration/` est volontairement exclu des assets embarqués.
+- [embed_web.py](../../Prestatir_Network/tools/embed_web.py) et [platformio_web.py](../../Prestatir_Network/tools/platformio_web.py) : génération commune déterministe, sans paquet Python tiers ni commande manuelle ; `web/new_web_migration/` est volontairement exclu des assets embarqués.
 
-**Les sources à modifier sont dans [web](../web/), pas dans le fichier généré.** Les ressources deviennent `.pio\build\esp32-c3-devkitc-02\web-generated-src\web_assets.cpp`, puis sont compilées dans le firmware. Aucun serveur externe ni système de fichiers web à téléverser séparément.
+**Les sources à modifier sont dans [web](../web/), pas dans le fichier généré.** Les ressources deviennent `.pio\build\<profil>\web-generated-src\web_assets.cpp`, puis sont compilées dans le firmware. Aucun serveur externe ni système de fichiers web à téléverser séparément.
 
 L'interface crée le groupe dès que la connexion radio est prête. Après une libération volontaire, il reste libre jusqu'à une action qui nécessite un groupe ou au rechargement de la page. L'affichage mobile a été vérifié sur un petit serveur web ; le portail captif reste à tester sur téléphone.
 
 ### 3.6 Fiabilité WebSocket
 
-- [WebSocketControl.cpp](../src/Web/WebSocketControl.cpp) : protocole JSON versionné `v:1`, hello/welcome, état complet, commandes et reçus ; `series-prepare` transmet la configuration, `series-start` lance une séance préparée, et les commandes `series-skip-reload`/`series-stop` agissent sur la séance courante.
-- [CommandJournal](../src/Web/CommandJournal.h) : huit identités client, un reçu par identité, aucun reçu actif évincé ; déduplication et barrière contre le rejeu d'une ancienne demande oubliée.
-- [connection.js](../web/connection.js) : identité d'onglet, séquences monotones, demande en attente et reçu terminal conservés dans `sessionStorage`.
+- [WebSocketControl.cpp](../src/Web/WebSocketControl.cpp) : adaptation des commandes et réglages du voyant au [transport JSON v1](../../Prestatir_Network/src/WebSocket/WebSocketV1.h) ; `series-prepare` transmet la configuration, `series-start` lance une séance préparée, et les commandes `series-skip-reload`/`series-stop` agissent sur la séance courante.
+- [Journal](../../Prestatir_Network/src/WebSocket/Journal.h) : huit identités client, un reçu par identité, aucun reçu actif évincé ; déduplication et barrière contre le rejeu d'une ancienne demande oubliée.
+- [connection.js](../../Prestatir_Network/web-control/connection.js) : identité d'onglet, séquences monotones, demande en attente et reçu terminal conservés dans `sessionStorage`.
 - Phases distinctes : `accepted`, `completed`, `rejected`. Un résultat `completed` peut contenir un échec ou une cible non confirmée.
 - Après reconnexion : récupération du reçu connu ; `unknown` si oublié, `restarted` si le voyant a changé/redémarré. Aucun rejeu automatique de l'ordre.
 - Le résultat d'un autre navigateur ne remplace pas celui de l'onglet, même après navigation entre pages.
@@ -235,11 +255,11 @@ Les essais matériels précédents se sont déroulés sur deux ESP32-C3 ; leurs 
 | [Moteur et horloges](../test/series/test_series.cpp) | Cycle mis à jour pour re-préparer après une session terminée ; les moteurs et mesures sont simulés, pas les cartes ni la radio. |
 | [Protocole de groupe](../test/group/test_group.cpp) | Cas de version v3/v4 incompatibles, échéance distante et départ futur, rollback, passage bloqué si membre absent, passage confirmé, Stop confirmé, reprise après reconnexion et nouvelle préparation. Simulation logicielle uniquement. |
 | [Journal et réassemblage WebSocket](../test/web/test_web_protocol.cpp), 5 scénarios | Réussis : récupération/déduplication, conflit, rejet non transformé en acceptation par un réessai, configuration incluse dans l'identité d'une commande, reçu actif non évincé, journal borné, demande oubliée non rejouable, fragments/chunks et tailles/métadonnées invalides. |
-| [Connexion navigateur](../test/web/test_connection.cjs), 11 scénarios | Réussis avec faux sockets/horloges/stockage : attente de l'état complet, heartbeat absent/valide, aucune répétition d'ordre, configuration de série journalisée, récupération après coupure/navigation, reçu oublié, redémarrage, anciens événements ignorés, reçu d'une autre demande ignoré, timeout de confirmation, message invalide, onglet remplacé, erreur d'envoi et reçu terminal conservé après navigation. |
+| [Connexion navigateur](../../Prestatir_Network/test/web/test_connection.cjs) | Réussis avec faux sockets/horloges/stockage : attente de l'état complet, heartbeat absent/valide, aucune répétition d'ordre, configuration de série journalisée, récupération après coupure/navigation, reçu oublié, redémarrage, anciens événements ignorés, reçu d'une autre demande ignoré, timeout de confirmation, message invalide, onglet remplacé, erreur d'envoi et reçu terminal conservé après navigation. |
 | [Validation du statut](../test/web/test_common.cjs), 4 scénarios | Accepte les données de phase/compte à rebours et les rapports Passer/Stop, rejette un état incomplet et vérifie que seul Stop reste autorisé en état incertain. |
 | [Page sélection](../test/web/test_session.cjs), 3 scénarios | Navigation vers la page Jeu après confirmation complète ; préparation explicitement confirmée et choix bloqué si un membre est indisponible. |
 | [Page jeu](../test/web/test_game.cjs), 7 scénarios | Identifiants HTML, aucun démarrage automatique, revalidation au clic, contrôle Passer/Stop, blocage en cas de membre absent/incertitude et Recommencer sans départ automatique. |
-| [Générateur web](../test/web/test_embed_web.py), 3 tests | Réussis : données binaires et régénération après modification ; refus explicite des ressources invalides ; exclusion du dossier `new_web_migration`. |
+| [Générateur web](../../Prestatir_Network/test/web/test_embed_web.py), 8 tests | Réussis : fusion, choix de l’accueil, suppression, chemins réservés, collisions, compression, versionnage et exclusions. |
 
 Les suites C++ sont exécutées avec MSVC (`/EHsc /std:c++14 /W4 /WX`). Les scénarios de groupe incluent un accusé tardif, un départ refusé et une annulation non confirmée bloquante. Les tests Node.js, du générateur web et les syntaxes JavaScript ont réussi. Le parcours de départ a aussi été vérifié dans un navigateur avec état et transport simulés.
 
@@ -325,7 +345,7 @@ Après publication du lot local, cloner le dépôt depuis un dossier parent, pui
 git clone https://github.com/Uzdrayne/Prestatir_Voyant25m_V2.git
 Set-Location .\Prestatir_Voyant25m_V2
 git status --short --branch
-pio run -e esp32-c3-devkitc-02
+pio run -e c3-test
 ```
 
 Prérequis : Git, PlatformIO (extension VS Code ou CLI), Python pour les tests du générateur, Node.js pour les tests navigateur, compilateur C++ pour les tests natifs. Aucun `npm install` n'est nécessaire.
@@ -346,7 +366,7 @@ Depuis la racine :
 
 ```powershell
 python -m unittest discover -s test\web -p "test_*.py" -v
-node --test test\web\test_connection.cjs
+node --test ..\Prestatir_Network\test\web\test_connection.cjs
 ```
 
 Pour reproduire les tests C++ avec MSVC, ouvrir un **Developer PowerShell** où `cl` est disponible. Ne pas définir `NDEBUG`, qui désactiverait les assertions :
@@ -354,17 +374,17 @@ Pour reproduire les tests C++ avec MSVC, ouvrir un **Developer PowerShell** où 
 ```powershell
 New-Item -ItemType Directory -Force .pio\native-tests | Out-Null
 
-cl /nologo /EHsc /std:c++14 /W4 /WX /Fe:.pio\native-tests\test_series.exe /Fo:.pio\native-tests\ test\series\test_series.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp src\Game\Disciplines.cpp src\Sync\ClockSync.cpp
+cl /nologo /EHsc /std:c++14 /W4 /WX /I..\Prestatir_Network\src /Fe:.pio\native-tests\test_series.exe /Fo:.pio\native-tests\ test\series\test_series.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp src\Game\Disciplines.cpp ..\Prestatir_Network\src\Sync\ClockSync.cpp
 if ($LASTEXITCODE -ne 0) { throw "Compilation moteur échouée" }
 & .\.pio\native-tests\test_series.exe
 if ($LASTEXITCODE -ne 0) { throw "Tests moteur échoués" }
 
-cl /nologo /EHsc /std:c++14 /W4 /WX /Fe:.pio\native-tests\test_group.exe /Fo:.pio\native-tests\ test\group\test_group.cpp src\Group\GroupController.cpp src\Group\GroupProtocol.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp src\Sync\ClockSync.cpp
+cl /nologo /EHsc /std:c++14 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /I..\Prestatir_Network\src /Fe:.pio\native-tests\test_group.exe /Fo:.pio\native-tests\ test\group\test_group.cpp src\Group\GroupController.cpp src\Group\GroupProtocol.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp ..\Prestatir_Network\src\Sync\ClockSync.cpp ..\Prestatir_Network\src\Sync\ClockExchange.cpp
 if ($LASTEXITCODE -ne 0) { throw "Compilation groupe échouée" }
 & .\.pio\native-tests\test_group.exe
 if ($LASTEXITCODE -ne 0) { throw "Tests groupe échoués" }
 
-cl /nologo /EHsc /std:c++14 /W4 /WX /Fe:.pio\native-tests\test_web.exe /Fo:.pio\native-tests\ test\web\test_web_protocol.cpp src\Web\CommandJournal.cpp src\Group\GroupProtocol.cpp
+cl /nologo /EHsc /std:c++14 /W4 /WX /I..\Prestatir_Network\src /Fe:.pio\native-tests\test_web.exe /Fo:.pio\native-tests\ test\web\test_web_protocol.cpp ..\Prestatir_Network\src\WebSocket\TextFrame.cpp src\Group\GroupProtocol.cpp
 if ($LASTEXITCODE -ne 0) { throw "Compilation WebSocket échouée" }
 & .\.pio\native-tests\test_web.exe
 if ($LASTEXITCODE -ne 0) { throw "Tests WebSocket échoués" }
@@ -385,7 +405,7 @@ Dernières identités observées :
 
 ```powershell
 pio device list
-pio run -e esp32-c3-devkitc-02 -t upload --upload-port COM14
+pio run -e c3-test -t upload --upload-port COM3
 ```
 
 Flasher tous les voyants avec la même version. Ne pas lancer un environnement de [transport_probe](../experiments/transport_probe/) ou le firmware [legacy](../legacy/) par inadvertance. Les profils USB ne surveillent pas la LiPo ; le profil batterie doit être vérifié électriquement avant tout usage. Utiliser une alimentation surveillée.

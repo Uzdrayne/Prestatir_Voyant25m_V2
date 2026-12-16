@@ -234,6 +234,9 @@
     const operationState = document.getElementById('operation-state');
     const targets = document.getElementById('operation-targets');
     const linkOnline = connectionState === 'online' && status;
+    document.getElementById('drops').textContent = linkOnline
+      ? 'Débordements de la file locale : ' + status.droppedEvents
+      : 'Compteur de débordements indisponible.';
     renderBattery(linkOnline);
     linkPill.dataset.state = linkOnline ? 'ok'
       : connectionState === 'unavailable' ? 'error' : 'warn';
@@ -312,7 +315,7 @@
     showError('');
     lastReport = null;
     try {
-      link.command(action, mac, config);
+      link.command(action, {...(mac ? {mac} : {}), ...(config ? {config} : {})});
     } catch (error) {
       showError('Envoi non confirm\u00e9 (' + error.message + '). L\u2019ordre a pu \u00eatre appliqu\u00e9 : v\u00e9rifier la derni\u00e8re commande.');
     }
@@ -344,7 +347,7 @@
   function sendSettings(fields) {
     if (!link || !link.ready) return false;
     try {
-      link.sendSettings(fields);
+      link.sendProductMessage('settings', fields);
       return true;
     } catch (error) {
       showError('Envoi des r\u00e9glages non confirm\u00e9 (' + error.message + ').');
@@ -382,14 +385,22 @@
       (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws',
       {
         onState: value => { status = value ? validate(value) : null; renderCommon(); },
-        onSettingsResult: detail => document.dispatchEvent(new CustomEvent('settings-result', {detail})),
+        onProductMessage: detail => {
+          if (detail.type !== 'settings-result') return false;
+          if (!Number.isInteger(detail.seq) || detail.seq <= 0 || detail.seq > 0xffffffff
+              || typeof detail.error !== 'string') throw new Error('invalid-settings-result');
+          document.dispatchEvent(new CustomEvent('settings-result', {detail}));
+          return true;
+        },
         onConnection: (state, reason = '') => { connectionState = state; connectionReason = reason; renderCommon(); },
         onWarning: code => {
           if (code === 'restarted') lastReport = null;
           showError(errorText(code));
         },
         onReport: report => {
-          if (report.operation && !validOperation(report.operation)) throw new Error('invalid-command-report');
+          if ((report.operation && !validOperation(report.operation))
+              || (report.phase === 'completed' && (report.operation.running
+                || report.operation.requestId !== report.requestId))) throw new Error('invalid-command-report');
           lastReport = report;
           if (report.phase === 'unknown') showError(errorText(report.error) + '. Aucun ordre ne sera r\u00e9p\u00e9t\u00e9 automatiquement.');
           renderCommon();

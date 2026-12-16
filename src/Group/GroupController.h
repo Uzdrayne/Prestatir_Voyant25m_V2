@@ -2,25 +2,21 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <Group/Roster.h>
+#include <Reliability/ReceiptStore.h>
+#include <Reliability/ConfirmationWindow.h>
 
 #include "../Game/SeriesSession.h"
-#include "../Sync/ClockSync.h"
+#include <Sync/ClockExchange.h>
 #include "../Hardware/BatteryMonitor.h"
-#include "../Hardware/DeviceSettings.h"
+#include "../Hardware/HardwareSettings.h"
 
 namespace prestatir {
 
-struct MacAddress {
-    uint8_t bytes[6]{};
-    MacAddress() = default;
-    MacAddress(uint8_t a, uint8_t b, uint8_t c, uint8_t d, uint8_t e, uint8_t f)
-        : bytes{a, b, c, d, e, f} {}
-    bool operator==(const MacAddress& other) const;
-    bool operator!=(const MacAddress& other) const { return !(*this == other); }
-};
+constexpr uint32_t clockReadinessMaxAgeMs = 2000;
+constexpr uint32_t clockReadinessMaxRoundTripMs = 20;
+constexpr uint32_t clockReadinessMaxUncertaintyMs = 8;
 
-enum class Role : uint8_t { Free, Leader, Follower };
-enum class ClockPoll : uint8_t { Immediate, Acquisition };
 enum class MessageType : uint8_t {
     Announcement, Pair, Release, Identify, GreenOn, GreenOff, Ack,
     SeriesPrepare, SeriesCancel, ClockSyncRequest, ClockSyncReply, SeriesStart,
@@ -53,11 +49,6 @@ struct GroupMessage {
     BatteryStatus battery;
     uint8_t redPercent = maxBrightnessPercent;
     uint8_t greenPercent = maxBrightnessPercent;
-    // Morceau du nom du voyant diffusé par une annonce (nameCount = 0 : pas de nom).
-    uint8_t nameIndex = 0;
-    uint8_t nameCount = 0;
-    uint8_t nameChecksum = 0;
-    uint8_t nameData[nameChunkBytes]{};
 };
 
 constexpr size_t groupPacketSize = 50;
@@ -81,16 +72,6 @@ struct GroupPeer {
     bool compatible = false;
     bool active = false;
     BatteryStatus battery;
-    // Nom complet reçu, à afficher uniquement : le voyant reste identifié par son adresse MAC.
-    char name[maxDeviceNameBytes + 1]{};
-};
-
-// Réassemblage en cours du nom d'un voyant, tenu hors de GroupPeer pour ne pas alourdir les copies d'état.
-struct NameAssembly {
-    char buffer[maxDeviceNameBytes + 1]{};
-    uint8_t checksum = 0;
-    uint8_t count = 0;
-    uint8_t mask = 0;
 };
 
 struct GroupMember {
@@ -98,10 +79,7 @@ struct GroupMember {
     uint32_t boot = 0;
     bool used = false;
     bool paired = false;
-    ClockSyncEstimator clockSync;
-    uint32_t clockSequence = 0;
-    uint32_t clockSentMs = 0;
-    uint8_t initialProbes = 0;
+    ClockExchange clockSync;
 };
 
 struct CommandTarget {
@@ -136,8 +114,7 @@ struct GroupOperation {
     uint32_t group = 0;
     uint32_t sessionId = 0;
     uint32_t startAtMs = 0;
-    uint32_t startedMs = 0;
-    uint32_t lastSendMs = 0;
+    network::ConfirmationWindow confirmations;
     Action action = Action::Create;
     Result result = Result::Ok;
     SeriesConfig seriesConfig{0, 0, 0, 0};
@@ -148,7 +125,6 @@ struct GroupOperation {
     bool rollbackComplete = false;
     bool running = false;
     bool scheduled = false;
-    bool retried = false;
     bool recoveryPairing = false;
 };
 
@@ -166,9 +142,11 @@ public:
 
     void begin(const MacAddress& self, uint32_t boot, GroupTransport& transport);
     void update(uint32_t nowMs);
+    void receive(const MacAddress& source, const GroupMessage& message, uint32_t nowMs) {
+        receive(source, message, nowMs, nowMs);
+    }
     void receive(const MacAddress& source, const GroupMessage& message, uint32_t nowMs,
-                 uint32_t receivedMs = UINT32_MAX);
-    void observeLegacy(const MacAddress& source, uint32_t nowMs);
+                 uint32_t receivedMs);
     void setBatteryStatus(const BatteryStatus& status, uint32_t nowMs);
     const BatteryStatus& batteryStatus() const { return battery_; }
     void execute(Action action, const MacAddress& target, uint32_t requestId, uint32_t nowMs);
@@ -187,8 +165,6 @@ public:
     bool ledOverride(uint32_t nowMs, uint8_t& red, uint8_t& green) const;
     // Luminosité propre à ce voyant ; un suiveur applique celle du maître reçue à la préparation.
     void setBrightness(uint8_t redPercent, uint8_t greenPercent);
-    // Nom de ce voyant, diffusé aux autres voyants dans les annonces.
-    void setName(const char* name);
     void ledBrightness(uint8_t& redPercent, uint8_t& greenPercent) const;
     bool memberReachable(const GroupMember& member, uint32_t nowMs) const;
     bool canForgetPeer(const MacAddress& mac) const;
@@ -198,8 +174,8 @@ public:
     const MacAddress& owner() const { return owner_; }
     uint32_t group() const { return group_; }
     uint32_t boot() const { return boot_; }
-    const GroupPeer* peers() const { return peers_; }
-    const GroupMember* members() const { return members_; }
+    const GroupPeer* peers() const { return roster_.peers; }
+    const GroupMember* members() const { return roster_.members; }
     const GroupOperation& operation() const { return operation_; }
     const SeriesSession& seriesSession() const { return seriesSession_; }
     bool seriesPreparedConfirmed() const { return seriesPreparedConfirmed_; }
@@ -208,14 +184,6 @@ public:
 
 private:
     enum class Output : uint8_t { Waiting, Off, Green };
-    struct Receipt {
-        MacAddress mac;
-        uint32_t touchedMs = 0;
-        uint32_t boot = 0;
-        uint32_t sequence = 0;
-        Result result = Result::Ok;
-        bool used = false;
-    };
     struct PendingSeriesStop {
         MacAddress mac;
         uint32_t boot = 0;
@@ -227,13 +195,12 @@ private:
         bool rollback = false;
     };
 
-    GroupPeer* findPeer(const MacAddress& mac);
     bool memberPowerReady(const GroupMember& member) const;
-    GroupMember* findMember(const MacAddress& mac);
     const GroupPeer* recoveryPeer(const GroupMember& member, uint32_t nowMs) const;
     GroupPeer* observe(const MacAddress& mac, uint32_t nowMs);
     bool transmit(const MacAddress& target, GroupMessage message);
-    void sendOperation(uint32_t nowMs);
+    void startOperation(uint32_t nowMs);
+    void sendOperation();
     void finishOperation(uint32_t nowMs);
     void finishSeriesRecovery(uint32_t nowMs);
     void startSeriesRollback(uint32_t nowMs);
@@ -256,7 +223,7 @@ private:
     uint32_t group_ = 0;
     uint32_t leaderBoot_ = 0;
     uint32_t sequence_ = 0;
-    uint32_t lastAnnouncementMs_ = 0;
+    network::AnnouncementTimer groupAnnouncement_;
     uint32_t lastLeaderMs_ = 0;
     uint32_t lastClockSyncMs_ = 0;
 #ifdef PRESTATIR_TIMING_DIAGNOSTICS
@@ -271,19 +238,14 @@ private:
     bool seriesUncertain_ = false;
     bool seriesStopUncertain_ = false;
     bool groupBrightnessKnown_ = false;
-    char name_[maxDeviceNameBytes + 1]{};
-    uint8_t nameChunkCount_ = 0;
-    uint8_t nextNameChunk_ = 0;
     uint8_t ownRedPercent_ = maxBrightnessPercent;
     uint8_t ownGreenPercent_ = maxBrightnessPercent;
     uint8_t groupRedPercent_ = maxBrightnessPercent;
     uint8_t groupGreenPercent_ = maxBrightnessPercent;
     Role role_ = Role::Free;
     Output output_ = Output::Waiting;
-    GroupPeer peers_[maxPeers]{};
-    NameAssembly nameAssembly_[maxPeers]{};
-    GroupMember members_[maxMembers - 1]{};
-    Receipt receipts_[maxPeers]{};
+    network::Roster<GroupPeer, GroupMember, maxPeers, maxMembers - 1> roster_;
+    network::ReceiptStore<Result, maxPeers> receipts_;
     PendingSeriesStop pendingSeriesStops_[maxMembers - 1]{};
     GroupOperation operation_;
     BatteryStatus battery_;

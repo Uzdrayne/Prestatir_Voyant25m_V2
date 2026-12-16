@@ -1,4 +1,5 @@
 #include "SeriesSession.h"
+#include <Sync/Deadline.h>
 
 namespace prestatir {
 namespace {
@@ -92,7 +93,7 @@ bool SeriesSession::skipReload(uint32_t sessionId, uint32_t nowMs) {
 bool SeriesSession::scheduleSkipReload(uint32_t sessionId, uint32_t nowMs, uint32_t atMs) {
     update(nowMs);
     const uint32_t leadMs = atMs - nowMs;
-    if (!matches(sessionId) || leadMs == 0 || leadMs > INT32_MAX) return false;
+    if (!matches(sessionId) || !Deadline{atMs}.hasLead(nowMs, 1)) return false;
     if (pendingAction_ != PendingAction::None) {
         return pendingAction_ == PendingAction::SkipReload && pendingAtMs_ == atMs;
     }
@@ -105,8 +106,7 @@ bool SeriesSession::scheduleSkipReload(uint32_t sessionId, uint32_t nowMs, uint3
 
 bool SeriesSession::scheduleStop(uint32_t sessionId, uint32_t nowMs, uint32_t atMs) {
     update(nowMs);
-    const uint32_t leadMs = atMs - nowMs;
-    if (!matches(sessionId) || leadMs == 0 || leadMs > INT32_MAX) return false;
+    if (!matches(sessionId) || !Deadline{atMs}.hasLead(nowMs, 1)) return false;
     if (pendingAction_ != PendingAction::None) {
         return pendingAction_ == PendingAction::Stop && pendingAtMs_ == atMs;
     }
@@ -141,7 +141,7 @@ void SeriesSession::update(uint32_t nowMs) {
     if (state_ != SeriesSessionState::Scheduled && state_ != SeriesSessionState::Running) {
         return;
     }
-    if (pendingAction_ != PendingAction::None && nowMs - pendingAtMs_ <= INT32_MAX) {
+    if (pendingAction_ != PendingAction::None && Deadline{pendingAtMs_}.reached(nowMs)) {
         const PendingAction action = pendingAction_;
         pendingAction_ = PendingAction::None;
         if (action == PendingAction::SkipReload) {

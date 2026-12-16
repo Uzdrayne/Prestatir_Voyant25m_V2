@@ -21,10 +21,6 @@ uint32_t read32(const uint8_t* data) {
 }
 }
 
-bool MacAddress::operator==(const MacAddress& other) const {
-    return memcmp(bytes, other.bytes, sizeof(bytes)) == 0;
-}
-
 void encodeGroupMessage(const GroupMessage& message, uint8_t* data) {
     memcpy(data, magic, sizeof(magic));
     data[4] = message.protocolVersion;
@@ -42,12 +38,6 @@ void encodeGroupMessage(const GroupMessage& message, uint8_t* data) {
         data[31] = static_cast<uint8_t>(message.battery.millivolts);
         data[32] = static_cast<uint8_t>(message.battery.millivolts >> 8);
         data[33] = message.battery.percent;
-        if (message.protocolVersion >= 9) {
-            data[34] = message.nameIndex;
-            data[35] = message.nameCount;
-            data[36] = message.nameChecksum;
-            memcpy(data + 37, message.nameData, nameChunkBytes);
-        }
     } else if (message.type == MessageType::SeriesPrepare) {
         write32(data + 30, message.sessionId);
         write32(data + 34, message.seriesConfig.reloadMs);
@@ -107,24 +97,6 @@ bool decodeGroupMessage(const uint8_t* data, size_t size, GroupMessage& message)
         message.battery.state = static_cast<BatteryState>(data[30]);
         message.battery.millivolts = static_cast<uint16_t>(data[31] | (data[32] << 8));
         message.battery.percent = data[33];
-        if (message.protocolVersion == groupProtocolVersion) {
-            message.nameIndex = data[34];
-            message.nameCount = data[35];
-            message.nameChecksum = data[36];
-            memcpy(message.nameData, data + 37, nameChunkBytes);
-            bool padded = true;  // après le premier octet nul, le morceau ne contient que des zéros
-            bool ended = false;
-            for (size_t i = 0; i < nameChunkBytes; ++i) {
-                if (ended && message.nameData[i] != 0) padded = false;
-                if (message.nameData[i] == 0) ended = true;
-            }
-            const bool nameValid = message.nameCount <= maxNameChunks && padded
-                && (message.nameCount == 0
-                    ? message.nameIndex == 0 && message.nameChecksum == 0 && message.nameData[0] == 0
-                    : message.nameIndex < message.nameCount);
-            return message.boot != 0 && message.value <= static_cast<uint8_t>(Role::Follower)
-                && validBatteryStatus(message.battery) && nameValid;
-        }
         return message.boot != 0 && message.value <= static_cast<uint8_t>(Role::Follower)
             && validBatteryStatus(message.battery) && data[34] == 0 && data[35] == 0
             && read32(data + 36) == 0 && read32(data + 40) == 0
