@@ -1,0 +1,988 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prestatir | Dossier application</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#222826;background:#faf9f6;font:17px/1.56 system-ui,sans-serif;overflow-wrap:anywhere}nav{background:#101312;padding:14px;text-align:center;position:sticky;top:0;z-index:1}nav a{color:white;margin:0 2vw;font-weight:bold;font-size:15px}nav a:first-child{color:#2ee66b}article{max-width:1080px;margin:auto;padding:1.5rem 4vw 3rem}h1{line-height:1.1;font-size:clamp(2rem,5vw,3.5rem);letter-spacing:-.035em}h2{margin-top:2em;border-top:2px solid #22754b;padding-top:.55em;line-height:1.25}a{color:#14613f;text-underline-offset:3px}li{margin:.4rem 0}code{font-size:.91em;background:#e7ebe6;padding:.1em .22em}pre{white-space:pre-wrap;padding:1em;background:#e7ebe6}table{border-collapse:collapse;width:100%;font-size:.94em}td,th{border:1px solid #ccd4ce;text-align:left;vertical-align:top;padding:.6em}th{background:#e7ebe6}img{width:31%;height:auto;vertical-align:top;margin:.5%;border-radius:6px}img:only-child{width:99%}html{scroll-padding-top:75px}@media(max-width:650px){img{width:min(99%,390px);margin:8px auto;display:block}table{display:block;overflow:auto}body{font-size:16px}nav a{font-size:14px}}@media print{nav{display:none}article{break-before:page}tr,img{break-inside:avoid}body{font-size:10pt}}
+</style><nav><a href="#guide">Guide illustré</a><a href="#api">API v1</a><a href="#ota">Mise à jour</a></nav><article id="guide"><h1 id="prestatir--guide-illustré-et-cahier-des-charges-de-lapplication">Prestatir — Guide illustré et cahier des charges de l’application</h1>
+<p><strong>Android · iPhone et iPad · Windows | Édition du 15 décembre 2026 | Proposition de périmètre V1</strong></p>
+<p>Une personne doit pouvoir choisir un voyant, en réunir jusqu’à cinq, préparer une discipline et suivre une partie sans Internet. L’application remplace la navigation dans le portail captif. <strong>Les voyants exécutent et synchronisent la partie ; l’application affiche leur état et transmet les demandes de l’utilisateur.</strong> Elle ne pilote pas les autres voyants un par un.</p>
+<p><strong>Lecture :</strong> suivre les écrans ci-dessous, puis consulter le <a href="#api">contrat WebSocket et HTTP, exemples JSON inclus</a> et le <a href="#ota">contrat de mise à jour</a>. Ces annexes sont des copies adaptées au dossier autonome. Les chemins de sources cités dans l’API sont indicatifs ; le dépôt n’est pas nécessaire à la lecture.</p>
+<p><strong>Origine des images :</strong> captures des pages web actuelles dans Chrome avec données simulées, noms et adresses fictifs. Largeur mobile 390 px, pages longues dépliées ; bureau 1 280 × 900 px. Ce ne sont ni des maquettes natives ni des essais matériels. Les écrans illustrent des états indépendants : les réglages personnalisés montrés ne sont pas ceux de la partie Standard 10s.</p>
+<h2 id="1-première-connexion">1. Première connexion</h2>
+<p><strong>Parcours proposé pour l’application, sans équivalent web avant connexion.</strong> Afficher « Connectez-vous au Wi-Fi du voyant », avec <strong>Ouvrir les réglages Wi-Fi</strong> si le système le permet et <strong>Réessayer</strong>. Expliquer que « sans Internet » est normal. Sur le banc, le réseau ressemble à <code>Prestatir-test-XXXXXX</code>. Un seul appareil peut s’y associer à la fois. Ne pas attendre l’ouverture du portail captif.</p>
+<ol>
+<li>Une fois sur le Wi-Fi, lire <code>GET http://192.168.4.1/api/status</code>. Montrer le nom et le suffixe de <code>self</code> pour permettre de reconnaître le voyant. L’adresse IP est commune à tous les appareils ; le nom peut être vide ou identique à un autre.</li>
+<li>Ouvrir une connexion partagée <code>ws://192.168.4.1/ws</code>. Après <code>hello</code>, attendre <code>welcome</code> puis un état complet valide du même démarrage. Distinguer « Connexion », « Connecté » et « Groupe prêt ».</li>
+<li>Si le voyant est libre, proposer <strong>Mon groupe</strong> ou <strong>Réglages</strong>. Le web crée le groupe automatiquement à l’entrée dans Groupe ; conserver ce comportement uniquement après ce choix, jamais au lancement pour une simple consultation. L’accès direct à la maintenance doit laisser le voyant libre.</li>
+<li>Si le voyant est maître, retrouver son groupe et proposer <strong>Voir la séance</strong> si nécessaire. S’il est membre, indiquer le maître à rejoindre, sans créer de groupe ni transférer la commande.</li>
+</ol>
+<p>En cas d’échec, différencier accès local refusé, voyant sans réponse et version de protocole incompatible. Indiquer une action concrète. Pour diagnostiquer une ouverture lente, mesurer séparément Wi-Fi associé → réponse HTTP → premier état valide → contrôles utilisables.</p>
+<h2 id="2-constituer-le-groupe">2. Constituer le groupe</h2>
+<p><img src="captures/01-groupe.png" alt="Groupe de deux avec un troisième voyant disponible">
+<img src="captures/02-ajout.png" alt="Identification du poste 3 avant ajout">
+<img src="captures/03-pret.png" alt="Trois voyants prêts"></p>
+<p><strong>Exemple : ajouter Poste 3.</strong> Dans « À proximité », toucher <strong>Ajouter</strong>. Le voyant choisi clignote pendant deux secondes (<code>identify</code>). La fiche présente son identité. L’utilisateur peut renouveler le clignotement, annuler sans association ou confirmer <strong>Ajouter au groupe</strong> (<code>pair</code>). La confirmation porte sur la MAC affichée, même si la liste change entre-temps.</p>
+<ul>
+<li>Le maître compte pour un. Distinguer dans la liste les voisins libres des appareils occupés ou incompatibles. À cinq, bloquer l’ajout et expliquer la limite.</li>
+<li>Après chaque ajout, attendre le reçu puis l’appartenance effective à <code>members</code>. Montrer séparément association, joignabilité et synchronisation. Ne pas masquer un membre qui ne répond plus.</li>
+<li>Toucher un membre permet de l’identifier, de retenter un appairage non confirmé ou de le retirer (<code>unpair</code>). Toucher le maître donne accès à ses réglages. Le nom sert uniquement à l’affichage.</li>
+<li>Les tests collectifs <code>green-on</code> et <code>green-off</code> sont disponibles dans l’API hors série. Leur présence dans une vue de diagnostic native est optionnelle ; ne pas les utiliser pour simuler une partie.</li>
+</ul>
+<h2 id="3-choisir-et-préparer">3. Choisir et préparer</h2>
+<p><img src="captures/05-disciplines.png" alt="Catalogue et sélection standard">
+<img src="captures/06-personnalisee.png" alt="Personnalisation des durées et répétitions">
+<img src="captures/07-confirmation.png" alt="Récapitulatif avant préparation"></p>
+<p>Depuis <strong>Choisir une discipline</strong>, charger <code>GET /api/disciplines</code>. Afficher les noms et durées du catalogue, sans liste figée dans l’application. En cas d’échec, offrir <strong>Réessayer</strong>, sans fabriquer de valeurs. Distinguer visuellement la sélection ; changer de ligne n’envoie aucune commande.</p>
+<table>
+<thead>
+<tr>
+<th>Contrôle web à reprendre</th>
+<th>Valeurs utilisateur</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Rechargement, commun aux deux modes</td>
+<td>5 à 180 s, pas de 5 s ; valeur initiale du catalogue</td>
+</tr>
+<tr>
+<td>Personnalisée : rouge / vert</td>
+<td>0 à 30 s / 1 à 90 s</td>
+</tr>
+<tr>
+<td>Personnalisée : répétitions</td>
+<td>1 à 20</td>
+</tr>
+</tbody></table>
+<p>Ne pas ramener un préréglage de 150 ou 300 s au plafond du mode personnalisé. Convertir les secondes en millisecondes à l’envoi. <strong>Préparer les voyants</strong> ouvre un résumé des valeurs et des appareils concernés. Annuler ne change rien. Si le groupe a changé, demander une nouvelle confirmation. Sinon transmettre <code>series-prepare</code> avec les quatre valeurs, jamais le seul nom de la discipline.</p>
+<h2 id="4-suivre-la-partie">4. Suivre la partie</h2>
+<p><img src="captures/08-depart.png" alt="Préparation confirmée, en attente du départ">
+<img src="captures/09-chargement.png" alt="Rechargement avec décompte et action Passer">
+<img src="captures/13-arret.png" alt="Exemple de confirmation d’arrêt"></p>
+<p><strong>Prêt n’est pas démarré.</strong> Attendre <code>prepared</code> et <code>preparedConfirmed</code>, sans incertitude, avec membres appairés, joignables, synchronisés et batteries compatibles. Vérifier à nouveau au clic. <strong>Lancer la partie</strong> émet <code>series-start</code> une fois. Afficher l’attente du départ programmé (<code>scheduled</code>), puis les phases reçues. Pour revenir avant le départ, annuler la préparation (<code>series-cancel</code>) et attendre sa confirmation.</p>
+<p>Pendant <code>reloading</code>, proposer <strong>Passer le rechargement</strong> seulement si la commande est disponible, le groupe joignable et synchronisé et le temps estimé restant strictement supérieur à 500 ms. Après <code>series-skip-reload</code>, attendre la phase renvoyée. <strong>Mettre fin à la partie</strong> ouvre une confirmation avec les appareils concernés. « Continuer la partie » ferme la boîte sans rien envoyer. Après confirmation de <code>series-stop</code>, distinguer demande envoyée et arrêt confirmé.</p>
+<p><img src="captures/10-rouge.png" alt="État rouge et secondes restantes">
+<img src="captures/11-vert.png" alt="État vert et secondes restantes">
+<img src="captures/12-fin.png" alt="Fin et choix de la suite"></p>
+<p>Le mot de phase, le nombre de secondes et la répétition courante doivent rester lisibles à distance. Recaler le décompte sur <code>remainingMs</code> à chaque état, avec une horloge monotone entre deux messages. À zéro, ne jamais inventer la couleur suivante. En cas de perte de liaison, remplacer immédiatement toute indication de phase potentiellement trompeuse par <strong>Liaison perdue</strong>, figer le dernier temps et le signaler comme ancien.</p>
+<p>À la fin, présenter le récapitulatif. <strong>Recommencer</strong> confirme puis prépare les mêmes valeurs sans démarrer. <strong>Changer de discipline</strong> revient au choix ; ne pas dissoudre le groupe. La fermeture d’une vue, le verrouillage du téléphone et la perte du Wi-Fi ne sont pas des commandes d’arrêt.</p>
+<h2 id="5-libérer-ou-résoudre-un-incident">5. Libérer ou résoudre un incident</h2>
+<p><img src="captures/04-liberation.png" alt="Confirmation de libération collective">
+<img src="captures/16-incident.png" alt="Membre injoignable et départ indisponible">
+<img src="captures/17-pilote.png" alt="Connexion au Wi-Fi d’un membre"></p>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Réponse attendue</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Libérer le groupe</td>
+<td>Confirmer la portée collective, envoyer <code>dissolve</code> hors séance active, vérifier le résultat de chaque cible et le retour à <code>free</code>. Ne pas recréer le groupe au rafraîchissement.</td>
+</tr>
+<tr>
+<td>Membre absent</td>
+<td>Nommer l’appareil, indiquer le dernier signal s’il est connu, expliquer le blocage et permettre de réessayer quand l’état le permet.</td>
+</tr>
+<tr>
+<td>Voyant piloté</td>
+<td>Afficher l’identité du maître fournie par <code>owner</code>. Aucune prise de contrôle ni demande de libération à distance : cette dernière n’existe pas en V1.</td>
+</tr>
+<tr>
+<td>Résultat partiel ou <code>uncertain</code></td>
+<td>Afficher les appareils non confirmés, ne pas annoncer de succès collectif. Proposer la récupération <code>series-recover</code> seulement avec <code>recoveryAvailable</code> et confirmation humaine. Aucun redémarrage automatique de partie.</td>
+</tr>
+</tbody></table>
+<h2 id="6-réglages-et-mise-à-jour">6. Réglages et mise à jour</h2>
+<p><img src="captures/14-reglages.png" alt="Réglages locaux et aperçu">
+<img src="captures/15-ota.png" alt="Choix du paquet signé sur un voyant libre"></p>
+<p><strong>Réglages.</strong> Modifier le nom local (vide pour effacer, sinon 20 caractères et 60 octets UTF-8 maximum) et chaque luminosité (10 à 100 %, pas de 5). Les cases de couleur commandent un aperçu temporaire, pas une sauvegarde. L’arrêter en quittant la vue ou en arrière-plan. <strong>Annuler</strong> abandonne le brouillon. <strong>Sauvegarder</strong> conserve la révision du début d’édition et attend <code>settings-result</code>. En cas de conflit, proposer de relire les valeurs sans écraser silencieusement le brouillon. Les membres utilisent les luminosités du maître pendant la séance sans les enregistrer.</p>
+<p><strong>Mise à jour locale.</strong> Depuis Réglages, terminer l’aperçu et traiter le brouillon avant de continuer. Vérifier que le voyant est libre, inactif et disponible. Afficher identité, profil, version et date UTC. L’utilisateur choisit un paquet signé déjà présent sur son appareil. Refuser un profil différent ou une compilation pas plus récente, même si les noms des fichiers se ressemblent.</p>
+<p>Après confirmation, afficher la progression et empêcher le double envoi. Le code HTTP <code>202</code> annonce un redémarrage, pas un succès. Si nécessaire, guider la reconnexion Wi-Fi. <strong>Revérifier</strong> relit les métadonnées sans renvoyer le fichier. Confirmer uniquement pour le même <code>self</code>, un nouveau <code>bootId</code>, le profil, la version et la compilation attendus. Sinon afficher « Mise à jour non confirmée ». Aucune clé privée dans l’application.</p>
+<h2 id="7-direction-artistique-et-adaptation">7. Direction artistique et adaptation</h2>
+<p><img src="captures/18-bureau.png" alt="Référence bureau : groupe centré dans une fenêtre large"></p>
+<p>Conserver la hiérarchie plutôt que reproduire chaque pixel : état de connexion en haut, titre court, contenu principal, puis actions stables à portée de pouce. Une seule action dominante par étape. Diagnostic replié par défaut. Les messages brefs occupent une zone réservée, sans masquer un bouton ni déplacer la prochaine cible. Les erreurs qui exigent une action restent consultables.</p>
+<table>
+<thead>
+<tr>
+<th>Élément</th>
+<th>Référence web</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Fond, cartes, séparateurs</td>
+<td><code>#0E0E0E</code>, <code>#1B1B1B</code>, <code>#2C2C2B</code></td>
+</tr>
+<tr>
+<td>Texte, bouton principal, texte secondaire</td>
+<td><code>#E2DED5</code>, <code>#CFCAC0</code>, <code>#8D8A82</code></td>
+</tr>
+<tr>
+<td>Prêt, attente, erreur</td>
+<td><code>#2EE66B</code>, <code>#FFB020</code>, <code>#FF3B30</code> ; toujours doublés d’un mot ou symbole</td>
+</tr>
+<tr>
+<td>Typographie</td>
+<td>Barlow Condensed 500, 700, 800 ; titres courts en capitales, chiffres tabulaires, très grand décompte</td>
+</tr>
+<tr>
+<td>Formes</td>
+<td>Cartes à liseré d’état, rayon 3 px, action principale pleine, secondaire contour, action destructive explicitement nommée</td>
+</tr>
+</tbody></table>
+<p><strong>Exigences proposées par plateforme :</strong></p>
+<ul>
+<li><strong>Android :</strong> tester le routage local quand les données mobiles restent actives, le bouton Retour, la reprise après veille et le choix du fichier système.</li>
+<li><strong>iPhone et iPad :</strong> expliquer l’autorisation réseau local et son refus, respecter les zones sûres, tester Fichiers, rotation et fenêtre partagée. Ne pas présumer qu’un socket survit à la suspension.</li>
+<li><strong>Windows :</strong> fenêtre redimensionnable, souris et clavier, tabulation et focus visibles, Échap annule un dialogue sans valider. Garder une colonne de lecture centrée ; sur grand écran, une synthèse latérale est possible sans dupliquer les commandes.</li>
+<li><strong>Tous :</strong> français, ressources locales, aucun compte, aucun serveur distant obligatoire. Autoriser HTTP/WS en clair uniquement dans le périmètre local nécessaire. Prévoir des cibles tactiles d’au moins 44 pt sur iOS et 48 dp sur Android. Tester agrandissement du texte et lecteur d’écran ; annoncer les changements de phase, pas chaque seconde.</li>
+</ul>
+<h2 id="8-règles-de-fiabilité-communes">8. Règles de fiabilité communes</h2>
+<ol>
+<li>Un service de connexion partagé, indépendant des vues. Remplacer l’état complet à chaque publication valide. Si <code>stateAck</code> est négocié, acquitter la révision exacte. Envoyer le ping JSON toutes les 3 s.</li>
+<li>Après 3 s sans état neuf, même avec des pongs, invalider les contrôles. Vérifier la fraîcheur juste avant tout envoi. Au retour au premier plan, retrouver une identité et un état valides avant de réactiver les actions.</li>
+<li>Une demande à la fois. Mémoriser l’intention avant l’envoi. <code>accepted</code> signifie « en cours ». Vérifier reçu terminal, résultat global, cibles et état final. Un double appui ne produit jamais deux commandes.</li>
+<li>Si la réponse manque, consulter le journal via <code>hello.pending</code> selon l’annexe API. <strong>Ne jamais rejouer automatiquement.</strong> Si l’identité ou le démarrage a changé, isoler l’ancien contexte. En cas de doute, dire « Résultat inconnu », puis relire l’état.</li>
+</ol>
+<h2 id="9-recette-à-fournir-sur-chaque-plateforme">9. Recette à fournir sur chaque plateforme</h2>
+<table>
+<thead>
+<tr>
+<th>Essai</th>
+<th>Résultat observable attendu</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Connexion sans Internet, puis refus d’accès local</td>
+<td>Utilisable sans portail ; en cas de refus, explication et chemin pour réessayer. Relever les délais de connexion.</td>
+</tr>
+<tr>
+<td>Un maître seul, puis trois et cinq voyants, dont deux homonymes</td>
+<td>Bonne cible identifiée, compte exact, sixième ajout bloqué.</td>
+</tr>
+<tr>
+<td>Préparation annulée, double appui, partie complète, nouvelle discipline</td>
+<td>Aucun départ à la préparation, une seule commande par intention, groupe conservé.</td>
+</tr>
+<tr>
+<td>Personnalisée aux bornes, préréglage long, passage près de zéro</td>
+<td>Valeurs fidèles, pas de troncature, passage indisponible à 500 ms ou moins.</td>
+</tr>
+<tr>
+<td>Membre perdu, Wi-Fi coupé, veille, redémarrage ou autre voyant à la même IP</td>
+<td>Aucun faux succès ni renvoi automatique. Dernier état périmé clairement distingué.</td>
+</tr>
+<tr>
+<td>Libération puis retour à la page Groupe</td>
+<td>Aucun groupe recréé sans geste volontaire.</td>
+</tr>
+<tr>
+<td>Aperçu, annulation, conflit entre deux vues, sauvegarde et redémarrage</td>
+<td>Aperçu temporaire ; seules les modifications confirmées persistent.</td>
+</tr>
+<tr>
+<td>OTA incompatible, transfert interrompu, puis mise à jour valide sur banc</td>
+<td>Erreur explicite ou résultat à vérifier ; succès uniquement après contrôle du redémarrage.</td>
+</tr>
+<tr>
+<td>Petit écran, tablette et fenêtre Windows réduite</td>
+<td>Aucun bouton caché par un message, aucune action inaccessible au défilement ou au clavier.</td>
+</tr>
+</tbody></table>
+<p><strong>Livraison proposée :</strong> sources et consignes de compilation, versions installables pour les trois cibles, tests de protocole sur états simulés et compte rendu des essais réels avec OS, appareil, version du firmware et écarts connus. Ces cas sont à exécuter, pas des résultats acquis.</p>
+<p><strong>À valider avant chiffrage :</strong> versions minimales des OS, technologie commune ou native, distribution et signature des applications, éventuelle cible macOS distincte. Hors périmètre V1 : cloud, historique de résultats, changement du protocole radio et transfert de propriété entre utilisateurs.</p>
+</article>
+<article id="ota"><h1 id="mise-à-jour-wi-fi--contrat-pour-le-client">Mise à jour Wi-Fi — contrat pour le client</h1>
+<h2 id="installer-une-mise-à-jour">Installer une mise à jour</h2>
+<ol>
+<li>Copier le fichier <code>.bin</code> <strong>signé</strong> du dossier <code>firmware/&lt;profil&gt;/</code> sur le téléphone ou le PC avant de quitter Internet. Ne pas utiliser le <code>firmware.bin</code> brut de <code>.pio</code>.</li>
+<li>Libérer le groupe, terminer les aperçus et sauvegarder les réglages. Maintenir une alimentation fiable pendant toute l’opération. Pour les essais, préférer une alimentation USB stable.</li>
+<li>Rejoindre le Wi-Fi du voyant. Ouvrir directement <strong><code>http://192.168.4.1/ota.html</code></strong>, ou passer par <strong>Réglages → Mettre à jour ce voyant</strong>. La page Groupe peut créer un groupe automatiquement, la page OTA non.</li>
+<li>Contrôler la MAC et le profil. Sélectionner le fichier. Comparer la version et l’heure UTC. Le message « Profil compatible » ne signifie pas encore « signature valide ».</li>
+<li>Appuyer sur <strong>Installer la mise à jour</strong>. Laisser la page ouverte. La barre indique le transfert vers le voyant, pas la validation de l’installation.</li>
+<li>Attendre le redémarrage. Si le téléphone bascule sur un autre Wi-Fi, rejoindre à nouveau celui du voyant. La page vérifie la même MAC, un nouveau <code>bootId</code>, le profil, la version et le build attendus. <strong>Revérifier le voyant</strong> relance uniquement la lecture, pas le transfert.</li>
+<li>Si le résultat est inconnu, lire la version installée avant toute autre action. Vérifier les réglages. Les autres voyants ne sont pas mis à jour automatiquement.</li>
+</ol>
+<h2 id="fonctionnement-et-limites">Fonctionnement et limites</h2>
+<p>Le fichier contient un manifeste signé suivi de l’image applicative ESP. Seule la clé publique est compilée dans le voyant. Le serveur contrôle profil, signature ECDSA P-256, date et capacité avant l’écriture. Le transfert se fait par blocs dans la <strong>partition inactive</strong>, sans conserver l’image entière en RAM ni dans un cache HTTP.</p>
+<p>Le voyant doit être libre et inactif, sans opération, aperçu, sauvegarde ou incertitude en cours, avec état batterie compatible. Pendant l’écriture, le traitement radio du groupe est suspendu et les commandes web sont refusées. Après vérification SHA-256 du flux et validation ESP-IDF de l’image, le firmware sélectionne la nouvelle partition puis redémarre. L’OTA n’écrit pas la partition des réglages.</p>
+<ul>
+<li>Si le transfert est interrompu <strong>avant la sélection de l’image</strong>, l’ancienne application demeure sélectionnée. La page peut perdre la réponse après la sélection : ne pas déduire un échec d’une déconnexion.</li>
+<li><strong>Pas de retour automatique garanti</strong> si une image valide démarre mal. Conserver l’accès USB. Le mécanisme ne remplace pas le Secure Boot matériel.</li>
+<li><strong>Signature uniquement, sans code utilisateur</strong> : toute personne connectée au réseau ouvert et disposant d’un paquet signé plus récent et compatible peut déclencher l’installation. La signature authentifie le fichier, pas la personne ; HTTP n’assure pas la confidentialité. Réaliser la maintenance dans un environnement maîtrisé.</li>
+</ul>
+<h2 id="contrat-http">Contrat HTTP</h2>
+<p><code>GET /api/ota</code> renvoie la version installée, le profil de build, la capacité en octets de la prochaine partition applicative (hors en-tête du paquet), l’identité et l’état du transfert. <code>active:false</code> ne garantit pas que le voyant soit libre : vérifier également <code>GET /api/status</code>.</p>
+<pre><code class="language-json">{&quot;version&quot;:&quot;0.1.0&quot;,&quot;build&quot;:&quot;20261215T142531Z&quot;,&quot;profile&quot;:&quot;esp32-c3-clock-trial&quot;,&quot;capacity&quot;:1310720,&quot;self&quot;:&quot;02:00:00:00:00:01&quot;,&quot;bootId&quot;:610820932,&quot;active&quot;:false}
+</code></pre>
+<p><code>POST /api/ota</code> : corps binaire brut, <code>Content-Type: application/octet-stream</code>, longueur connue, pas de <code>multipart/form-data</code> ni de transfert chunked. En-tête <code>X-Prestatir-Target: &lt;self&gt;/&lt;bootId&gt;</code> construit à partir de la lecture précédente. Ce contrôle évite d’installer sur un autre voyant après un changement de réseau ; ce n’est pas un mot de passe.</p>
+<ul>
+<li><code>202 {&quot;rebooting&quot;:true}</code> : image sélectionnée ; relire les métadonnées après redémarrage.</li>
+<li><code>409 {&quot;error&quot;:&quot;busy&quot;}</code> : appareil indisponible ou autre installation en cours.</li>
+<li><code>400 {&quot;error&quot;:&quot;...&quot;}</code> : <code>target</code> ou <code>origin</code> (contexte), <code>format</code>, <code>profile</code>, <code>signature</code>, <code>not-newer</code>, <code>capacity</code> (paquet refusé), <code>flash</code>, <code>hash</code>, <code>image</code>, <code>boot</code> (échec d’installation). Timeout ou coupure : consulter la version et ne pas renvoyer automatiquement.</li>
+</ul>
+<h3 id="format-ptota001">Format <code>PTOTA001</code></h3>
+<table>
+<thead>
+<tr>
+<th>Octets inclus</th>
+<th>Contenu</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0–7</td>
+<td>ASCII <code>PTOTA001</code></td>
+</tr>
+<tr>
+<td>8–39</td>
+<td>Profil PlatformIO ASCII, complété de zéros</td>
+</tr>
+<tr>
+<td>40–55</td>
+<td>Version produit ASCII, complétée de zéros</td>
+</tr>
+<tr>
+<td>56–71</td>
+<td>UTC ASCII <code>YYYYMMDDTHHMMSSZ</code></td>
+</tr>
+<tr>
+<td>72–75</td>
+<td>Taille de l’image seule, entier 32 bits little-endian</td>
+</tr>
+<tr>
+<td>76–107</td>
+<td>SHA-256 de l’image, 32 octets</td>
+</tr>
+<tr>
+<td>108–179</td>
+<td>Signature ECDSA P-256/SHA-256 des octets 0–107, DER complété de zéros à 72 octets</td>
+</tr>
+<tr>
+<td>180–fin</td>
+<td>Image applicative PlatformIO inchangée</td>
+</tr>
+</tbody></table>
+</article>
+<article id="api"><h1 id="prestatir--api-locale-http-et-websocket-pour-android-ios-et-windows">Prestatir — API locale HTTP et WebSocket pour Android, iOS et Windows</h1>
+<p><strong>Contrat observé dans les sources du 15 décembre 2026.</strong> Protocole WebSocket <strong><code>v: 1</code></strong> ; firmware utilisant le protocole radio <strong>v9</strong>. Ce sont deux versions distinctes. Le téléphone ne parle jamais directement le protocole radio. Cette référence décrit l’existant, pas une API future.</p>
+<h2 id="sommaire">Sommaire</h2>
+<ol>
+<li><a href="#1-connexion-et-identit%C3%A9s">Connexion et identités</a></li>
+<li><a href="#2-routes-http">Routes HTTP</a></li>
+<li><a href="#3-ouverture-et-maintien-du-websocket">Ouverture et maintien du WebSocket</a></li>
+<li><a href="#4-%C3%A9tat-complet-du-voyant">État complet du voyant</a></li>
+<li><a href="#5-commandes-et-confirmations">Commandes et confirmations</a></li>
+<li><a href="#6-les-13-actions">Les 13 actions</a></li>
+<li><a href="#7-exemple-de-groupe-%C3%A0-trois-voyants">Exemple de groupe à trois voyants</a></li>
+<li><a href="#8-r%C3%A9glages-et-aper%C3%A7u">Réglages et aperçu</a></li>
+<li><a href="#9-reconnexion-et-r%C3%A9sultat-inconnu">Reconnexion et résultat inconnu</a></li>
+<li><a href="#10-erreurs-et-fermetures">Erreurs et fermetures</a></li>
+<li><a href="#11-int%C3%A9gration-mobile-et-recette">Intégration mobile et recette</a></li>
+<li><a href="#12-diagnostic-et-sources">Diagnostic et sources</a></li>
+</ol>
+<p><strong>Parcours minimal :</strong> rejoindre le Wi-Fi du futur maître → lire <code>GET /api/status</code> → ouvrir <code>/ws</code> → envoyer <code>hello</code> → recevoir <code>welcome</code> et un premier <code>state</code> valide → acquitter si négocié → <code>create</code> → <code>pair</code> pour chaque membre. Les exemples utilisent des identifiants fictifs. Les blocs <code>jsonl</code> montrent <strong>un message WebSocket texte par ligne</strong>, jamais un tableau ni un envoi groupé.</p>
+<h2 id="1-connexion-et-identités">1. Connexion et identités</h2>
+<table>
+<thead>
+<tr>
+<th>Paramètre</th>
+<th>Valeur actuelle</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Wi-Fi du banc</td>
+<td><code>Prestatir-test-XXXXXX</code> ; suffixe de la MAC locale, réseau ouvert sans Internet</td>
+</tr>
+<tr>
+<td>HTTP</td>
+<td><code>http://192.168.4.1</code> sur le réseau du voyant</td>
+</tr>
+<tr>
+<td>WebSocket</td>
+<td><code>ws://192.168.4.1/ws</code>, port 80, sans sous-protocole applicatif à déclarer</td>
+</tr>
+<tr>
+<td>Capacité actuelle</td>
+<td>1 appareil associé au point d’accès, jusqu’à 4 connexions WebSocket ; préférer <strong>une seule connexion partagée par toutes les vues</strong></td>
+</tr>
+<tr>
+<td>Groupe</td>
+<td>Jusqu’à 5 voyants, maître compris ; jusqu’à 16 voisins mémorisés</td>
+</tr>
+<tr>
+<td>Transport</td>
+<td>JSON UTF-8, clés sensibles à la casse. Pas de TLS, de compte ni de jeton d’authentification dans cette version de banc. Ne pas exposer le service à Internet.</td>
+</tr>
+</tbody></table>
+<p>Le téléphone reste connecté au <strong>même voyant</strong> pendant la gestion du groupe. Les autres voyants apparaissent dans <code>devices</code> ; il ne faut pas changer de Wi-Fi pour chaque <code>pair</code>. Tous les points d’accès peuvent avoir la même IP. Vérifier <code>self</code> à chaque connexion, particulièrement après une bascule réseau. L’adresse du point d’accès fournie par le système mobile n’est pas nécessairement la MAC <code>self</code> attendue par l’API.</p>
+<table>
+<thead>
+<tr>
+<th>Identifiant</th>
+<th>Produit par</th>
+<th>Rôle</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>self</code>, <code>mac</code>, <code>owner</code></td>
+<td>Voyants</td>
+<td>MAC <code>AA:BB:CC:DD:EE:FF</code>. Utiliser les valeurs de l’API, normalisées en majuscules. Le nom personnalisé est uniquement un libellé.</td>
+</tr>
+<tr>
+<td><code>client</code></td>
+<td>Application</td>
+<td>16 caractères hexadécimaux <strong>minuscules</strong> (<code>[0-9a-f]{16}</code>), par exemple 8 octets aléatoires encodés en hexadécimal. Stable lors d’une reconnexion, distinct par client indépendant. Ce n’est pas un secret.</td>
+</tr>
+<tr>
+<td><code>bootId</code></td>
+<td>Voyant local</td>
+<td>Identifie un démarrage. Un changement invalide les opérations de l’ancien démarrage.</td>
+</tr>
+<tr>
+<td><code>seq</code></td>
+<td>Application</td>
+<td>Numéro croissant de commande pour ce <code>client</code>. Compteur indépendant pour les sauvegardes.</td>
+</tr>
+<tr>
+<td><code>requestId</code></td>
+<td>Serveur</td>
+<td>Identifie l’opération acceptée ; <code>0</code> pour une commande rejetée avant exécution.</td>
+</tr>
+<tr>
+<td><code>groupId</code>, <code>sessionId</code></td>
+<td>Firmware</td>
+<td>Groupe temporaire et série courante. Ne pas les inventer ni les ajouter aux requêtes.</td>
+</tr>
+<tr>
+<td><code>state.revision</code></td>
+<td>Serveur</td>
+<td>Numéro de publication WebSocket. N’est ni <code>settings.revision</code> ni <code>seq</code>.</td>
+</tr>
+<tr>
+<td><code>status.settings.revision</code></td>
+<td>Serveur</td>
+<td>Version des réglages pour éviter l’écrasement d’un autre brouillon.</td>
+</tr>
+</tbody></table>
+<p>Notation : <code>u32</code> = entier JSON de 0 à 4 294 967 295 inclus, <strong>pas</strong> une chaîne ni un nombre signé sur 32 bits. Utiliser par exemple <code>Long</code> en Kotlin ou <code>UInt32</code> en Swift. Les durées sont en millisecondes sauf mention contraire. Les horodatages ESP ne sont pas des dates calendaires ; ne pas les soustraire à l’heure du téléphone.</p>
+<h2 id="2-routes-http">2. Routes HTTP</h2>
+<table>
+<thead>
+<tr>
+<th>Méthode et chemin</th>
+<th>Réponse et usage</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>GET /api/status</code></td>
+<td><code>200 application/json</code>, objet <code>status</code> directement, sans enveloppe WebSocket. Lecture ponctuelle de l’identité et diagnostic.</td>
+</tr>
+<tr>
+<td><code>GET /api/disciplines</code></td>
+<td><code>200 application/json</code>, catalogue ci-dessous.</td>
+</tr>
+<tr>
+<td><code>GET /ota.html</code></td>
+<td>Page autonome de mise à jour, sans création automatique de groupe.</td>
+</tr>
+<tr>
+<td><code>GET /api/ota</code></td>
+<td>Métadonnées <code>version</code>, <code>build</code>, <code>profile</code>, <code>capacity</code>, <code>self</code>, <code>bootId</code>, <code>active</code>.</td>
+</tr>
+<tr>
+<td><code>POST /api/ota</code></td>
+<td>Paquet signé brut et en-tête <code>X-Prestatir-Target</code>. <code>202</code> signifie redémarrage prévu, pas réussite confirmée. <a href="#contrat-http">Format et erreurs</a>.</td>
+</tr>
+<tr>
+<td><code>POST /api/action</code></td>
+<td><code>405</code>, <code>{&quot;error&quot;:&quot;use-websocket&quot;}</code>. Aucune commande REST de remplacement.</td>
+</tr>
+<tr>
+<td><code>GET /ws</code> avec mise à niveau WebSocket</td>
+<td>Négociation WebSocket standard ; utiliser le client WebSocket de la plateforme.</td>
+</tr>
+<tr>
+<td><code>GET /</code>, <code>/index.html</code>, <code>/session.html</code>, <code>/game.html</code>, <code>/settings.html</code></td>
+<td>Interface de référence : Groupe, Discipline, Partie, Réglages. <code>/</code> sert <code>index.html</code>.</td>
+</tr>
+<tr>
+<td><code>GET /styles.css</code>, <code>/connection.js</code>, <code>/common.js</code>, <code>/devices.js</code>, <code>/session.js</code>, <code>/game.js</code>, <code>/settings.js</code>, <code>/fonts/barlow-condensed-{500,700,800}.woff2</code></td>
+<td>Ressources web ; pour les polices, choisir un seul poids. Pas nécessaires en natif.</td>
+</tr>
+<tr>
+<td><code>GET /_v/&lt;empreinte&gt;/&lt;chemin&gt;</code></td>
+<td>Alias exact généré pour scripts, CSS et polices, 32 premiers caractères hexadécimaux du SHA-256 du contenu embarqué. Ne pas construire ces URL dans l’application native.</td>
+</tr>
+<tr>
+<td><code>GET /generate_204</code>, <code>/gen_204</code>, <code>/hotspot-detect.html</code>, <code>/connecttest.txt</code>, <code>/ncsi.txt</code>, <code>/redirect</code>, <code>/fwlink</code></td>
+<td>Redirection du portail captif vers la racine. Ne pas s’en servir comme contrôle de disponibilité de l’API.</td>
+</tr>
+<tr>
+<td>Autre chemin non géré</td>
+<td><code>404</code>, texte <code>Not found</code>.</td>
+</tr>
+</tbody></table>
+<p>Les lectures JSON sont servies en <code>no-store</code>. Le contenu statique peut être en gzip (<code>Accept-Encoding: gzip</code>, <code>Content-Encoding: gzip</code>, <code>Vary: Accept-Encoding</code>). Les chemins ordinaires sont revalidés par ETag faible (<code>If-None-Match</code> égal au tag ou <code>*</code> → <code>304</code> sans corps). Les alias versionnés sont immuables un an. Il n’existe pas de liste des groupes à rejoindre, de sauvegarde des réglages par HTTP, ni d’API de commande par nom.</p>
+<h3 id="catalogue-complet-actuel">Catalogue complet actuel</h3>
+<pre><code class="language-json">{
+  &quot;defaultReloadMs&quot;: 60000,
+  &quot;presets&quot;: [
+    {&quot;id&quot;:1,&quot;name&quot;:&quot;Standard 10s&quot;,&quot;redMs&quot;:7000,&quot;greenMs&quot;:10000,&quot;repetitions&quot;:1},
+    {&quot;id&quot;:2,&quot;name&quot;:&quot;Standard 20s&quot;,&quot;redMs&quot;:7000,&quot;greenMs&quot;:20000,&quot;repetitions&quot;:1},
+    {&quot;id&quot;:3,&quot;name&quot;:&quot;Standard 150s&quot;,&quot;redMs&quot;:7000,&quot;greenMs&quot;:150000,&quot;repetitions&quot;:1},
+    {&quot;id&quot;:4,&quot;name&quot;:&quot;Precision 300s&quot;,&quot;redMs&quot;:7000,&quot;greenMs&quot;:300000,&quot;repetitions&quot;:1},
+    {&quot;id&quot;:5,&quot;name&quot;:&quot;Duel 3/7&quot;,&quot;redMs&quot;:7000,&quot;greenMs&quot;:3000,&quot;repetitions&quot;:5},
+    {&quot;id&quot;:6,&quot;name&quot;:&quot;VO 4s&quot;,&quot;redMs&quot;:7000,&quot;greenMs&quot;:4000,&quot;repetitions&quot;:1},
+    {&quot;id&quot;:7,&quot;name&quot;:&quot;VO 6s&quot;,&quot;redMs&quot;:7000,&quot;greenMs&quot;:6000,&quot;repetitions&quot;:1},
+    {&quot;id&quot;:8,&quot;name&quot;:&quot;VO 8s&quot;,&quot;redMs&quot;:7000,&quot;greenMs&quot;:8000,&quot;repetitions&quot;:1}
+  ]
+}
+</code></pre>
+<p>Lire le catalogue plutôt que le recopier dans l’application. Pour préparer une série, transmettre les quatre valeurs numériques, <strong>pas</strong> <code>id</code> ou <code>name</code>. Le nom de discipline sélectionné est une information d’affichage locale.</p>
+<h2 id="3-ouverture-et-maintien-du-websocket">3. Ouverture et maintien du WebSocket</h2>
+<p>Envoyer des <strong>messages texte</strong> JSON, un objet par message, <code>v:1</code> et <code>type</code> obligatoires. Maximum <strong>384 octets UTF-8 du client vers le voyant</strong>, fragments cumulés, profondeur JSON limitée à 4. Ce plafond ne s’applique pas aux réponses, qui peuvent faire plusieurs kilo-octets. Accepter les champs supplémentaires ; refuser une version ou une structure obligatoire incohérente. Une application native n’a pas besoin d’envoyer <code>Origin</code> ; si présent, le serveur attend <code>http://</code> suivi de la valeur de <code>Host</code>. <code>Sec-Fetch-Site: cross-site</code> est refusé.</p>
+<h3 id="31-première-connexion">3.1 Première connexion</h3>
+<p>Client → voyant, dès l’ouverture :</p>
+<pre><code class="language-json">{&quot;v&quot;:1,&quot;type&quot;:&quot;hello&quot;,&quot;client&quot;:&quot;8c6be180ab721d09&quot;,&quot;seq&quot;:0,&quot;stateAck&quot;:true,&quot;pending&quot;:null}
+</code></pre>
+<p><code>seq</code> est <strong>le dernier numéro déjà attribué</strong>, pas le prochain. Sur une première connexion, <code>0</code> convient. <code>pending</code> peut être omis ou nul ; voir la section 9 pour la reprise. Un seul <code>hello</code> par socket.</p>
+<p>Voyant → client :</p>
+<pre><code class="language-json">{&quot;v&quot;:1,&quot;type&quot;:&quot;welcome&quot;,&quot;bootId&quot;:3141592653,&quot;stateAck&quot;:true}
+</code></pre>
+<p>Puis un <code>state</code> complet (section 4). <strong>Ne pas activer les commandes sur <code>welcome</code> seul.</strong> Vérifier l’identité, le <code>bootId</code>, la structure et la fraîcheur du premier état. Un reçu récupéré peut suivre immédiatement.</p>
+<h3 id="32-acquittement-des-états">3.2 Acquittement des états</h3>
+<p>Seulement si <code>welcome.stateAck === true</code>, répondre après validation de chaque nouvel état, y compris le premier :</p>
+<pre><code class="language-json">{&quot;v&quot;:1,&quot;type&quot;:&quot;state-ack&quot;,&quot;revision&quot;:42}
+</code></pre>
+<p>Il s’agit de la révision de l’enveloppe <code>state</code>, sans <code>bootId</code> ni <code>seq</code>. Une seule publication est en vol par client participant. Sans ACK, les nouveaux états de ce client attendent ; le dernier remplace les intermédiaires. Les reçus et <code>pong</code> continuent de circuler. Un ACK incorrect ou dupliqué produit <code>invalid-state-ack</code>. Si la capacité n’est pas confirmée, ne pas envoyer d’ACK.</p>
+<p>Les révisions sont non nulles, globales au serveur, <strong>pas nécessairement consécutives</strong>. Réinitialiser le suivi à chaque nouvelle connexion. Après la première, accepter une révision si <code>0 &lt; (nouvelle − précédente) modulo 2^32 &lt; 2^31</code>. Ne pas rafraîchir le délai de validité pour un doublon ou un état ancien.</p>
+<h3 id="33-maintien-de-la-liaison">3.3 Maintien de la liaison</h3>
+<pre><code class="language-jsonl">{&quot;v&quot;:1,&quot;type&quot;:&quot;ping&quot;,&quot;id&quot;:17}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;pong&quot;,&quot;bootId&quot;:3141592653,&quot;id&quot;:17}
+</code></pre>
+<p>Première ligne : client → serveur ; seconde : réponse. <code>id</code> est un <code>u32</code> choisi par le client. Ce ping <strong>JSON</strong> n’est pas le ping natif WebSocket. Les <code>state-ack</code> ne remplacent pas le ping applicatif.</p>
+<table>
+<thead>
+<tr>
+<th>Délai</th>
+<th>Origine</th>
+<th>Comportement</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>5 s</td>
+<td>Serveur</td>
+<td>Expiration d’une connexion sans inscription.</td>
+</tr>
+<tr>
+<td>10 s</td>
+<td>Serveur</td>
+<td>Expiration d’une session inscrite sans activité applicative prise en compte. Envoyer les pings même si des états arrivent.</td>
+</tr>
+<tr>
+<td>3 s</td>
+<td>Client web</td>
+<td>Intervalle des pings après <code>welcome</code>.</td>
+</tr>
+<tr>
+<td>3 s sans nouvel état</td>
+<td>Client web</td>
+<td>Désactiver les contrôles, invalider l’état et se reconnecter, même si les pongs arrivent. Vérifier aussi juste avant chaque envoi.</td>
+</tr>
+<tr>
+<td>5 s sans état initial / 9 s sans pong valide</td>
+<td>Client web</td>
+<td>Abandonner la connexion et reprendre.</td>
+</tr>
+<tr>
+<td>12 s sans reçu terminal</td>
+<td>Client web</td>
+<td>Signaler une confirmation tardive, se reconnecter pour consulter le journal, sans rejouer.</td>
+</tr>
+</tbody></table>
+<p>La boucle de surveillance web vérifie les délais chaque seconde. La publication est examinée toutes les 50 ms, sur changement, sinon environ toutes les 500 ms en <code>scheduled</code>/<code>running</code> et 1 s au repos. Il ne s’agit pas de garanties de livraison.</p>
+<h2 id="4-état-complet-du-voyant">4. État complet du voyant</h2>
+<p>Exemple de structure avec un maître et un membre. Pour <code>GET /api/status</code>, ne conserver que l’objet sous <code>status</code>. Chaque publication est un <strong>instantané complet</strong>, pas un ensemble de différences à fusionner.</p>
+<pre><code class="language-json">{
+  &quot;v&quot;:1,&quot;type&quot;:&quot;state&quot;,&quot;revision&quot;:42,
+  &quot;status&quot;:{
+    &quot;ap&quot;:&quot;Prestatir-test-000001&quot;,&quot;discoveryReady&quot;:true,
+    &quot;self&quot;:&quot;02:00:00:00:00:01&quot;,&quot;role&quot;:&quot;leader&quot;,&quot;owner&quot;:&quot;02:00:00:00:00:01&quot;,
+    &quot;groupId&quot;:72,&quot;bootId&quot;:3141592653,&quot;green&quot;:false,&quot;busy&quot;:false,
+    &quot;battery&quot;:{&quot;state&quot;:&quot;disabled&quot;,&quot;millivolts&quot;:null,&quot;percent&quot;:null,&quot;ageMs&quot;:0},
+    &quot;settings&quot;:{&quot;name&quot;:&quot;Poste 1&quot;,&quot;redPercent&quot;:80,&quot;greenPercent&quot;:70,&quot;revision&quot;:3,&quot;saveFailed&quot;:false,&quot;firmware&quot;:&quot;v0.1.0 · radio v9&quot;},
+    &quot;series&quot;:{
+      &quot;sessionId&quot;:0,&quot;state&quot;:&quot;idle&quot;,&quot;phase&quot;:&quot;idle&quot;,&quot;remainingMs&quot;:0,
+      &quot;reloadMs&quot;:60000,&quot;redMs&quot;:7000,&quot;greenMs&quot;:10000,&quot;repetitions&quot;:1,
+      &quot;repetition&quot;:0,&quot;startAtMs&quot;:0,&quot;preparedConfirmed&quot;:false,
+      &quot;uncertain&quot;:false,&quot;recoveryAvailable&quot;:false
+    },
+    &quot;members&quot;:[
+      {&quot;mac&quot;:&quot;02:00:00:00:00:02&quot;,&quot;paired&quot;:true,&quot;reachable&quot;:true,&quot;clockReady&quot;:true,
+       &quot;battery&quot;:{&quot;state&quot;:&quot;disabled&quot;,&quot;millivolts&quot;:null,&quot;percent&quot;:null,&quot;ageMs&quot;:240}}
+    ],
+    &quot;devices&quot;:[
+      {&quot;mac&quot;:&quot;02:00:00:00:00:02&quot;,&quot;ageMs&quot;:240,&quot;compatible&quot;:true,&quot;role&quot;:&quot;follower&quot;,&quot;name&quot;:&quot;Poste 2&quot;,
+       &quot;battery&quot;:{&quot;state&quot;:&quot;disabled&quot;,&quot;millivolts&quot;:null,&quot;percent&quot;:null,&quot;ageMs&quot;:240}}
+    ],
+    &quot;droppedEvents&quot;:0,
+    &quot;operation&quot;:{
+      &quot;requestId&quot;:102,&quot;action&quot;:&quot;pair&quot;,&quot;sessionId&quot;:0,&quot;startAtMs&quot;:0,
+      &quot;running&quot;:false,&quot;scheduled&quot;:false,&quot;recoveryPairing&quot;:false,
+      &quot;rollbackAttempted&quot;:false,&quot;rollingBack&quot;:false,&quot;rollbackComplete&quot;:false,
+      &quot;result&quot;:&quot;ok&quot;,&quot;targets&quot;:[{&quot;mac&quot;:&quot;02:00:00:00:00:02&quot;,&quot;confirmation&quot;:&quot;confirmed&quot;,&quot;result&quot;:&quot;ok&quot;}]
+    }
+  }
+}
+</code></pre>
+<h3 id="interprétation-des-champs">Interprétation des champs</h3>
+<table>
+<thead>
+<tr>
+<th>Champ</th>
+<th>Utilisation</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ap</code>, <code>self</code>, <code>bootId</code></td>
+<td>SSID, identité locale et démarrage courant. Les deux derniers déterminent le contexte de la connexion.</td>
+</tr>
+<tr>
+<td><code>role</code>, <code>owner</code>, <code>groupId</code></td>
+<td><code>free</code> : libre, propriétaire nul <code>00:00:00:00:00:00</code> et groupe <code>0</code> ; <code>leader</code> : maître, <code>owner=self</code> ; <code>follower</code> : membre piloté par son maître.</td>
+</tr>
+<tr>
+<td><code>discoveryReady</code>, <code>busy</code></td>
+<td>Radio initialisée ; commande web en cours. Un socket ouvert ne garantit ni disponibilité ni admission.</td>
+</tr>
+<tr>
+<td><code>green</code></td>
+<td>Indication locale de vert, pas une confirmation pour tous les membres.</td>
+</tr>
+<tr>
+<td><code>devices[]</code></td>
+<td>Voisins détectés, y compris des membres ou des appareils occupés. <code>compatible</code> filtre le protocole ; <code>ageMs</code> indique l’ancienneté de l’annonce. Le nom peut être vide.</td>
+</tr>
+<tr>
+<td><code>members[]</code></td>
+<td>Membres distants du groupe, <strong>sans le maître</strong>. <code>paired</code> = association confirmée, <code>reachable</code> = joignable, <code>clockReady</code> = horloge qualifiée selon le firmware. Ne pas assimiler la présence dans cette liste à une association réussie.</td>
+</tr>
+<tr>
+<td><code>battery</code></td>
+<td>État local ou distant. Un objet distant peut être <code>null</code>. États : <code>disabled</code>, <code>measuring</code>, <code>normal</code>, <code>low</code>, <code>shutdown</code>, <code>fault</code>. Tension en mV et pourcentage estimé susceptibles d’être <code>null</code>, jamais à interpréter comme zéro. <code>ageMs</code> local vaut 0.</td>
+</tr>
+<tr>
+<td><code>settings</code></td>
+<td>Nom, luminosités en %, révision, échec de la dernière écriture et libellé du firmware. Ne pas interpréter ce libellé comme version WebSocket.</td>
+</tr>
+<tr>
+<td><code>series</code></td>
+<td>État courant de la session et de son moteur, détaillé ci-dessous.</td>
+</tr>
+<tr>
+<td><code>operation</code></td>
+<td>Dernière opération globale connue, éventuellement émise par un autre client. <strong>Ne remplace jamais un reçu privé.</strong> <code>requestId:0</code> peut correspondre à l’état initial sans commande.</td>
+</tr>
+<tr>
+<td><code>droppedEvents</code></td>
+<td>Compteur d’événements radio perdus signalés. Ce n’est ni un compteur de pertes TCP ni un décompte des révisions WebSocket sautées.</td>
+</tr>
+</tbody></table>
+<p>Associer <code>members</code> et <code>devices</code> par MAC, jamais par indice, nom ou ordre d’apparition. Un membre sans annonce récente ne doit pas disparaître silencieusement de la liste du groupe. Présenter les mesures anciennes comme telles ; l’interface prend 3 s comme seuil de fraîcheur des annonces batterie. Le firmware considère <code>normal</code> et <code>disabled</code> comme prêts pour les opérations nécessitant une batterie disponible.</p>
+<h3 id="session-et-décompte">Session et décompte</h3>
+<ul>
+<li><code>series.state</code> : <code>idle</code>, <code>prepared</code>, <code>scheduled</code>, <code>running</code>, <code>finished</code>.</li>
+<li><code>series.phase</code> : <code>idle</code>, <code>scheduled</code>, <code>reloading</code>, <code>red</code>, <code>green</code>, <code>finished</code>. <strong>Pas de phase <code>prepared</code></strong> : l’état de session et la phase sont deux notions différentes.</li>
+<li><code>remainingMs</code> concerne la phase, pas toute la partie. Pour l’affichage, soustraire le temps monotone local écoulé depuis réception, borner à zéro, puis recaler sur chaque nouvel état. Ne pas inventer la phase suivante et figer le compteur si la liaison est périmée.</li>
+<li><code>repetition</code> : position courante, pouvant valoir 0 ; <code>repetitions</code> : total. <code>startAtMs</code> est dans le référentiel du voyant. L’application ne programme pas l’instant de départ.</li>
+<li><code>preparedConfirmed</code> indique une préparation confirmée. <code>uncertain</code> signale une situation non résolue : ne pas déclarer le groupe prêt ou libéré. <code>recoveryAvailable</code> permet de proposer la récupération explicitement.</li>
+</ul>
+<h2 id="5-commandes-et-confirmations">5. Commandes et confirmations</h2>
+<p>Une seule commande à la fois dans l’application et une seule commande web admise à la fois sur le voyant. Avant l’envoi, vérifier l’état récent et persister l’intention localement (section 9). Exemple complet de création :</p>
+<p><strong>Client → voyant</strong></p>
+<pre><code class="language-json">{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:1,&quot;action&quot;:&quot;create&quot;}
+</code></pre>
+<p><strong>Voyant → client demandeur</strong>, deux messages distincts :</p>
+<pre><code class="language-jsonl">{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:1,&quot;requestId&quot;:101,&quot;phase&quot;:&quot;accepted&quot;,&quot;error&quot;:&quot;none&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:1,&quot;requestId&quot;:101,&quot;phase&quot;:&quot;completed&quot;,&quot;error&quot;:&quot;none&quot;,&quot;operation&quot;:{&quot;requestId&quot;:101,&quot;action&quot;:&quot;create&quot;,&quot;sessionId&quot;:0,&quot;startAtMs&quot;:0,&quot;running&quot;:false,&quot;scheduled&quot;:false,&quot;recoveryPairing&quot;:false,&quot;rollbackAttempted&quot;:false,&quot;rollingBack&quot;:false,&quot;rollbackComplete&quot;:false,&quot;result&quot;:&quot;ok&quot;,&quot;targets&quot;:[]}}
+</code></pre>
+<p><strong>Autre issue possible</strong>, refus avant exécution :</p>
+<pre><code class="language-json">{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:1,&quot;requestId&quot;:0,&quot;phase&quot;:&quot;rejected&quot;,&quot;error&quot;:&quot;busy&quot;}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th><code>phase</code> du reçu</th>
+<th>Interprétation</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>accepted</code></td>
+<td>Mise en file, pas un succès. Mémoriser <code>requestId</code> et continuer d’écouter.</td>
+</tr>
+<tr>
+<td><code>completed</code></td>
+<td>Traitement terminé. Vérifier <code>operation.requestId</code>, <code>operation.running === false</code>, <strong><code>operation.result</code></strong> et les cibles. <code>error:&quot;none&quot;</code> peut coexister avec un échec métier.</td>
+</tr>
+<tr>
+<td><code>rejected</code></td>
+<td>Refus journalisé, <code>error</code> vaut <code>busy</code> ou <code>radio-unavailable</code>. Ne pas attendre de <code>completed</code>.</td>
+</tr>
+</tbody></table>
+<p>Corréler par connexion active, <code>bootId</code> et <code>seq</code>, puis <code>requestId</code> s’il est déjà connu. Après reconnexion, le premier reçu peut être directement terminal. Les messages <code>state</code>, <code>pong</code> et les reçus peuvent s’intercaler. Ne pas attendre une révision précise pour lire un reçu. Après succès, attendre aussi que l’état courant permette l’étape suivante.</p>
+<h3 id="operation-et-targets"><code>operation</code> et <code>targets</code></h3>
+<p>Les champs de la section 4 figurent aussi dans un reçu <code>completed</code>. <code>running</code> indique un traitement, <code>scheduled</code> une opération programmée, <code>recoveryPairing</code> un réappairage de récupération. <code>sessionId</code> et <code>startAtMs</code> peuvent être nuls au sens numérique (<code>0</code>). <code>targets</code> peut être vide ou contenir jusqu’à cinq entrées. <code>confirmation</code> vaut <code>pending</code>, <code>confirmed</code>, <code>rejected</code> ou <code>unconfirmed</code>. Ne pas présenter une cible non confirmée comme exécutée.</p>
+<table>
+<thead>
+<tr>
+<th><code>result</code> global ou par cible</th>
+<th>Signification</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ok</code></td>
+<td>Opération confirmée au niveau du protocole</td>
+</tr>
+<tr>
+<td><code>busy</code></td>
+<td>Occupé ou état incompatible</td>
+</tr>
+<tr>
+<td><code>not-member</code></td>
+<td>Appartenance ou rôle requis absent</td>
+</tr>
+<tr>
+<td><code>unavailable</code></td>
+<td>Indisponible, incompatible ou conditions non réunies</td>
+</tr>
+<tr>
+<td><code>full</code></td>
+<td>Capacité atteinte</td>
+</tr>
+<tr>
+<td><code>stale</code></td>
+<td>Ordre périmé</td>
+</tr>
+<tr>
+<td><code>invalid</code></td>
+<td>Action ou configuration invalide</td>
+</tr>
+<tr>
+<td><code>timeout</code></td>
+<td>Pas de confirmation dans le délai prévu</td>
+</tr>
+</tbody></table>
+<p>Si <code>rollbackAttempted</code> vaut <code>true</code>, chaque cible comporte aussi <code>rollbackRequired</code>, <code>rollbackConfirmation</code> et <code>rollbackResult</code>. <code>rollingBack</code> indique un repli en cours ; <code>rollbackComplete</code> confirme le repli, <strong>pas la réussite de l’action initiale</strong>. Sinon les trois champs supplémentaires des cibles sont absents. Un reçu n’est pas une mesure physique des LED.</p>
+<h2 id="6-les-13-actions">6. Les 13 actions</h2>
+<p>Chaque ligne ci-dessous est un exemple autonome de <strong>requête complète</strong>. Ce catalogue n’est pas un script à exécuter dans l’ordre. Remplacer <code>bootId</code>, <code>seq</code>, MAC et valeurs de configuration par le contexte courant.</p>
+<h3 id="groupe-et-identification">Groupe et identification</h3>
+<pre><code class="language-jsonl">{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:1,&quot;action&quot;:&quot;create&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:2,&quot;action&quot;:&quot;identify&quot;,&quot;mac&quot;:&quot;02:00:00:00:00:02&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:3,&quot;action&quot;:&quot;pair&quot;,&quot;mac&quot;:&quot;02:00:00:00:00:02&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:4,&quot;action&quot;:&quot;unpair&quot;,&quot;mac&quot;:&quot;02:00:00:00:00:02&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:5,&quot;action&quot;:&quot;green-on&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:6,&quot;action&quot;:&quot;green-off&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:7,&quot;action&quot;:&quot;dissolve&quot;}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Cible et résultat attendu</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>create</code></td>
+<td>Voyant local <code>free</code> → <code>leader</code>, groupe initialement sans membre distant. La simple ouverture de <code>/ws</code> ne crée rien ; l’autocréation de la page Groupe est un choix du navigateur.</td>
+</tr>
+<tr>
+<td><code>identify</code></td>
+<td><code>mac</code> obligatoire. Identification visuelle du voyant local (<code>self</code>) ou d’un voisin disponible. Ne crée pas d’association.</td>
+</tr>
+<tr>
+<td><code>pair</code></td>
+<td>Maître → MAC d’un voisin distinct, compatible, récemment découvert et de préférence libre. Attendre la confirmation puis vérifier <code>members</code>. Une requête par membre.</td>
+</tr>
+<tr>
+<td><code>unpair</code></td>
+<td>Maître → MAC d’un membre distant. Vérifier sa disparition de <code>members</code>. Ne pas utiliser pour libérer le maître.</td>
+</tr>
+<tr>
+<td><code>green-on</code></td>
+<td>Test collectif du vert hors série, maître et membres joignables. Pas de MAC.</td>
+</tr>
+<tr>
+<td><code>green-off</code></td>
+<td>Fin du test collectif. Ne remplace pas l’arrêt d’une série.</td>
+</tr>
+<tr>
+<td><code>dissolve</code></td>
+<td>Libération du groupe par le maître. Vérifier le résultat par cible et le retour effectif à <code>free</code> ; ne pas conclure au succès d’après le seul changement local.</td>
+</tr>
+</tbody></table>
+<p>Ces actions de gestion ne sont pas destinées à un <code>follower</code>. Utiliser <code>idle</code> hors incertitude. Le firmware peut réinitialiser une session <code>finished</code> lors d’une action de gestion. L’application devrait distinguer « retirer un membre », « libérer le groupe » et « quitter la page ». Fermer un socket ne vaut aucune de ces commandes.</p>
+<h3 id="série">Série</h3>
+<pre><code class="language-jsonl">{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:8,&quot;action&quot;:&quot;series-prepare&quot;,&quot;config&quot;:{&quot;reloadMs&quot;:60000,&quot;redMs&quot;:7000,&quot;greenMs&quot;:10000,&quot;repetitions&quot;:1}}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:9,&quot;action&quot;:&quot;series-start&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:10,&quot;action&quot;:&quot;series-skip-reload&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:11,&quot;action&quot;:&quot;series-stop&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:12,&quot;action&quot;:&quot;series-cancel&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:13,&quot;action&quot;:&quot;series-recover&quot;}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Intention et contrôle côté application</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>series-prepare</code></td>
+<td>Préparer sans démarrer. Maître, groupe disponible, membres associés, joignables et <code>clockReady</code>. Fournir <code>config</code>. Vérifier <code>prepared</code> et <code>preparedConfirmed</code>. Le serveur attribue l’identifiant de session.</td>
+</tr>
+<tr>
+<td><code>series-start</code></td>
+<td>Lancer une série préparée et confirmée. Attendre le résultat et suivre <code>scheduled</code>/<code>running</code>.</td>
+</tr>
+<tr>
+<td><code>series-skip-reload</code></td>
+<td>Passer la phase <code>reloading</code> seulement. Le navigateur vérifie aussi la disponibilité des horloges et la marge de 500 ms sur le temps restant estimé.</td>
+</tr>
+<tr>
+<td><code>series-stop</code></td>
+<td>Demander l’arrêt de la partie. Vérifier résultat, confirmations, état final et <code>uncertain</code>. Une perte de réseau n’équivaut pas à cette commande.</td>
+</tr>
+<tr>
+<td><code>series-cancel</code></td>
+<td>Annuler une préparation ou revenir de <code>finished</code> à <code>idle</code>. Pas de <code>sessionId</code> envoyé : le firmware utilise la session locale courante.</td>
+</tr>
+<tr>
+<td><code>series-recover</code></td>
+<td>À proposer uniquement si <code>recoveryAvailable</code> et après confirmation explicite. Vise à rétablir une situation de groupe connue, sans préparer ni relancer de partie. Vérifier que l’incertitude est levée.</td>
+</tr>
+</tbody></table>
+<p><code>config</code> contient <strong>quatre entiers obligatoires</strong>. Côté firmware : <code>reloadMs</code> et <code>redMs</code> ≥ 0, <code>greenMs</code> ≥ 1, chacun <code>u32</code>, <code>repetitions</code> de 1 à 255. Le total <code>reloadMs + (redMs + greenMs) × repetitions</code> doit être ≤ 2 147 483 647 ms. Calculer en 64 bits. Une erreur de forme peut produire <code>invalid-command</code> ; une configuration décodable mais non valide peut aboutir à <code>completed</code> avec <code>result:&quot;invalid&quot;</code>.</p>
+<p><strong>Choix de l’interface web, pas limites générales du protocole :</strong> rechargement 5 à 180 s par pas de 5 s ; en mode personnalisé rouge 0 à 30 s, vert 1 à 90 s, répétitions 1 à 20. Certains préréglages dépassent ces limites personnalisées. « Recommencer » et « Changer de discipline » ne sont pas des noms d’action supplémentaires : préparer une nouvelle configuration après la fin, ou revenir à l’attente avant de choisir.</p>
+<h2 id="7-exemple-de-groupe-à-trois-voyants">7. Exemple de groupe à trois voyants</h2>
+<p>Supposons <code>self=02:00:00:00:00:01</code> et deux appareils libres compatibles se terminant par <code>02</code> et <code>03</code>. Après l’ouverture décrite en section 3 :</p>
+<pre><code class="language-jsonl">{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:1,&quot;action&quot;:&quot;create&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:2,&quot;action&quot;:&quot;pair&quot;,&quot;mac&quot;:&quot;02:00:00:00:00:02&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;command&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:3,&quot;action&quot;:&quot;pair&quot;,&quot;mac&quot;:&quot;02:00:00:00:00:03&quot;}
+</code></pre>
+<p><strong>Attendre entre les lignes :</strong></p>
+<ol>
+<li>Après <code>create</code>, reçu terminal <code>ok</code>, état <code>leader</code>, <code>owner=self</code>, <code>groupId</code> non nul et <code>busy:false</code>.</li>
+<li>Après chaque <code>pair</code>, reçu terminal <code>ok</code>, puis présence de la MAC attendue et <code>paired:true</code>. Si l’association échoue, conserver à l’écran le groupe réel ; ne pas ajouter le poste localement comme si l’opération avait réussi.</li>
+<li>Pour afficher « 3 voyants », compter le maître et les deux membres confirmés. Avant préparation, vérifier aussi <code>reachable</code>, <code>clockReady</code>, les batteries et l’absence d’incertitude. Pendant l’attente, continuer les ACK et pings.</li>
+<li>Pour retirer uniquement le troisième : <code>unpair</code> avec sa MAC. Pour tout libérer : <code>dissolve</code> sans MAC depuis une situation de repos. En cas d’enchaînement, utiliser un nouveau <code>seq</code> à chaque intention.</li>
+<li>Pour recréer un groupe après libération, attendre <code>free</code>, puis envoyer un nouveau <code>create</code> seulement sur intention utilisateur. Ne pas relancer <code>create</code> à chaque réception d’un état libre.</li>
+</ol>
+<h2 id="8-réglages-et-aperçu">8. Réglages et aperçu</h2>
+<p>Type <code>settings</code>, <strong>distinct de <code>command</code></strong>. Accessible sur le voyant local libre ou maître, en <code>idle</code> ou <code>finished</code>. Les niveaux sont des pourcentages entiers de <strong>10 à 100 inclus</strong>. Les clés de requête sont <code>red</code> et <code>green</code>, alors que la réponse d’état utilise <code>redPercent</code> et <code>greenPercent</code>.</p>
+<pre><code class="language-jsonl">{&quot;v&quot;:1,&quot;type&quot;:&quot;settings&quot;,&quot;bootId&quot;:3141592653,&quot;mode&quot;:&quot;preview&quot;,&quot;red&quot;:80,&quot;green&quot;:70,&quot;litRed&quot;:true,&quot;litGreen&quot;:false}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;settings&quot;,&quot;bootId&quot;:3141592653,&quot;mode&quot;:&quot;preview-end&quot;}
+{&quot;v&quot;:1,&quot;type&quot;:&quot;settings&quot;,&quot;bootId&quot;:3141592653,&quot;mode&quot;:&quot;save&quot;,&quot;seq&quot;:1,&quot;revision&quot;:3,&quot;name&quot;:&quot;Poste 1&quot;,&quot;red&quot;:80,&quot;green&quot;:70}
+</code></pre>
+<ul>
+<li><code>preview</code> : deux booléens obligatoires ; aperçu local non persistant, sans reçu positif. Le web renouvelle chaque seconde, le firmware laisse expirer après 3 s. Un aperçu peut être ignoré, notamment sur un suiveur ou pendant une sauvegarde en attente.</li>
+<li><code>preview-end</code> : mettre fin à l’aperçu en quittant la vue ou en passant en arrière-plan si la liaison est valide. Ne pas utiliser <code>0</code> comme luminosité.</li>
+<li><code>save</code> : <code>seq</code> non nul indépendant du journal des commandes. <code>revision</code> est celle <strong>du début de l’édition</strong>, pas la dernière reçue à l’instant de sauvegarder. <code>name</code> est obligatoire, <code>&quot;&quot;</code> efface le nom. Sinon UTF-8 valide, maximum 20 caractères et 60 octets, sans caractères de contrôle. Vérifier également la taille de tout le JSON encodé.</li>
+<li>Les réglages du maître ne sont pas enregistrés dans la mémoire persistante des suiveurs. Les niveaux utilisés par le groupe sont transmis lors de la préparation, en mémoire de travail.</li>
+</ul>
+<p>Réponse privée de sauvegarde :</p>
+<pre><code class="language-json">{&quot;v&quot;:1,&quot;type&quot;:&quot;settings-result&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:1,&quot;error&quot;:&quot;none&quot;}
+</code></pre>
+<p>Seul ce reçu sur la bonne connexion avec les bons <code>bootId</code> et <code>seq</code> confirme l’écriture. <code>error</code> : <code>none</code>, <code>stale</code> (révision différente ou manquante), <code>busy</code>, <code>invalid-settings</code>, <code>series-active</code>, <code>follower</code>, <code>storage</code> ou <code>restarted</code>. Certaines erreurs de forme sans séquence exploitable et erreurs d’aperçu utilisent une trame <code>error</code>.</p>
+<p>Conserver le brouillon en cas de conflit et faire choisir entre rechargement et nouvelle édition. Une tentative d’écriture en stockage peut incrémenter <code>revision</code> même en cas d’échec : relire <code>settings</code> et <code>saveFailed</code>. Le web attend 6 s avant de signaler une absence de confirmation. <strong>Pas de récupération par <code>hello.pending</code> pour <code>settings</code></strong>, ni de renvoi automatique d’une sauvegarde.</p>
+<h2 id="9-reconnexion-et-résultat-inconnu">9. Reconnexion et résultat inconnu</h2>
+<p>Conserver localement, par MAC du serveur et client logique, au minimum <code>client</code>, dernier <code>seq</code>, dernier <code>bootId</code>, intention <code>pending</code> éventuelle et dernier résultat. Le navigateur emploie <code>sessionStorage</code> ; une application native doit protéger cet état contre la destruction d’une vue ou du processus.</p>
+<ol>
+<li><strong>Avant</strong> d’envoyer une commande, attribuer <code>seq = précédent + 1</code> et persister le numéro et l’intention (<code>bootId</code>, <code>seq</code>, <code>action</code>). Ne jamais revenir à 1 avec le même client après débordement ; renouveler l’identité une fois toute incertitude résolue.</li>
+<li>Si <code>accepted</code> arrive, conserver l’intention et noter <code>requestId</code>. Ne libérer la commande qu’après résolution. Ne pas utiliser une autre vue pour contourner une commande en cours.</li>
+<li>À la perte du réseau, invalider les commandes et signaler la déconnexion. Le voyant peut continuer localement. Ignorer les événements tardifs de l’ancien socket.</li>
+<li>Sur le <strong>même voyant</strong>, rouvrir avec le même <code>client</code>, <code>seq</code> incluant le numéro déjà attribué, et <code>pending</code> contenant le couple d’origine. Exemple après coupure durant la seconde association :</li>
+</ol>
+<pre><code class="language-json">{&quot;v&quot;:1,&quot;type&quot;:&quot;hello&quot;,&quot;client&quot;:&quot;8c6be180ab721d09&quot;,&quot;seq&quot;:3,&quot;stateAck&quot;:true,&quot;pending&quot;:{&quot;bootId&quot;:3141592653,&quot;seq&quot;:3}}
+</code></pre>
+<ol start="5">
+<li>Traiter <code>welcome</code>, le premier état et le reçu disponible. <code>accepted</code> signifie encore en cours ; <code>completed</code> ou <code>rejected</code> résout la demande. <code>unknown</code> signifie résultat absent du journal ; <code>restarted</code> signifie autre démarrage. Dans ces deux cas, conserver un <strong>résultat inconnu</strong>, relire l’état et demander une décision explicite. Un état plausible ne prouve pas l’origine d’une action.</li>
+<li>Ne jamais réémettre automatiquement une commande, même si l’envoi initial a renvoyé une erreur. La référence web réessaie la <strong>connexion</strong> après 0,5/1/2/4/8 s, puis plafonne à 8 s. Retour au premier plan : réouverture immédiate, remise à zéro du délai et consultation du journal.</li>
+</ol>
+<p><strong>Limites du journal :</strong> 8 emplacements en RAM, dernier reçu de chaque <code>client</code> seulement. Les entrées déconnectées sans commande acceptée en attente peuvent être remplacées. Pour un nouveau client, <code>hello.seq</code> pose une barrière : une demande oubliée ne doit pas redevenir une nouvelle commande. Un même numéro encore connu avec mêmes action, cible et configuration renvoie le reçu existant ; avec un contenu différent, <code>conflict</code>. Numéro plus ancien : <code>stale</code>. Ce mécanisme n’offre pas de garantie d’exécution unique après redémarrage.</p>
+<p>Une nouvelle connexion avec le même <code>client</code> remplace l’ancienne (<code>session-replaced</code>). L’ancienne doit <strong>arrêter</strong> les reconnexions automatiques. Ne pas lancer un socket par écran avec une identité commune.</p>
+<h2 id="10-erreurs-et-fermetures">10. Erreurs et fermetures</h2>
+<p>Exemple de trame d’erreur, distincte d’un reçu de commande ou de sauvegarde :</p>
+<pre><code class="language-json">{&quot;v&quot;:1,&quot;type&quot;:&quot;error&quot;,&quot;bootId&quot;:3141592653,&quot;seq&quot;:3,&quot;code&quot;:&quot;unknown&quot;}
+</code></pre>
+<p><code>seq:0</code> signifie généralement qu’aucune commande particulière n’est corrélable. Ne pas effacer une demande en attente à cause d’une erreur sans rapport.</p>
+<table>
+<thead>
+<tr>
+<th><code>error.code</code></th>
+<th>Interprétation et réponse du client</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>invalid-message</code></td>
+<td>JSON, enveloppe ou version invalide ; vérifier le format.</td>
+</tr>
+<tr>
+<td><code>invalid-hello</code>, <code>hello-required</code>, <code>invalid-pending</code></td>
+<td>Corriger l’identité, l’ordre d’ouverture ou l’objet de reprise.</td>
+</tr>
+<tr>
+<td><code>journal-full</code></td>
+<td>Aucun emplacement disponible ; attendre, ne pas créer une succession de nouveaux identifiants.</td>
+</tr>
+<tr>
+<td><code>invalid-state-ack</code></td>
+<td>Vérifier la négociation et la révision exacte ; resynchroniser si nécessaire.</td>
+</tr>
+<tr>
+<td><code>invalid-command</code></td>
+<td>Type, numéro, MAC, nom d’action ou configuration incorrects.</td>
+</tr>
+<tr>
+<td><code>invalid-settings</code>, <code>series-active</code></td>
+<td>Réglage ou aperçu non valide dans ce contexte.</td>
+</tr>
+<tr>
+<td><code>restarted</code>, <code>unknown</code></td>
+<td>Contexte de démarrage différent ou reçu non retrouvé. Ne jamais rejouer automatiquement.</td>
+</tr>
+<tr>
+<td><code>stale</code>, <code>conflict</code></td>
+<td>Numéro périmé ou réutilisé pour une autre commande. Vérifier l’identité et le compteur local.</td>
+</tr>
+<tr>
+<td><code>busy</code></td>
+<td>Une demande de ce client est déjà en cours. Un refus global peut aussi arriver sous forme de reçu <code>rejected</code>.</td>
+</tr>
+<tr>
+<td><code>queue-full</code></td>
+<td>Échec de mise en file interne. Signaler l’incident et vérifier l’état, sans boucle de renvoi.</td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th>Fermeture WebSocket</th>
+<th>Raisons émises par le serveur</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>1002</code></td>
+<td><code>invalid-frame</code></td>
+</tr>
+<tr>
+<td><code>1003</code></td>
+<td><code>text-required</code></td>
+</tr>
+<tr>
+<td><code>1008</code></td>
+<td><code>invalid-message</code>, <code>heartbeat-timeout</code>, <code>session-replaced</code></td>
+</tr>
+<tr>
+<td><code>1009</code></td>
+<td><code>message-too-large</code>, <code>invalid-frame</code></td>
+</tr>
+<tr>
+<td><code>1013</code></td>
+<td><code>client-limit</code>, <code>session-limit</code>, <code>journal-full</code>, <code>event-queue-full</code>, <code>send-queue-full</code></td>
+</tr>
+</tbody></table>
+<p>Le réseau peut aussi disparaître sans motif transmis. Sur <code>1013</code>, réduire la charge, vérifier les ACK et appliquer une attente progressive. Sur erreur de format, corriger le client au lieu de boucler. Les files actuelles sont bornées à 16 événements entrants et à un seuil de 8 messages sortants par client ; ce dernier ne représente pas les octets déjà confiés à TCP.</p>
+<h2 id="11-intégration-mobile-et-recette">11. Intégration mobile et recette</h2>
+<h3 id="architecture-conseillée-non-imposée-par-le-firmware">Architecture conseillée, non imposée par le firmware</h3>
+<ul>
+<li><strong>Transport partagé</strong> : un service par connexion, lecture continue et écritures sérialisées. Android : par exemple OkHttp WebSocket ; iOS : <code>URLSessionWebSocketTask</code> avec une boucle de réception. Envoyer des messages texte, pas des données binaires. Ne pas bloquer la lecture en attendant un reçu.</li>
+<li><strong>Réducteur d’état</strong> : traiter les événements dans l’ordre, vérifier l’identité et le démarrage, publier un modèle immuable aux quatre vues. Acquitter après validation, sans attendre une animation ou un rendu. Les opérations réseau restent indépendantes des changements d’écran.</li>
+<li><strong>Journal local</strong> : distinguer <code>déconnecté</code>, <code>connexion</code>, <code>synchronisé</code>, <code>en attente</code>, <code>résultat inconnu</code>. Séparer le reçu de sauvegarde du journal des commandes. Ne pas confondre le client actif avec un autre appareil utilisant la même IP.</li>
+<li><strong>Réseau mobile</strong> : vérifier les autorisations réseau local et la politique HTTP/WS en clair des versions Android/iOS ciblées ; limiter les exceptions au strict besoin local. Vérifier que le trafic emprunte le Wi-Fi du voyant malgré l’absence d’Internet. Tester sur appareil réel, pas seulement sur émulateur.</li>
+<li><strong>Ergonomie</strong> : les informations courantes peuvent être compactes et non bloquantes, hors des boutons d’action. Garder les erreurs et les résultats inconnus visibles tant qu’ils ne sont pas résolus.</li>
+</ul>
+<h3 id="matrice-de-vérification-pour-le-futur-client">Matrice de vérification pour le futur client</h3>
+<table>
+<thead>
+<tr>
+<th>Cas</th>
+<th>Critère observable</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Première connexion et ancien serveur sans <code>stateAck</code></td>
+<td>Pas de commande avant l’état initial ; pas d’ACK si non négocié.</td>
+</tr>
+<tr>
+<td>Groupe de trois, retrait et recréation</td>
+<td>Deux membres distincts par MAC, pas de doublon après reconnexion, pas de création involontaire après libération.</td>
+</tr>
+<tr>
+<td>Deux commandes rapprochées</td>
+<td>La seconde est bloquée localement ou le refus est affiché ; jamais deux succès supposés.</td>
+</tr>
+<tr>
+<td>Perte de réseau après <code>accepted</code></td>
+<td><code>hello.pending</code> au retour, aucune seconde émission de l’ordre.</td>
+</tr>
+<tr>
+<td>Journal oublié, redémarrage, autre voyant à la même IP</td>
+<td>Ancien résultat traité comme inconnu, pas de transfert d’intention vers le nouveau voyant.</td>
+</tr>
+<tr>
+<td>Pongs sans état neuf, révision dupliquée, retour d’arrière-plan</td>
+<td>Contrôles désactivés dès expiration ; reprise seulement sur état neuf et valide.</td>
+</tr>
+<tr>
+<td>Enregistrement simultané de deux clients</td>
+<td>Un autre socket ou une diffusion de réglages ne confirme pas l’écriture locale.</td>
+</tr>
+<tr>
+<td>Nom vide, accents, caractères multioctets, dépassement de taille</td>
+<td>Limites en caractères et octets contrôlées séparément.</td>
+</tr>
+<tr>
+<td>Refus partiel ou repli</td>
+<td>Affichage des cibles non confirmées, pas de succès déduit d’un repli réussi.</td>
+</tr>
+</tbody></table>
+<h2 id="12-diagnostic-et-sources">12. Diagnostic et sources</h2>
+<p>Les profils <code>PRESTATIR_TIMING_DIAGNOSTICS</code> ajoutent des données <strong>facultatives</strong>. L’application doit fonctionner sans elles :</p>
+<ul>
+<li>HTTP <code>/api/status</code> : <code>X-Free-Heap</code>, <code>X-Min-Free-Heap</code>, <code>X-Max-Alloc-Heap</code>, en octets.</li>
+<li><code>state</code> : <code>serverMs</code>. Reçus <code>command</code> : <code>serverMs</code>, éventuellement <code>receivedMs</code>, <code>queued</code>, et en fin d’opération <code>blockedPolls</code>, <code>probeTimeouts</code>, <code>probeSendFailures</code>.</li>
+<li><code>operation.refusal</code> éventuel : <code>reason</code>, <code>member</code>, <code>usable</code>, <code>expired</code>, <code>slow</code>, <code>newestAgeMs</code>, <code>worstRecentRttMs</code>, <code>uncertaintyMs</code>. <code>newestAgeMs</code> et <code>uncertaintyMs</code> peuvent être <code>null</code>.</li>
+<li><code>pong</code> : <code>dispatchMs</code>, <code>maxLoopGapMs</code>. Avec <code>{&quot;v&quot;:1,&quot;type&quot;:&quot;ping&quot;,&quot;id&quot;:18,&quot;profile&quot;:true}</code> sur le dernier profil instrumenté : <code>updates</code>, <code>updateUs</code>, <code>cleanupUs</code>, <code>publishUs</code>, <code>serializeUs</code>, <code>states</code>, <code>stackFreeMin</code>. Les compteurs cumulés sont communs aux clients ; mesurer les différences modulo 2³² à démarrage constant.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Sujet</th>
+<th>Source de référence</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Wi-Fi et HTTP</td>
+<td>Point d’accès (<code>src/Radio/WifiAccessPoint.cpp</code>), serveur et JSON (<code>src/Web/DiagnosticServer.cpp</code>), ressources (<code>tools/embed_web.py</code>)</td>
+</tr>
+<tr>
+<td>Transport, validations, erreurs</td>
+<td>WebSocketControl.cpp (<code>src/Web/WebSocketControl.cpp</code>), limites (<code>src/Web/DiagnosticServer.h</code>), journal (<code>src/Web/CommandJournal.cpp</code>)</td>
+</tr>
+<tr>
+<td>Actions et états</td>
+<td>Contrôleur (<code>src/Group/GroupController.cpp</code>), libellés (<code>src/Group/GroupProtocol.cpp</code>), sessions (<code>src/Game/SeriesSession.cpp</code>), moteur (<code>src/Game/SeriesEngine.cpp</code>), catalogue (<code>src/Game/Disciplines.cpp</code>)</td>
+</tr>
+<tr>
+<td>Réglages</td>
+<td>Application (<code>src/App/Application.cpp</code>), contraintes (<code>src/Hardware/DeviceSettings.h</code>), validation (<code>src/Hardware/DeviceSettings.cpp</code>)</td>
+</tr>
+<tr>
+<td>Client web existant</td>
+<td>Transport (<code>web/connection.js</code>), validation (<code>web/common.js</code>), Groupe (<code>web/devices.js</code>), Discipline (<code>web/session.js</code>), Partie (<code>web/game.js</code>), Réglages (<code>web/settings.js</code>)</td>
+</tr>
+<tr>
+<td>Tests de référence</td>
+<td>Reconnexion et reçus (<code>test/web/test_connection.cjs</code>), réglages (<code>test/web/test_settings.cjs</code>), HTTP en lecture seule (<code>test/web/check_http.cjs</code>), latence sans commande (<code>test/web/check_latency.cjs</code>)</td>
+</tr>
+</tbody></table>
+<p>Lors d’une évolution du firmware, vérifier en priorité les chaînes d’action, le format des messages, les champs facultatifs et la stratégie de reprise. Aucun exemple de commande de ce document ne doit être envoyé automatiquement au lancement de l’application.</p>
+</article></html>

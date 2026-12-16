@@ -2,7 +2,11 @@
 
 Dernière mise à jour : **15 décembre 2026**. Cette synthèse couvre les travaux et essais depuis le 2 décembre.
 
-**Dernier point : [OTA signée v0.1.0](09_MISE_A_JOUR_OTA.md).** COM13 uniquement : première installation USB puis mise à jour réelle par navigateur Wi-Fi, build `20261215T142531Z` confirmé. COM3 et COM7 non modifiés. L’essai depuis un téléphone et la recette sur S3 restent à faire. La demande de libération et l’endurance restent ouvertes.
+**Application multiplateforme :** [dossier développeur autonome](10_Application/OUVRIR.html) et [cahier des charges illustré](10_Application/10_CAHIER_DES_CHARGES.md). Les captures utilisent des données simulées. Les annexes API et OTA sont des instantanés à actualiser avec le guide HTML avant une nouvelle diffusion si le contrat évolue.
+
+**À investiguer : portail captif sur COM3.** Le 15 décembre, l’utilisateur signale une connexion très lente à l’ouverture automatique sur téléphone, COM3 seul branché. Délai non chronométré et firmware à confirmer. Comparer sur le même téléphone le délai avant ouverture de la fenêtre, puis le temps jusqu’à une interface utilisable, avec un accès direct à `http://192.168.4.1/` une fois le Wi-Fi connecté.
+
+**[OTA signée v0.1.0](09_MISE_A_JOUR_OTA.md).** Sur COM13, installation USB puis mise à jour par navigateur PC (`20261215T142531Z`). L’utilisateur confirme aussi la réussite de l’essai sur téléphone après redémarrage. La recette S3, la demande de libération et l’endurance restent ouvertes.
 
 **[Option 3 du plan v9](06_PLAN_OPTIMISATION_V9.md) :** [bilan A à D](05_REVUE_FIABILITE_2026-12-15.md#bilan-option-3). Nettoyage de secours espacé et envois sur état périmé bloqués. COM13 seul mis à jour, libre. COM3 non visible en Wi-Fi. Prochaine comparaison utile : téléphone sur COM13, sur accord distinct. Endurance toujours reportée.
 

@@ -109,6 +109,8 @@ Le voyant doit être libre et inactif, sans opération, aperçu, sauvegarde ou i
 
 COM13 uniquement, profil `esp32-c3-clock-trial` : amorçage USB `20261215T142454Z`, puis installation depuis le navigateur du PC par Wi-Fi de `20261215T142531Z`. Nouveau démarrage et version confirmés par la page et l’API. Même MAC, nom vide et niveaux 100/100 inchangés, retour libre et inactif. Les autres cartes n’ont pas été flashées.
 
-Refus constatés : format invalide, autre profil, signature incorrecte, contenu altéré et ancienne image signée. Les 13 ressources HTML/CSS/JS et 11 alias ont été contrôlés après redémarrage. Compilations C3 standard, C3 expérimental et S3 réussies. Les derniers exports ont été comparés à l’image USB et leurs signatures vérifiées. Le build C3 expérimental `20261215T142921Z` est disponible pour le prochain essai, **non installé**.
+Refus constatés : format invalide, autre profil, signature incorrecte, contenu altéré et ancienne image signée. Les 13 ressources HTML/CSS/JS et 11 alias ont été contrôlés après redémarrage. Compilations C3 standard, C3 expérimental et S3 réussies. Les derniers exports ont été comparés à l’image USB et leurs signatures vérifiées.
 
-Restent à vérifier séparément : téléphone réel, coupure en cours de transfert, refus sous charge et en groupe, conservation de réglages non standard, panne de démarrage et PCB S3. Aucune campagne d’endurance effectuée.
+Essai sur téléphone : build C3 expérimental proposé `20261215T142921Z`. L’utilisateur confirme l’installation, le redémarrage du voyant et l’affichage du message de réussite.
+
+Restent à vérifier séparément : coupure en cours de transfert, refus sous charge et en groupe, conservation de réglages non standard, panne de démarrage et PCB S3. Aucune campagne d’endurance effectuée.
