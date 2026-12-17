@@ -179,16 +179,8 @@
   }
   // Les confirmations de succès (Passer, Stop) s'affichent dans un toast, comme sur les autres pages ;
   // les avertissements, échecs et étapes en cours restent affichés à l'écran.
-  const toast = $('toast');
-  let toastTimer = 0;
+  const showToast = PrestatirUI.notifier($('toast'));
   let lastToastRequestId = null;
-  function showToast(text) {
-    toast.textContent = text;
-    toast.className = '';
-    toast.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.hidden = true; }, 1500);
-  }
   function successToastText(status) {
     const operation = status.operation;
     return !operation.running && operation.result === 'ok' && !operation.rollbackAttempted

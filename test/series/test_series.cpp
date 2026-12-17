@@ -246,7 +246,28 @@ static void deferredActionsRejectNaturalBoundaryAndHandleWraparound() {
     assert(session.engine().remainingMs(0) == 1000);
 }
 
+static void statusRefreshesOnTransitionsNotTicks() {
+    SeriesSession session;
+    assert(session.prepare(17, {1000, 2000, 3000, 2}));
+    const auto prepared = session.status(10);
+    assert(!prepared.active() && !allowsSettings(prepared.state));
+    assert(session.schedule(17, 10, 100));
+    const auto scheduled = session.status(10);
+    assert(scheduled.changed(prepared) && scheduled.active() && scheduled.startAtMs == 100);
+    session.update(100);
+    const auto running = session.status(100);
+    assert(running.active() && running.changed(scheduled) && running.sessionId == 17);
+    session.update(101);
+    const auto next = session.status(101);
+    assert(next.remainingMs == 999 && !next.changed(running));
+    session.update(1100);
+    assert(session.status(1100).changed(next));
+    session.update(11100);
+    assert(allowsSettings(session.state()) && !session.status(11100).active());
+}
+
 int main() {
+    statusRefreshesOnTransitionsNotTicks();
     phasesAndAbsoluteDeadlines();
     skipAndStop();
     validationAndLateUpdate();

@@ -13,7 +13,7 @@ const sensor = mode === '--sensor';
 const root = path.join(__dirname, '..', '..', 'web');
 const shared = path.join(__dirname, '..', '..', '..', 'Prestatir_Network', 'web');
 const roots = sensor ? [shared] : [root, shared, path.join(shared, '..', 'web-ota'), path.join(shared, '..', 'web-control')];
-const game = ['game.html', 'styles.css', 'connection.js', 'common.js', 'game.js'];
+const game = ['game.html', 'styles.css', 'connection.js', 'ui.js', 'common.js', 'game.js'];
 const aliases = new Map();
 
 function embedded(name) {

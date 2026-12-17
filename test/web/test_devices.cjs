@@ -60,7 +60,8 @@ function harness(series, extra = {}, storage = new Map()) {
   };
   const location = {assign: destination => redirects.push(destination)};
   const code = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'devices.js'), 'utf8');
-  vm.runInNewContext(code, {
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'Prestatir_Network', 'web', 'ui.js'), 'utf8');
+  vm.runInNewContext(ui + '\n' + code, {
     window: {prestatir: api, location},
     document, location, console, setTimeout() { return 1; }, clearTimeout() {},
     setInterval(callback) { intervals.push(callback); return 1; }, Date: clock,

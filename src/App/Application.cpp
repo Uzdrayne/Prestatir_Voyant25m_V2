@@ -16,8 +16,9 @@ constexpr uint32_t previewHoldMs = 3000;
 
 void Application::begin() {
 
-    settings_ = store_.load();
-    group_.setBrightness(settings_.redPercent, settings_.greenPercent);
+    store_.load();
+    const auto& settings = store_.state().values;
+    group_.setBrightness(settings.redPercent, settings.greenPercent);
 
     if (PRESTATIR_BATTERY_ENABLED) {
         if (battery_.beginAdc(batteryPin, batteryDivider)) {
@@ -37,23 +38,17 @@ void Application::begin() {
         return;
     }
     updateLeds(millis());
-    if (!accessPoint_.begin("Prestatir-test-")) {
-        Serial.printf("ERROR: %s\n", accessPoint_.lastError());
-        return;
-    }
-    discoveryReady_ = discovery_.begin(group_);
-    if (discoveryReady_) discovery_.setName(settings_.name);
     group_.setBatteryStatus(battery_.status(), millis());
-    if (!discoveryReady_) {
-        Serial.println("ERROR: discovery unavailable");
-    }
-    web_.setSettings(settings_, settingsRevision_, settingsSaveFailed_);
-    web_.publish(group_, discovery_, millis());
-    webReady_ = web_.begin(accessPoint_.address(), accessPoint_.ssid(), discoveryReady_);
-    if (webReady_) {
-        Serial.printf("TEST ONLY: open AP %s; page http://%s/\n",
-                      accessPoint_.ssid(), accessPoint_.address().toString().c_str());
-    }
+    webReady_ = network_.begin("Prestatir-test-", web_, [this, &settings] {
+        if (!discovery_.begin(group_)) return false;
+        discovery_.setName(settings.name);
+        return true;
+    }, [this] { publish(); });
+    if (network_.lastError()) Serial.printf("ERROR: %s\n", network_.lastError());
+}
+
+void Application::publish() {
+    web_.publish(group_, discovery_, store_.state(), millis());
 }
 
 void Application::update() {
@@ -61,39 +56,20 @@ void Application::update() {
     updateBattery(millis());
 
     const bool maintenance = webReady_ && !web_.enterLoop();
-    if (maintenance && discoveryReady_) discovery_.discardPending();
-    if (!maintenance && discoveryReady_) {
-        discovery_.update();
-    }
+    network_.updateRadio(discovery_, maintenance);
     if (webReady_ && !maintenance) {
-        DiagnosticServer::Command command;
+        VoyantWeb::Command command;
         if (web_.takeCommand(command)) {
-            const uint32_t nowMs = millis();
-            if (command.action == Action::SeriesPrepare) {
-                group_.prepareSeries(command.requestId, command.seriesConfig, command.requestId, nowMs);
-            } else if (command.action == Action::SeriesCancel) {
-                // Depuis le web, annuler la série de la session courante ramène une série terminée à l'attente.
-                group_.cancelSeries(group_.seriesSession().sessionId(), command.requestId, nowMs);
-            } else if (command.action == Action::SeriesStart) {
-                group_.startSeries(command.requestId, nowMs);
-            } else if (command.action == Action::SeriesSkipReload) {
-                group_.skipSeriesReload(command.requestId, nowMs);
-            } else if (command.action == Action::SeriesStop) {
-                group_.stopSeries(command.requestId, nowMs);
-            } else if (command.action == Action::SeriesRecover) {
-                group_.recoverSeries(command.requestId, nowMs);
-            } else {
-                group_.execute(command.action, command.target, command.requestId, nowMs);
-            }
+            group_.execute(command, millis());
         }
-        DiagnosticServer::SettingsRequest settingsRequest;
+        VoyantWeb::SettingsRequest settingsRequest;
         if (web_.takeSettings(settingsRequest)) {
             applySettings(settingsRequest, millis());
         }
     }
     updateLeds(millis());
     if (webReady_) {
-        web_.publish(group_, discovery_, millis());
+        publish();
         web_.update();
         if (!maintenance) {
             web_.leaveLoop(group_.role() == Role::Free && group_.seriesSession().state() == SeriesSessionState::Idle
@@ -119,10 +95,9 @@ void Application::updateBattery(uint32_t nowMs) {
     }
 }
 
-void Application::applySettings(const DiagnosticServer::SettingsRequest& request, uint32_t nowMs) {
-    const SeriesSessionState session = group_.seriesSession().state();
-    const bool idle = session == SeriesSessionState::Idle || session == SeriesSessionState::Finished;
-    using Mode = DiagnosticServer::SettingsRequest::Mode;
+void Application::applySettings(const VoyantWeb::SettingsRequest& request, uint32_t nowMs) {
+    const bool idle = allowsSettings(group_.seriesSession().state());
+    using Mode = VoyantWeb::SettingsRequest::Mode;
     if (request.mode == Mode::PreviewEnd) {
         previewActive_ = false;
         return;
@@ -143,18 +118,13 @@ void Application::applySettings(const DiagnosticServer::SettingsRequest& request
         return;
     }
     previewActive_ = false;
-    ++settingsRevision_;
     if (store_.save(request.settings)) {
-        settings_ = request.settings;
-        settingsSaveFailed_ = false;
-        group_.setBrightness(settings_.redPercent, settings_.greenPercent);
-        if (discoveryReady_) discovery_.setName(settings_.name);
+        group_.setBrightness(request.settings.redPercent, request.settings.greenPercent);
+        if (network_.radioReady()) discovery_.setName(request.settings.name);
     } else {
-        settingsSaveFailed_ = true;
         Serial.println("ERROR: settings could not be saved");
     }
-    web_.setSettings(settings_, settingsRevision_, settingsSaveFailed_);
-    web_.sendSettingsResult(request, settingsSaveFailed_ ? "storage" : "none");
+    web_.sendSettingsResult(request, store_.state().saveFailed ? "storage" : "none");
 }
 
 void Application::updateLeds(uint32_t nowMs) {

@@ -209,10 +209,11 @@ test('settings are locked for a follower and while a series is prepared or runni
   }
 });
 
-test('an old firmware without settings explains that an update is required', () => {
+test('missing settings disable editing and report an incomplete state', () => {
   const h = harness({settings: undefined});
   assert.equal(h.node('settings-fields').disabled, true);
-  assert.match(h.node('settings-notice').textContent, /mise à jour du firmware/);
+  assert.match(h.node('settings-notice').textContent, /État incomplet/);
+  assert.deepEqual(h.sent, []);
 });
 
 test('settings page ids exist in the markup and are unique', () => {

@@ -62,7 +62,6 @@ démarrage. Il vaut `""` en l’absence de nom ou de correspondance. Ne jamais i
 | `GET /ota.html` | Page autonome de mise à jour, sans création automatique de groupe. |
 | `GET /api/ota` | Métadonnées `version`, `build`, `profile`, `capacity`, `self`, `bootId`, `active`. |
 | `POST /api/ota` | Paquet signé brut et en-tête `X-Prestatir-Target`. `202` signifie redémarrage prévu, pas réussite confirmée. [Format et erreurs](09_MISE_A_JOUR_OTA.md#contrat-http). |
-| `POST /api/action` | `405`, `{"error":"use-websocket"}`. Aucune commande REST de remplacement. |
 | `GET /ws` avec mise à niveau WebSocket | Négociation WebSocket standard ; utiliser le client WebSocket de la plateforme. |
 | `GET /`, `/index.html`, `/session.html`, `/game.html`, `/settings.html` | Interface de référence : Groupe, Discipline, Partie, Réglages. `/` sert `index.html`. |
 | `GET /styles.css`, `/connection.js`, `/common.js`, `/devices.js`, `/session.js`, `/game.js`, `/settings.js`, `/fonts/barlow-condensed-{500,700,800}.woff2` | Ressources web ; pour les polices, choisir un seul poids. Pas nécessaires en natif. |
@@ -451,8 +450,8 @@ Les profils `PRESTATIR_TIMING_DIAGNOSTICS` ajoutent des données **facultatives*
 
 | Sujet | Source de référence |
 |---|---|
-| Wi-Fi et HTTP | [Point d’accès](../../Prestatir_Network/src/Wifi/WifiAccessPoint.cpp), [portail](../../Prestatir_Network/src/Web/WebPortal.cpp), [serveur et JSON](../src/Web/DiagnosticServer.cpp), [ressources](../../Prestatir_Network/tools/embed_web.py) |
-| Transport, validations, erreurs | [Transport et limites](../../Prestatir_Network/src/WebSocket/WebSocketV1.h), [journal](../../Prestatir_Network/src/WebSocket/Journal.h), [commandes du voyant](../src/Web/WebSocketControl.cpp) |
+| Wi-Fi et HTTP | [Point d’accès](../../Prestatir_Network/src/Wifi/WifiAccessPoint.cpp), [portail](../../Prestatir_Network/src/Web/WebPortal.cpp), [serveur](../../Prestatir_Network/src/Web/WebServer.h), [ressources](../../Prestatir_Network/tools/embed_web.py) |
+| Transport, validations, erreurs | [Transport et limites](../../Prestatir_Network/src/WebSocket/WebSocketV1.h), [journal](../../Prestatir_Network/src/WebSocket/Journal.h), [commandes du voyant](../src/Web/VoyantWeb.cpp) |
 | Actions et états | [Contrôleur](../src/Voyant/VoyantController.cpp), [libellés](../src/Voyant/VoyantProtocol.cpp), [sessions](../src/Game/SeriesSession.cpp), [moteur](../src/Game/SeriesEngine.cpp), [catalogue](../src/Game/Disciplines.cpp) |
 | Réglages | [Application](../src/App/Application.cpp), [contraintes, validation et conversion PWM](../src/Hardware/HardwareSettings.h) |
 | Client web existant | [Transport](../../Prestatir_Network/web-control/connection.js), [validation](../web/common.js), [Groupe](../web/devices.js), [Discipline](../web/session.js), [Partie](../web/game.js), [Réglages](../web/settings.js) |

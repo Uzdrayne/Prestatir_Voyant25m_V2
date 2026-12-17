@@ -1,7 +1,8 @@
-#include "../../src/Web/WebCommand.h"
+#include "../../src/Voyant/VoyantRequest.h"
 #include "../../src/Voyant/VoyantController.h"
 #include <WebSocket/Journal.h>
 #include <WebSocket/TextFrame.h>
+#include <Web/GroupActions.h>
 
 #include <assert.h>
 #include <stdio.h>
@@ -10,10 +11,10 @@
 using namespace prestatir;
 using namespace prestatir::network;
 
-using CommandJournal = Journal<WebCommand, VoyantOperation>;
+using CommandJournal = Journal<VoyantRequest, VoyantOperation>;
 
-WebCommand command(Action action, MacAddress target, SeriesConfig config) {
-    WebCommand value;
+VoyantRequest command(Action action, MacAddress target, SeriesConfig config) {
+    VoyantRequest value;
     value.action = action;
     value.target = target;
     value.seriesConfig = config;
@@ -116,7 +117,28 @@ void testFramesAreReassembledAndBounded() {
     assert(large.append(1, 0, 3, true, second, sizeof(second)) == FrameResult::TooLarge);
 }
 
+static void testGroupActions() {
+    JsonDocument doc;
+    VoyantRequest request;
+    const auto read = [&] { return GroupActions<Action>::read(doc, request.action, request.target); };
+    doc["action"] = "create";
+    assert(read() == GroupActionMatch::Accepted && request.action == Action::Create);
+    doc["action"] = "pair";
+    assert(read() == GroupActionMatch::Invalid);
+    doc["mac"] = "02:00:00:00:00:XY";
+    assert(read() == GroupActionMatch::Invalid);
+    doc["mac"] = "02:00:00:00:00:03";
+    assert(read() == GroupActionMatch::Accepted && request.action == Action::Pair);
+    doc["action"] = "unpair";
+    assert(read() == GroupActionMatch::Accepted && request.action == Action::Unpair);
+    doc["action"] = "identify";
+    assert(read() == GroupActionMatch::Product);
+    assert(!deserializeJson(doc, R"({"action":"create\u0000extra"})"));
+    assert(read() == GroupActionMatch::Invalid);
+}
+
 int main() {
+    testGroupActions();
     testJournalRecoveryAndDeduplication();
     testRejectedCommandsCannotBecomeAcceptedOnRetry();
     testSeriesConfigIsPartOfCommandIdentity();

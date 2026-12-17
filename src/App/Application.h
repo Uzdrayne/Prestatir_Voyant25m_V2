@@ -3,7 +3,7 @@
 #include "../Hardware/HardwareSettings.h"
 #include "../Voyant/VoyantController.h"
 #include <PrestatirNetwork.h>
-#include "../Web/DiagnosticServer.h"
+#include "../Web/VoyantWeb.h"
 #include "SettingsStore.h"
 
 namespace prestatir {
@@ -16,18 +16,16 @@ public:
 private:
     void updateLeds(uint32_t nowMs);
     void updateBattery(uint32_t nowMs);
-    void applySettings(const DiagnosticServer::SettingsRequest& request, uint32_t nowMs);
+    void publish();
+    void applySettings(const VoyantWeb::SettingsRequest& request, uint32_t nowMs);
 
     BatteryMonitor battery_;
     LedDriver leds_;
-    WifiAccessPoint accessPoint_;
+    network::DeviceNetwork network_;
     network::GroupRadio<VoyantGroupConfig> discovery_;
     VoyantController group_;
-    DiagnosticServer web_;
+    VoyantWeb web_;
     SettingsStore store_;
-    DeviceSettings settings_;
-    uint32_t settingsRevision_ = 0;
-    bool settingsSaveFailed_ = false;
     bool previewActive_ = false;
     bool previewRed_ = false;
     bool previewGreen_ = false;
@@ -39,7 +37,6 @@ private:
     uint16_t displayedRed_ = 256;
     uint16_t displayedGreen_ = 256;
     bool ledsReady_ = false;
-    bool discoveryReady_ = false;
     bool webReady_ = false;
 };
 

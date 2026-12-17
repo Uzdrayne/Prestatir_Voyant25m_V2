@@ -223,7 +223,7 @@ g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src src\Game\SeriesE
 Tests du protocole de groupe, sans ESP32 :
 
 ```powershell
-g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src -I.pio\libdeps\c3-test\ArduinoJson\src ..\Prestatir_Network\src\Protocol\*.cpp src\Voyant\VoyantController.cpp src\Voyant\VoyantProtocol.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp ..\Prestatir_Network\src\Sync\ClockSync.cpp ..\Prestatir_Network\src\Sync\ClockExchange.cpp test\group\test_group.cpp -o test_group.exe
+g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src -I.pio\libdeps\c3-test\ArduinoJson\src ..\Prestatir_Network\src\Protocol\*.cpp src\Voyant\*.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp ..\Prestatir_Network\src\Sync\ClockSync.cpp ..\Prestatir_Network\src\Sync\ClockExchange.cpp test\group\test_group.cpp -o test_group.exe
 .\test_group.exe
 ```
 

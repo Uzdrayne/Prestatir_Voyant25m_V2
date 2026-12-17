@@ -1,12 +1,11 @@
 #pragma once
 
 #include <Group/GroupConfig.h>
-#include <Discovery/Announcement.h>
+#include "../Voyant/VoyantProtocol.h"
 
 namespace prestatir {
 
 class VoyantController;
-struct VoyantGroupCodec;
 
 struct VoyantGroupConfig : network::GroupConfig {
     using Controller = VoyantController;
@@ -18,6 +17,15 @@ struct VoyantGroupConfig : network::GroupConfig {
     static constexpr bool canBeFollower = true;
     static constexpr bool synchronized = true;
     static constexpr size_t maxDevices = 5;
+};
+
+class ExternalCoordinator;
+
+struct ExternalGroupConfig : VoyantGroupConfig {
+    using Controller = ExternalCoordinator;
+    static constexpr bool localParticipant = false;
+    static constexpr bool canBeFollower = false;
+    static constexpr uint16_t capabilities = 0;
 };
 
 } // namespace prestatir

@@ -5,18 +5,19 @@
 
 namespace prestatir {
 
-bool SeriesEngine::configure(const SeriesConfig& config) {
-    if (state_ != SeriesState::Idle || config.greenMs == 0 || config.repetitions == 0) {
+bool SeriesEngine::validConfig(const SeriesConfig& config) {
+    if (config.greenMs == 0 || config.repetitions == 0) {
         return false;
     }
 
     const uint64_t cycleMs = static_cast<uint64_t>(config.redMs) + config.greenMs;
     const uint64_t totalMs = static_cast<uint64_t>(config.reloadMs)
                            + cycleMs * config.repetitions;
-    if (totalMs > INT32_MAX) {
-        return false;
-    }
+    return totalMs <= INT32_MAX;
+}
 
+bool SeriesEngine::configure(const SeriesConfig& config) {
+    if (state_ != SeriesState::Idle || !validConfig(config)) return false;
     config_ = config;
     return true;
 }

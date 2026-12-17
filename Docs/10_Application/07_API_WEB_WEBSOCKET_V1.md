@@ -54,7 +54,6 @@ Notation : `u32` = entier JSON de 0 à 4 294 967 295 inclus, **pas** une chaîne
 | `GET /ota.html` | Page autonome de mise à jour, sans création automatique de groupe. |
 | `GET /api/ota` | Métadonnées `version`, `build`, `profile`, `capacity`, `self`, `bootId`, `active`. |
 | `POST /api/ota` | Paquet signé brut et en-tête `X-Prestatir-Target`. `202` signifie redémarrage prévu, pas réussite confirmée. [Format et erreurs](09_MISE_A_JOUR_OTA.md#contrat-http). |
-| `POST /api/action` | `405`, `{"error":"use-websocket"}`. Aucune commande REST de remplacement. |
 | `GET /ws` avec mise à niveau WebSocket | Négociation WebSocket standard ; utiliser le client WebSocket de la plateforme. |
 | `GET /`, `/index.html`, `/session.html`, `/game.html`, `/settings.html` | Interface de référence : Groupe, Discipline, Partie, Réglages. `/` sert `index.html`. |
 | `GET /styles.css`, `/connection.js`, `/common.js`, `/devices.js`, `/session.js`, `/game.js`, `/settings.js`, `/fonts/barlow-condensed-{500,700,800}.woff2` | Ressources web ; pour les polices, choisir un seul poids. Pas nécessaires en natif. |

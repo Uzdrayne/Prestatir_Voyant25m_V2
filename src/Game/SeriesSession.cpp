@@ -2,13 +2,17 @@
 #include <Sync/Deadline.h>
 
 namespace prestatir {
-namespace {
-bool sameConfig(const SeriesConfig& left, const SeriesConfig& right) {
-    return left.reloadMs == right.reloadMs
-        && left.redMs == right.redMs
-        && left.greenMs == right.greenMs
-        && left.repetitions == right.repetitions;
-}
+
+SeriesStatus SeriesSession::status(uint32_t nowMs) const {
+    SeriesStatus result;
+    result.config = engine_.config();
+    result.sessionId = sessionId_;
+    result.startAtMs = localStartMs_;
+    result.remainingMs = engine_.remainingMs(nowMs);
+    result.state = state_;
+    result.phase = engine_.state();
+    result.repetition = engine_.repetition();
+    return result;
 }
 
 bool SeriesSession::prepare(uint32_t sessionId, const SeriesConfig& config) {
@@ -22,14 +26,13 @@ bool SeriesSession::prepare(uint32_t sessionId, const SeriesConfig& config) {
         clear();
     }
     if (state_ != SeriesSessionState::Idle) {
-        return sessionId_ == sessionId && sameConfig(config_, config);
+        return sessionId_ == sessionId && engine_.config() == config;
     }
     if (!engine_.configure(config)) {
         return false;
     }
 
     sessionId_ = sessionId;
-    config_ = config;
     state_ = SeriesSessionState::Prepared;
     return true;
 }

@@ -3,10 +3,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <string>
 #include <vector>
-
-using String = std::string;
 
 struct TestSerial {
     void println(const char* line) { std::puts(line); }
@@ -20,11 +17,8 @@ struct Preferences {
     bool begin(const char*, bool) { return true; }
     void end() {}
     bool isKey(const char* key) {
-        return !std::strcmp(key, "name") || !std::strcmp(key, "red") || !std::strcmp(key, "green")
-            || !record.empty();
+        return !std::strcmp(key, "settings-v1") && !record.empty();
     }
-    String getString(const char*, const char*) { return "Ancien"; }
-    uint8_t getUChar(const char* key, uint8_t) { return !std::strcmp(key, "red") ? 40 : 60; }
     size_t getBytes(const char*, void* output, size_t size) {
         if (record.empty() || record.size() > size) return 0;
         std::memcpy(output, record.data(), record.size());

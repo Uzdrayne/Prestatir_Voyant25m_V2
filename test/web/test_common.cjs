@@ -50,7 +50,8 @@ function harness(status, actionFilter) {
     location: {protocol: 'http:', host: '192.168.4.1'}
   };
   const code = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'common.js'), 'utf8');
-  vm.runInNewContext(code, {
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'Prestatir_Network', 'web', 'ui.js'), 'utf8');
+  vm.runInNewContext(ui + '\n' + code, {
     window, document, CustomEvent: class {},
     location: window.location, console
   });

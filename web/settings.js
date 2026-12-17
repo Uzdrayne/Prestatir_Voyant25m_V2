@@ -70,7 +70,7 @@
     if (!s) notice.textContent = 'Connexion au voyant en cours…';
     else if (!ok) notice.textContent = 'Radio indisponible : les réglages ne peuvent pas être lus.';
     else if (s.role === 'follower') notice.textContent = 'Ce voyant est piloté par le maître : ouvrir ses réglages depuis le Wi-Fi du maître.';
-    else if (!s.settings) notice.textContent = 'Ce voyant ne fournit pas ses réglages : mise à jour du firmware requise.';
+    else if (!s.settings) notice.textContent = 'État incomplet : réglages indisponibles.';
     else if (['prepared', 'scheduled', 'running'].includes(s.series.state)) {
       notice.textContent = 'Réglages impossibles tant qu’une partie est préparée ou en cours.';
     } else if (saveError) notice.textContent = saveError;

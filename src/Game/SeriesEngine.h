@@ -9,6 +9,11 @@ struct SeriesConfig {
     uint32_t redMs;
     uint32_t greenMs;
     uint8_t repetitions;
+
+    bool operator==(const SeriesConfig& other) const {
+        return reloadMs == other.reloadMs && redMs == other.redMs
+            && greenMs == other.greenMs && repetitions == other.repetitions;
+    }
 };
 
 constexpr uint32_t defaultReloadMs = 60000;
@@ -24,6 +29,7 @@ enum class SeriesState : uint8_t {
 
 class SeriesEngine {
 public:
+    static bool validConfig(const SeriesConfig& config);
     bool configure(const SeriesConfig& config);
     bool schedule(uint32_t nowMs, uint32_t startMs);
     bool skipReload(uint32_t nowMs);

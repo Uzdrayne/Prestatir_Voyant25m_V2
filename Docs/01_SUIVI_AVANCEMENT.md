@@ -1,5 +1,7 @@
 # Suivi d'avancement et reprise du projet
 
+**Vision de référence : [GOLD OBJECTIF — L’API idéale de Prestatir Network](12_GOLD_OBJECTIF.md)** — exemples d’utilisation et critères de simplicité visés, pas l’API actuellement disponible.
+
 **Prochaine session : [feuille de route du 17 décembre](11_FEUILLE_DE_ROUTE_PRESTATIR_NETWORK.md)** — groupes PNX/MessagePack uniquement. Mettre à jour toutes les cartes avant la recette radio ; les essais PV2G ci-dessous sont historiques.
 
 Dernière mise à jour : **16 décembre 2026**. Cette synthèse couvre les travaux et essais depuis le 2 décembre.
@@ -199,7 +201,10 @@ Les modules [Radio du socle](../../Prestatir_Network/src/Radio/) et [Web](../src
 - L'accès manuel `http://192.168.4.1/`.
 - Un DNS captif wildcard et les redirections des sondes Android, iOS et Windows. L'ouverture automatique a fonctionné sur un téléphone, mais n'est pas garantie sur tous les appareils.
 - Un serveur asynchrone ESPAsyncWebServer ; le diagnostic lit une copie protégée des données, pas le contrôleur en mutation.
-- `GET /api/status` pour le diagnostic manuel et `GET /api/disciplines` pour le catalogue. L'ancienne commande HTTP `POST /api/action` répond maintenant 405 `use-websocket`.
+- `GET /api/status` pour le diagnostic manuel et `GET /api/disciplines` pour le catalogue. Les commandes passent exclusivement par WebSocket ; `POST /api/action` est une route inconnue (404).
+- Lot 8 : seul le bloc NVS `settings-v1` est lu. Sans ce bloc, le nom est vide et les deux luminosités valent 100 %. Les anciennes clés séparées ne sont ni migrées ni effacées.
+- Lot 9 : [moteur de transactions commun et recette à poursuivre](11_FEUILLE_DE_ROUTE_PRESTATIR_NETWORK.md#lot-9--transactions-distribuées). Côté capteur, `sample.sync` attend le résultat réel ; un ACK de programmation ne suffit pas. La précision physique reste à mesurer.
+- Lot 10 : [fonctionnalités déclaratives](11_FEUILLE_DE_ROUTE_PRESTATIR_NETWORK.md#lot-10--fonctionnalités-déclaratives) sur le capteur de démonstration. Vérifier sur carte l’événement `sample.changed` et la reprise de l’état après déconnexion.
 - Des événements radio et WebSocket mis en file ; la logique applicative et les consignes LED sont modifiées dans la boucle principale, pas dans les callbacks réseau.
 
 ### 3.4 Découverte, groupes et identification
@@ -232,7 +237,7 @@ L'interface crée le groupe dès que la connexion radio est prête. Après une l
 
 ### 3.6 Fiabilité WebSocket
 
-- [WebSocketControl.cpp](../src/Web/WebSocketControl.cpp) : adaptation des commandes et réglages du voyant au [transport JSON v1](../../Prestatir_Network/src/WebSocket/WebSocketV1.h) ; `series-prepare` transmet la configuration, `series-start` lance une séance préparée, et les commandes `series-skip-reload`/`series-stop` agissent sur la séance courante.
+- [VoyantWeb.cpp](../src/Web/VoyantWeb.cpp) : adaptation des commandes et réglages du voyant au [transport JSON v1](../../Prestatir_Network/src/WebSocket/WebSocketV1.h) ; `series-prepare` transmet la configuration, `series-start` lance une séance préparée, et les commandes `series-skip-reload`/`series-stop` agissent sur la séance courante.
 - [Journal](../../Prestatir_Network/src/WebSocket/Journal.h) : huit identités client, un reçu par identité, aucun reçu actif évincé ; déduplication et barrière contre le rejeu d'une ancienne demande oubliée.
 - [connection.js](../../Prestatir_Network/web-control/connection.js) : identité d'onglet, séquences monotones, demande en attente et reçu terminal conservés dans `sessionStorage`.
 - Phases distinctes : `accepted`, `completed`, `rejected`. Un résultat `completed` peut contenir un échec ou une cible non confirmée.
@@ -379,7 +384,7 @@ if ($LASTEXITCODE -ne 0) { throw "Compilation moteur échouée" }
 & .\.pio\native-tests\test_series.exe
 if ($LASTEXITCODE -ne 0) { throw "Tests moteur échoués" }
 
-cl /nologo /EHsc /std:c++14 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /I..\Prestatir_Network\src /I.pio\libdeps\c3-test\ArduinoJson\src /Fe:.pio\native-tests\test_group.exe /Fo:.pio\native-tests\ ..\Prestatir_Network\src\Protocol\*.cpp test\group\test_group.cpp src\Voyant\VoyantController.cpp src\Voyant\VoyantProtocol.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp ..\Prestatir_Network\src\Sync\ClockSync.cpp ..\Prestatir_Network\src\Sync\ClockExchange.cpp
+cl /nologo /EHsc /std:c++14 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /I..\Prestatir_Network\src /I.pio\libdeps\c3-test\ArduinoJson\src /Fe:.pio\native-tests\test_group.exe /Fo:.pio\native-tests\ ..\Prestatir_Network\src\Protocol\*.cpp test\group\test_group.cpp src\Voyant\*.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp ..\Prestatir_Network\src\Sync\ClockSync.cpp ..\Prestatir_Network\src\Sync\ClockExchange.cpp
 if ($LASTEXITCODE -ne 0) { throw "Compilation groupe échouée" }
 & .\.pio\native-tests\test_group.exe
 if ($LASTEXITCODE -ne 0) { throw "Tests groupe échoués" }

@@ -158,42 +158,8 @@
       && typeof settings.saveFailed === 'boolean' && typeof settings.firmware === 'string';
   }
 
-  function validBattery(battery) {
-    if (battery === undefined || battery === null) return true;
-    const measured = ['normal', 'low', 'shutdown'].includes(battery.state);
-    return ['disabled', 'measuring', 'normal', 'low', 'shutdown', 'fault'].includes(battery.state)
-      && Number.isInteger(battery.ageMs) && battery.ageMs >= 0 && battery.ageMs <= 0xffffffff
-      && (measured
-        ? Number.isInteger(battery.millivolts) && battery.millivolts > 0 && battery.millivolts <= 4400
-          && Number.isInteger(battery.percent) && battery.percent >= 0 && battery.percent <= 100
-        : battery.millivolts === null && battery.percent === null);
-  }
-
-  function batteryText(battery) {
-    if (!battery) return 'Batterie inconnue';
-    const label = {
-      disabled: 'Batterie non mesurée', measuring: 'Mesure batterie en cours',
-      fault: 'Mesure batterie invalide'
-    }[battery.state];
-    const text = label || 'Batterie ≈ ' + battery.percent + ' % · '
-      + (battery.millivolts / 1000).toFixed(2) + ' V'
-      + (battery.state === 'shutdown' ? ' · extinction annoncée' : battery.state === 'low' ? ' · tension basse' : '');
-    return text + (battery.ageMs >= 3000 ? ' (dernière annonce périmée)' : '');
-  }
-
+  const {validBattery, batteryText, batteryInfo} = PrestatirUI;
   const powerReady = battery => !battery || ['disabled', 'normal'].includes(battery.state);
-
-  // Valeur affichable d'une batterie : pourcentage estimé, niveau et péremption.
-  function batteryInfo(battery) {
-    const measured = Boolean(battery) && ['normal', 'low', 'shutdown'].includes(battery.state);
-    return {
-      measured,
-      percent: measured ? battery.percent : null,
-      text: measured ? battery.percent + ' %' : '—',
-      level: !measured ? 'unknown' : battery.state !== 'normal' || battery.percent <= 20 ? 'low' : 'ok',
-      stale: Boolean(battery) && battery.ageMs >= 3000
-    };
-  }
   const shortId = mac => mac.replaceAll(':', '').slice(-6);
 
   // Nom personnalisé d'un voyant (le sien, ou celui annoncé par radio), vide s'il n'en a pas.
@@ -239,28 +205,18 @@
     warning.hidden = warnings.length === 0;
   }
 
+  const connectionNodes = {
+    pill: document.getElementById('link-pill'),
+    connection: document.getElementById('connection'),
+    drops: document.getElementById('drops'),
+    accessPoint: document.getElementById('access-point')
+  };
+
   function renderCommon() {
-    const linkPill = document.getElementById('link-pill');
-    const connection = document.getElementById('connection');
     const operationState = document.getElementById('operation-state');
     const targets = document.getElementById('operation-targets');
-    const linkOnline = connectionState === 'online' && status;
-    document.getElementById('drops').textContent = linkOnline
-      ? 'Débordements de la file locale : ' + status.droppedEvents
-      : 'Compteur de débordements indisponible.';
-    renderBattery(linkOnline);
-    linkPill.dataset.state = linkOnline ? 'ok'
-      : connectionState === 'unavailable' ? 'error' : 'warn';
-    linkPill.textContent = linkOnline ? 'Connecté'
-      : connectionState === 'unavailable' ? 'Indisponible'
-      : connectionState === 'reconnecting' ? 'Reconnexion…' : 'Connexion…';
-    document.getElementById('access-point').textContent = status ? status.ap : 'Identification non confirm\u00e9e';
-    connection.dataset.state = status && connectionState === 'online' && status.discoveryReady ? 'connected' : 'error';
-    connection.textContent = connectionState === 'online' && status
-      ? status.discoveryReady ? 'WebSocket connect\u00e9 \u2014 \u00e9tat du voyant re\u00e7u' : 'WebSocket connect\u00e9, radio indisponible'
-      : connectionState === 'unavailable' ? 'Communication indisponible. Voir le diagnostic ci-dessous.'
-      : connectionState === 'connecting' ? 'Connexion WebSocket et synchronisation de l\u2019interface...'
-      : 'Liaison interrompue, reconnexion automatique...' + (connectionReason === 'heartbeat-timeout' ? ' (heartbeat absent)' : '');
+    PrestatirUI.renderConnection(connectionNodes, connectionState, connectionReason, status, 'du voyant');
+    renderBattery(connectionState === 'online' && status);
     targets.replaceChildren();
     if (!status) {
       operationState.textContent = 'R\u00e9sultat inconnu : connexion interrompue.';

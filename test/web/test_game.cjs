@@ -57,7 +57,8 @@ function harness() {
   let timerCallback = null;
   const code = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'game.js'), 'utf8');
   const redirects = [];
-  vm.runInNewContext(code, {
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'Prestatir_Network', 'web', 'ui.js'), 'utf8');
+  vm.runInNewContext(ui + '\n' + code, {
     window: {prestatir: api, location: {assign: destination => redirects.push(destination)}},
     document,
     performance: {now: () => now},

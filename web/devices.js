@@ -11,8 +11,9 @@
   const maxDevices = s => s.groupConfig?.maxDevices ?? 5;
   const canCreate = s => s.groupConfig?.enabled !== false && s.groupConfig?.canCreateGroup !== false;
   const CHAIN_MS = 12000;
-  const sheet = $('sheet'), sheetBody = $('sheet-body'), toast = $('toast');
-  let current = null, sheetKey = '', groupKey = '', nearKey = '', chain = null, lastOp = null, toastTimer = 0;
+  const sheet = $('sheet'), sheetBody = $('sheet-body');
+  const showToast = PrestatirUI.notifier($('toast'));
+  let current = null, sheetKey = '', groupKey = '', nearKey = '', chain = null, lastOp = null;
   // « Libéré » est retenu par voyant dans le navigateur : un voyant libéré n'est pas repris tout seul
   // au rechargement de la page.
   let autoCreateSuppressed = false;
@@ -56,13 +57,6 @@
   }
   function seriesInProgress(s) {
     return Boolean(s && s.series && ['prepared', 'scheduled', 'running'].includes(s.series.state));
-  }
-  function showToast(text, isError) {
-    toast.textContent = text;
-    toast.className = isError ? 'err' : '';
-    toast.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.hidden = true; }, isError ? 8000 : 1500);
   }
 
   // Reprend le texte calculé par common.js ("Appairage : terminé"...) sans toast au chargement.
