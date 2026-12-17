@@ -1,4 +1,5 @@
 #include "../../src/Web/WebCommand.h"
+#include "../../src/Voyant/VoyantController.h"
 #include <WebSocket/Journal.h>
 #include <WebSocket/TextFrame.h>
 
@@ -9,7 +10,7 @@
 using namespace prestatir;
 using namespace prestatir::network;
 
-using CommandJournal = Journal<WebCommand, GroupOperation>;
+using CommandJournal = Journal<WebCommand, VoyantOperation>;
 
 WebCommand command(Action action, MacAddress target, SeriesConfig config) {
     WebCommand value;
@@ -33,7 +34,7 @@ void testJournalRecoveryAndDeduplication() {
     journal.disconnect(slot);
     assert(journal.open("0000000000000001", 1, 200) == slot);
     assert(journal.lookup(slot, 1)->requestId == 10);
-    GroupOperation operation;
+    VoyantOperation operation;
     operation.requestId = 10;
     operation.action = Action::Identify;
     assert(!journal.complete(11, operation));
@@ -83,7 +84,7 @@ void testBoundedJournalAndForgottenPendingBarrier() {
         assert(journal.open(token, 0, 200 + static_cast<uint32_t>(i)) >= 0);
     }
     assert(journal.open("0000000000000099", 0, 300) == -1); // Pending receipts cannot be evicted.
-    GroupOperation operation;
+    VoyantOperation operation;
     operation.requestId = 10;
     assert(journal.complete(operation.requestId, operation));
     assert(journal.open("0000000000000099", 0, 301) == first);

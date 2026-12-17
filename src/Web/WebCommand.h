@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Group/GroupController.h"
+#include "../Voyant/VoyantProtocol.h"
 
 namespace prestatir {
 

@@ -1,34 +1,19 @@
-#include "GroupController.h"
+#include "VoyantController.h"
 #include <Sync/Deadline.h>
 
-#include <string.h>
-
 namespace prestatir {
+
+network::GroupRequest VoyantController::commandPolicy(const VoyantMessage& message) const {
+    using Kind = network::GroupRequest;
+    switch (message.type) {
+        case MessageType::Identify: return Kind::Standalone;
+        case MessageType::SeriesPrepare:
+        case MessageType::SeriesCancel: return Kind::MemberWithoutRenewal;
+        default: return Kind::Member;
+    }
+}
+
 namespace {
-constexpr uint32_t retryMs = 300;
-constexpr uint32_t commandTimeoutMs = 3000;
-constexpr uint32_t stopRetryMs = 1000;
-constexpr ClockIntervals clockIntervals{1000, 150, 450};
-constexpr uint32_t clockSyncMinIntervalMs = 100;
-const MacAddress broadcast{0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
-
-uint32_t operationTimeoutMs(const GroupOperation& operation) {
-    if (operation.scheduled && !operation.rollingBack) {
-        return GroupController::seriesActionTimeoutMs;
-    }
-    if (!operation.rollingBack && operation.action == Action::SeriesPrepare) {
-        return GroupController::seriesPrepareTimeoutMs;
-    }
-    return commandTimeoutMs;
-}
-
-bool confirmationsPending(const GroupOperation& operation) {
-    for (size_t i = 0; i < operation.count; ++i) {
-        if (operation.targets[i].confirmation == Confirmation::Pending) return true;
-    }
-    return false;
-}
-
 MessageType messageType(Action action) {
     switch (action) {
         case Action::Pair: return MessageType::Pair;
@@ -47,29 +32,12 @@ MessageType messageType(Action action) {
 }
 }
 
-void GroupController::begin(const MacAddress& self, uint32_t boot, GroupTransport& transport) {
-    self_ = self;
-    boot_ = boot;
-    transport_ = &transport;
+bool VoyantController::memberPowerReady(const GroupMember& member) const {
+    const auto* peer = roster_.peerFor(member);
+    return peer && batteryReady(peer->battery);
 }
 
-uint32_t GroupController::nextSequence() {
-    if (++sequence_ == 0) {
-        ++sequence_;
-    }
-    return sequence_;
-}
-
-bool GroupController::memberPowerReady(const GroupMember& member) const {
-    for (const auto& peer : roster_.peers) {
-        if (peer.active && peer.mac == member.mac && peer.boot == member.boot) {
-            return batteryReady(peer.battery);
-        }
-    }
-    return false;
-}
-
-void GroupController::setBatteryStatus(const BatteryStatus& status, uint32_t nowMs) {
+void VoyantController::setBatteryStatus(const BatteryStatus& status, uint32_t nowMs) {
     if (status.state != battery_.state) groupAnnouncement_.request();
     if (status.state == BatteryState::Shutdown && battery_.state != BatteryState::Shutdown) {
         abortSeries(seriesSession_.sessionId(), nowMs);
@@ -92,17 +60,7 @@ void GroupController::setBatteryStatus(const BatteryStatus& status, uint32_t now
     battery_ = status;
 }
 
-GroupPeer* GroupController::observe(const MacAddress& mac, uint32_t nowMs) {
-    bool added;
-    return roster_.observe(mac, nowMs, added);
-}
-
-bool GroupController::transmit(const MacAddress& target, GroupMessage message) {
-    message.boot = boot_;
-    return transport_->send(target, message);
-}
-
-void GroupController::resetMembership(uint32_t nowMs) {
+void VoyantController::onGroupLeft(uint32_t nowMs) {
     const uint32_t sessionId = seriesSession_.sessionId();
     if (seriesSession_.state() == SeriesSessionState::Prepared
         || seriesSession_.state() == SeriesSessionState::Scheduled) {
@@ -120,10 +78,6 @@ void GroupController::resetMembership(uint32_t nowMs) {
     } else if (seriesSession_.state() == SeriesSessionState::Finished) {
         seriesSession_.reset(sessionId, nowMs);
     }
-    role_ = Role::Free;
-    owner_ = MacAddress{};
-    leaderBoot_ = 0;
-    group_ = 0;
     output_ = Output::Waiting;
     identifying_ = false;
     groupBrightnessKnown_ = false;
@@ -134,69 +88,23 @@ void GroupController::resetMembership(uint32_t nowMs) {
     for (auto& pending : pendingSeriesStops_) pending = PendingSeriesStop{};
 }
 
-void GroupController::update(uint32_t nowMs) {
-    for (auto& member : roster_.members) {
-        if (member.clockSync.expire(nowMs, clockIntervals)) {
-#ifdef PRESTATIR_TIMING_DIAGNOSTICS
-            ++probes_.timeouts;
-#endif
-        }
-    }
+void VoyantController::update(uint32_t nowMs) {
     if (identifying_ && nowMs - identifyStartedMs_ >= 2000) {
         identifying_ = false;
     }
-    if (role_ == Role::Follower && nowMs - lastLeaderMs_ >= leaseMs
-        && seriesSession_.state() != SeriesSessionState::Scheduled
-        && seriesSession_.state() != SeriesSessionState::Running) {
-        resetMembership(nowMs);
-    }
-    roster_.expire(nowMs, peerExpiryMs);
-    if (groupAnnouncement_.due(nowMs, 1000)) {
-        GroupMessage message;
-        message.type = MessageType::Announcement;
-        message.value = static_cast<uint8_t>(role_);
-        message.group = group_;
-        message.owner = owner_;
-        message.battery = battery_;
-        transmit(broadcast, message);
-    }
+    const bool mayLeave = seriesSession_.state() != SeriesSessionState::Scheduled
+        && seriesSession_.state() != SeriesSessionState::Running;
+    updateEndpoint(nowMs, mayLeave, battery_);
     if (operation_.running) {
-        const bool waiting = operation_.rollingBack || confirmationsPending(operation_);
-        const auto timeout = operationTimeoutMs(operation_);
-        const bool timed = operation_.scheduled && !operation_.rollingBack;
-        if (waiting && operation_.confirmations.expired(nowMs, timeout)) {
-            if (operation_.rollingBack) {
-                for (size_t i = 0; i < operation_.count; ++i) {
-                    auto& target = operation_.targets[i];
-                    if (target.rollbackRequired
-                        && target.rollbackConfirmation == Confirmation::Pending) {
-                        target.rollbackConfirmation = Confirmation::Unconfirmed;
-                        target.rollbackResult = Result::Timeout;
-                    }
-                }
-            } else {
-                for (size_t i = 0; i < operation_.count; ++i) {
-                    auto& target = operation_.targets[i];
-                    if (target.confirmation == Confirmation::Pending) {
-                        target.confirmation = Confirmation::Unconfirmed;
-                        target.result = Result::Timeout;
-                    }
-                }
-            }
-            finishOperation(nowMs);
-        } else if (waiting && operation_.confirmations.takeRetry(nowMs, timeout,
-                   timed ? seriesActionRetryMs : retryMs,
-                   timed ? network::RetryMode::Once : network::RetryMode::UntilTimeout)) {
-            sendOperation();
-        }
+        if (operation_.retryDue(nowMs)) sendOperation();
         if (operation_.running) finishOperation(nowMs);
     }
     seriesSession_.update(nowMs);
     if (!operation_.running) retryPendingSeriesStops(nowMs);
 }
 
-bool GroupController::canForgetPeer(const MacAddress& mac) const {
-    if (mac == broadcast || mac == owner_ || roster_.contains(mac)) return false;
+bool VoyantController::canForgetPeer(const MacAddress& mac) const {
+    if (!GroupEndpoint::canForgetPeer(mac)) return false;
     for (const auto& stop : pendingSeriesStops_) {
         if (stop.used && stop.mac == mac) return false;
     }
@@ -208,18 +116,23 @@ bool GroupController::canForgetPeer(const MacAddress& mac) const {
     return true;
 }
 
-bool GroupController::memberReachable(const GroupMember& member, uint32_t nowMs) const {
-    return roster_.reachable(member, self_, group_, nowMs, peerExpiryMs);
-}
-
-void GroupController::execute(Action action, const MacAddress& target, uint32_t requestId, uint32_t nowMs) {
+void VoyantController::initOperation(Action action, uint32_t requestId) {
     // The application admits one web command until its report is complete.
-    operation_ = GroupOperation{};
+    operation_ = VoyantOperation{};
     operation_.requestId = requestId;
     operation_.action = action;
     operation_.sequence = nextSequence();
-    operation_.group = group_;
-    if (seriesUncertain_ || (!batteryReady(battery_) && action != Action::Unpair
+    operation_.group = group();
+}
+
+void VoyantController::selectGroupTargets(Confirmation localConfirmation) {
+    operation_.count = selectTargets(operation_.targets);
+    operation_.targets[0].confirmation = localConfirmation;
+}
+
+void VoyantController::execute(Action action, const MacAddress& target, uint32_t requestId, uint32_t nowMs) {
+    initOperation(action, requestId);
+    if (!VoyantGroupConfig::enabled || seriesUncertain_ || (!batteryReady(battery_) && action != Action::Unpair
         && action != Action::Dissolve && action != Action::GreenOff)) {
         operation_.result = Result::Unavailable;
         return;
@@ -230,7 +143,7 @@ void GroupController::execute(Action action, const MacAddress& target, uint32_t 
         operation_.result = Result::Invalid;
         return;
     }
-    if (role_ == Role::Follower) {
+    if (role() == Role::Follower) {
         operation_.result = Result::Busy;
         return;
     }
@@ -242,13 +155,7 @@ void GroupController::execute(Action action, const MacAddress& target, uint32_t 
         return;
     }
     if (action == Action::Create) {
-        if (role_ != Role::Free) {
-            operation_.result = Result::Busy;
-            return;
-        }
-        role_ = Role::Leader;
-        owner_ = self_;
-        group_ = operation_.sequence;
+        operation_.result = createGroup(operation_.sequence);
         return;
     }
     if (action == Action::Identify) {
@@ -273,40 +180,14 @@ void GroupController::execute(Action action, const MacAddress& target, uint32_t 
             }
         }
     } else {
-        if (role_ != Role::Leader) {
+        if (role() != Role::Leader) {
             operation_.result = Result::NotMember;
             return;
         }
         if (action == Action::Pair || action == Action::Unpair) {
             GroupMember* member;
-            if (action == Action::Pair) {
-                auto* peer = roster_.findPeer(target);
-                if (!peer || !peer->boot || !peer->compatible || target == self_
-                    || nowMs - peer->lastSeenMs >= peerExpiryMs) {
-                    operation_.result = Result::Unavailable;
-                    return;
-                }
-                member = roster_.reserve(*peer);
-                if (!member) {
-                    operation_.result = Result::Full;
-                    return;
-                }
-                if (member->boot != peer->boot) {
-                    operation_.result = Result::Unavailable;
-                    return;
-                }
-            } else {
-                member = roster_.findMember(target);
-            }
-            if (!member) {
-                operation_.result = Result::NotMember;
-                return;
-            }
-            auto* peer = roster_.findPeer(target);
-            if (action == Action::Unpair && peer && peer->boot && peer->boot != member->boot) {
-                *member = GroupMember{};
-                return;
-            }
+            operation_.result = selectMember(target, action == Action::Pair, nowMs, member);
+            if (!member) return;
             operation_.targets[0].mac = member->mac;
             operation_.targets[0].boot = member->boot;
             operation_.count = 1;
@@ -321,25 +202,13 @@ void GroupController::execute(Action action, const MacAddress& target, uint32_t 
             }
             output_ = action == Action::GreenOn ? Output::Green : Output::Off;
             identifying_ = false;
-            auto& local = operation_.targets[operation_.count++];
-            local.mac = self_;
-            local.boot = boot_;
-            local.confirmation = Confirmation::Confirmed;
-            for (const auto& member : roster_.members) {
-                if (member.used) {
-                    auto& destination = operation_.targets[operation_.count++];
-                    destination.mac = member.mac;
-                    destination.boot = member.boot;
-                }
-            }
+            selectGroupTargets(Confirmation::Confirmed);
         }
     }
-    operation_.running = true;
     startOperation(nowMs);
-    finishOperation(nowMs);
 }
 
-bool GroupController::qualifyMember(const GroupMember& member, uint32_t nowMs, ClockQuality& quality) {
+bool VoyantController::qualifyMember(const GroupMember& member, uint32_t nowMs, ClockQuality& quality) {
     ClockDiagnostics* diagnostics = nullptr;
 #ifdef PRESTATIR_TIMING_DIAGNOSTICS
     ClockDiagnostics sampleStats;
@@ -350,8 +219,7 @@ bool GroupController::qualifyMember(const GroupMember& member, uint32_t nowMs, C
     if (!member.paired) reason = "unpaired";
     else if (!memberReachable(member, nowMs)) reason = "unreachable";
     else if (operation_.action != Action::SeriesStop && !memberPowerReady(member)) reason = "power";
-    else if (!member.clockSync.estimator().quality(nowMs, clockReadinessMaxAgeMs,
-             clockReadinessMaxRoundTripMs, clockReadinessMaxUncertaintyMs, quality, diagnostics)) {
+    else if (!clockQuality(member, nowMs, quality, diagnostics)) {
         reason = diagnostics && diagnostics->usable >= ClockSyncEstimator::minimumSamples
             ? "uncertainty" : "samples";
     }
@@ -364,13 +232,9 @@ bool GroupController::qualifyMember(const GroupMember& member, uint32_t nowMs, C
     return false;
 }
 
-void GroupController::prepareSeries(uint32_t sessionId, const SeriesConfig& config,
+void VoyantController::prepareSeries(uint32_t sessionId, const SeriesConfig& config,
                                     uint32_t requestId, uint32_t nowMs) {
-    operation_ = GroupOperation{};
-    operation_.requestId = requestId;
-    operation_.action = Action::SeriesPrepare;
-    operation_.sequence = nextSequence();
-    operation_.group = group_;
+    initOperation(Action::SeriesPrepare, requestId);
     operation_.sessionId = sessionId;
     operation_.seriesConfig = config;
 
@@ -378,8 +242,8 @@ void GroupController::prepareSeries(uint32_t sessionId, const SeriesConfig& conf
         operation_.result = Result::Unavailable;
         return;
     }
-    if (role_ != Role::Leader || sessionId == 0) {
-        operation_.result = role_ == Role::Leader ? Result::Invalid : Result::NotMember;
+    if (role() != Role::Leader || sessionId == 0) {
+        operation_.result = role() == Role::Leader ? Result::Invalid : Result::NotMember;
         return;
     }
     for (const auto& member : roster_.members) {
@@ -403,35 +267,19 @@ void GroupController::prepareSeries(uint32_t sessionId, const SeriesConfig& conf
     output_ = Output::Waiting;
     identifying_ = false;
 
-    auto& local = operation_.targets[operation_.count++];
-    local.mac = self_;
-    local.boot = boot_;
-    local.confirmation = Confirmation::Confirmed;
-    for (const auto& member : roster_.members) {
-        if (member.used) {
-            auto& target = operation_.targets[operation_.count++];
-            target.mac = member.mac;
-            target.boot = member.boot;
-        }
-    }
-    operation_.running = true;
+    selectGroupTargets(Confirmation::Confirmed);
     startOperation(nowMs);
-    finishOperation(nowMs);
 }
 
-void GroupController::startSeries(uint32_t requestId, uint32_t nowMs) {
-    operation_ = GroupOperation{};
-    operation_.requestId = requestId;
-    operation_.action = Action::SeriesStart;
-    operation_.sequence = nextSequence();
-    operation_.group = group_;
+void VoyantController::startSeries(uint32_t requestId, uint32_t nowMs) {
+    initOperation(Action::SeriesStart, requestId);
     operation_.sessionId = seriesSession_.sessionId();
 
     if (seriesUncertain_ || !batteryReady(battery_)) {
         operation_.result = Result::Unavailable;
         return;
     }
-    if (role_ != Role::Leader) {
+    if (role() != Role::Leader) {
         operation_.result = Result::NotMember;
         return;
     }
@@ -444,15 +292,15 @@ void GroupController::startSeries(uint32_t requestId, uint32_t nowMs) {
     scheduleSeriesAction(nowMs);
 }
 
-bool GroupController::scheduleSeriesAction(uint32_t nowMs) {
+bool VoyantController::scheduleSeriesAction(uint32_t nowMs) {
     if (operation_.action != Action::SeriesStop && !batteryReady(battery_)) {
         operation_.result = Result::Unavailable;
         return false;
     }
     const Deadline deadline{nowMs + seriesStartLeadMs};
     operation_.startAtMs = deadline.atMs;
-    ClockQuality qualities[maxMembers - 1]{};
-    for (size_t i = 0; i < maxMembers - 1; ++i) {
+    ClockQuality qualities[remoteCount]{};
+    for (size_t i = 0; i < remoteCount; ++i) {
         const auto& member = roster_.members[i];
         if (member.used && !qualifyMember(member, nowMs, qualities[i])) {
             operation_.result = Result::Unavailable;
@@ -474,40 +322,22 @@ bool GroupController::scheduleSeriesAction(uint32_t nowMs) {
     uncertainSessionId_ = operation_.sessionId;
     output_ = Output::Waiting;
     identifying_ = false;
-    auto& local = operation_.targets[operation_.count++];
-    local.mac = self_;
-    local.boot = boot_;
-    local.startAtMs = operation_.startAtMs;
-    local.confirmation = Confirmation::Confirmed;
-    for (size_t i = 0; i < maxMembers - 1; ++i) {
-        const auto& member = roster_.members[i];
-        if (member.used) {
-            auto& target = operation_.targets[operation_.count++];
-            target.mac = member.mac;
-            target.boot = member.boot;
-            target.startAtMs = deadline.forPeer(qualities[i]).atMs;
-        }
-    }
-    operation_.running = true;
+    operation_.count = selectScheduledTargets(operation_.targets, deadline, qualities);
+    operation_.targets[0].confirmation = Confirmation::Confirmed;
     startOperation(nowMs);
-    finishOperation(nowMs);
     return true;
 }
 
-void GroupController::cancelSeries(uint32_t sessionId, uint32_t requestId, uint32_t nowMs) {
-    operation_ = GroupOperation{};
-    operation_.requestId = requestId;
-    operation_.action = Action::SeriesCancel;
-    operation_.sequence = nextSequence();
-    operation_.group = group_;
+void VoyantController::cancelSeries(uint32_t sessionId, uint32_t requestId, uint32_t nowMs) {
+    initOperation(Action::SeriesCancel, requestId);
     operation_.sessionId = sessionId;
 
     if (seriesUncertain_) {
         operation_.result = Result::Unavailable;
         return;
     }
-    if (role_ != Role::Leader || sessionId == 0) {
-        operation_.result = role_ == Role::Leader ? Result::Invalid : Result::NotMember;
+    if (role() != Role::Leader || sessionId == 0) {
+        operation_.result = role() == Role::Leader ? Result::Invalid : Result::NotMember;
         return;
     }
     if (!seriesSession_.cancel(sessionId, nowMs)) {
@@ -517,35 +347,19 @@ void GroupController::cancelSeries(uint32_t sessionId, uint32_t requestId, uint3
     seriesPreparedConfirmed_ = false;
     uncertainSessionId_ = 0;
 
-    auto& local = operation_.targets[operation_.count++];
-    local.mac = self_;
-    local.boot = boot_;
-    local.confirmation = Confirmation::Confirmed;
-    for (const auto& member : roster_.members) {
-        if (member.used) {
-            auto& target = operation_.targets[operation_.count++];
-            target.mac = member.mac;
-            target.boot = member.boot;
-        }
-    }
-    operation_.running = true;
+    selectGroupTargets(Confirmation::Confirmed);
     startOperation(nowMs);
-    finishOperation(nowMs);
 }
 
-void GroupController::skipSeriesReload(uint32_t requestId, uint32_t nowMs) {
-    operation_ = GroupOperation{};
-    operation_.requestId = requestId;
-    operation_.action = Action::SeriesSkipReload;
-    operation_.sequence = nextSequence();
-    operation_.group = group_;
+void VoyantController::skipSeriesReload(uint32_t requestId, uint32_t nowMs) {
+    initOperation(Action::SeriesSkipReload, requestId);
     operation_.sessionId = seriesSession_.sessionId();
 
     if (seriesUncertain_) {
         operation_.result = Result::Unavailable;
         return;
     }
-    if (role_ != Role::Leader) {
+    if (role() != Role::Leader) {
         operation_.result = Result::NotMember;
         return;
     }
@@ -557,16 +371,12 @@ void GroupController::skipSeriesReload(uint32_t requestId, uint32_t nowMs) {
     scheduleSeriesAction(nowMs);
 }
 
-void GroupController::stopSeries(uint32_t requestId, uint32_t nowMs) {
-    operation_ = GroupOperation{};
-    operation_.requestId = requestId;
-    operation_.action = Action::SeriesStop;
-    operation_.sequence = nextSequence();
-    operation_.group = group_;
+void VoyantController::stopSeries(uint32_t requestId, uint32_t nowMs) {
+    initOperation(Action::SeriesStop, requestId);
     operation_.sessionId = seriesSession_.sessionId();
     if (operation_.sessionId == 0) operation_.sessionId = uncertainSessionId_;
 
-    if (role_ != Role::Leader) {
+    if (role() != Role::Leader) {
         operation_.result = Result::NotMember;
         return;
     }
@@ -579,16 +389,7 @@ void GroupController::stopSeries(uint32_t requestId, uint32_t nowMs) {
         if (scheduleSeriesAction(nowMs)) return;
         // A Stop must still reach available targets if clock qualification fails.
         operation_.scheduled = true;
-        operation_.count = 0;
-        auto& local = operation_.targets[operation_.count++];
-        local.mac = self_;
-        local.boot = boot_;
-        for (const auto& member : roster_.members) {
-            if (!member.used) continue;
-            auto& target = operation_.targets[operation_.count++];
-            target.mac = member.mac;
-            target.boot = member.boot;
-        }
+        selectGroupTargets(Confirmation::Pending);
         startSeriesRollback(nowMs);
         return;
     }
@@ -612,36 +413,12 @@ void GroupController::stopSeries(uint32_t requestId, uint32_t nowMs) {
     seriesPreparedConfirmed_ = false;
     output_ = Output::Waiting;
     identifying_ = false;
-    auto& local = operation_.targets[operation_.count++];
-    local.mac = self_;
-    local.boot = boot_;
-    local.confirmation = Confirmation::Confirmed;
-    for (const auto& member : roster_.members) {
-        if (member.used) {
-            auto& target = operation_.targets[operation_.count++];
-            target.mac = member.mac;
-            target.boot = member.boot;
-        }
-    }
-    operation_.running = true;
+    selectGroupTargets(Confirmation::Confirmed);
     startOperation(nowMs);
-    finishOperation(nowMs);
 }
 
-const GroupPeer* GroupController::recoveryPeer(const GroupMember& member, uint32_t nowMs) const {
-    for (const auto& peer : roster_.peers) {
-        if (!peer.active || peer.mac != member.mac || !peer.boot || !peer.compatible
-            || nowMs - peer.lastSeenMs >= peerExpiryMs) continue;
-        if ((peer.role == Role::Free && peer.group == 0 && peer.owner == MacAddress{})
-            || (peer.role == Role::Follower && peer.group == group_ && peer.owner == self_)) {
-            return &peer;
-        }
-    }
-    return nullptr;
-}
-
-bool GroupController::seriesRecoveryAvailable(uint32_t nowMs) const {
-    if (role_ != Role::Leader || operation_.running
+bool VoyantController::seriesRecoveryAvailable(uint32_t nowMs) const {
+    if (role() != Role::Leader || operation_.running
         || (seriesSession_.sessionId() == 0 && uncertainSessionId_ == 0)) return false;
     bool needed = seriesUncertain_;
     for (const auto& member : roster_.members) {
@@ -653,13 +430,9 @@ bool GroupController::seriesRecoveryAvailable(uint32_t nowMs) const {
     return needed;
 }
 
-void GroupController::recoverSeries(uint32_t requestId, uint32_t nowMs) {
+void VoyantController::recoverSeries(uint32_t requestId, uint32_t nowMs) {
     const bool available = seriesRecoveryAvailable(nowMs);
-    operation_ = GroupOperation{};
-    operation_.requestId = requestId;
-    operation_.action = Action::SeriesRecover;
-    operation_.sequence = nextSequence();
-    operation_.group = group_;
+    initOperation(Action::SeriesRecover, requestId);
     operation_.sessionId = seriesSession_.sessionId() ? seriesSession_.sessionId() : uncertainSessionId_;
     if (!available) {
         operation_.result = Result::Unavailable;
@@ -695,95 +468,30 @@ void GroupController::recoverSeries(uint32_t requestId, uint32_t nowMs) {
         }
         member.clockSync = ClockExchange{};
     }
-    operation_.running = true;
     startOperation(nowMs);
+}
+
+bool VoyantController::synchronizeClocks(uint32_t nowMs, ClockPoll poll) {
+    return !seriesUncertain_ && sendClockProbes(nowMs, poll, operation_.blocksClock());
+}
+
+void VoyantController::startOperation(uint32_t nowMs) {
+    sendRound(nowMs);
     finishOperation(nowMs);
 }
 
-bool GroupController::synchronizeClocks(uint32_t nowMs, ClockPoll poll) {
-    if (role_ != Role::Leader || seriesUncertain_
-        || (clockSyncStarted_ && nowMs - lastClockSyncMs_ < clockSyncMinIntervalMs)) {
-        return false;
-    }
-    // A newer clock sequence must not invalidate an action still awaiting retry.
-    bool blocked = operation_.running && (!operation_.scheduled || operation_.rollingBack);
-    for (size_t i = 0; operation_.running && !blocked && i < operation_.count; ++i) {
-        blocked = operation_.targets[i].confirmation != Confirmation::Confirmed;
-    }
-    size_t attempted = 0;
-    bool allSent = true;
-    for (auto& member : roster_.members) {
-        if (!member.used) {
-            continue;
-        }
-        if (!member.paired || !memberReachable(member, nowMs)) {
-            allSent = false;
-            continue;
-        }
-        if (member.clockSync.pending()) {
-            allSent = false;
-            continue;
-        }
-        // Only actual attempts consume a slot; recheck a blocked probe after the command ACK.
-        if (!member.clockSync.due(nowMs, poll, clockIntervals)) continue;
-        if (blocked) {
-#ifdef PRESTATIR_TIMING_DIAGNOSTICS
-            ++probes_.blocked;
-#endif
-            return false;
-        }
-
-        GroupMessage request;
-        request.type = MessageType::ClockSyncRequest;
-        request.targetBoot = member.boot;
-        request.group = group_;
-        request.sequence = nextSequence();
-        request.owner = self_;
-        request.clockT1Ms = nowMs;
-        if (!member.clockSync.begin(request.sequence, nowMs)) return false;
-        ++attempted;
-        if (!transmit(member.mac, request)) {
-#ifdef PRESTATIR_TIMING_DIAGNOSTICS
-            ++probes_.sendFailures;
-#endif
-            member.clockSync.sendFailed();
-            allSent = false;
-        }
-    }
-    if (attempted > 0) {
-        lastClockSyncMs_ = nowMs;
-        clockSyncStarted_ = true;
-    }
-    return attempted > 0 && allSent;
-}
-
-bool GroupController::clockQuality(const MacAddress& mac, uint32_t nowMs,
-                                  uint32_t maxAgeMs, uint32_t maxRoundTripMs,
-                                  uint32_t maxUncertaintyMs, ClockQuality& result) const {
-    for (const auto& member : roster_.members) {
-        if (member.used && member.mac == mac && member.paired
-            && memberReachable(member, nowMs)) {
-            return member.clockSync.estimator().quality(nowMs, maxAgeMs, maxRoundTripMs,
-                                                        maxUncertaintyMs, result);
-        }
-    }
-    return false;
-}
-
-void GroupController::startOperation(uint32_t nowMs) {
-    operation_.confirmations.start(nowMs);
+void VoyantController::sendRound(uint32_t nowMs) {
+    using Phase = network::GroupPhase;
+    operation_.startRound(nowMs, operation_.scheduled ? Phase::Scheduled
+        : operation_.action == Action::SeriesPrepare ? Phase::Prepare : Phase::Command);
     sendOperation();
 }
 
-void GroupController::sendOperation() {
+void VoyantController::sendOperation() {
     for (size_t i = 0; i < operation_.count; ++i) {
         const auto& target = operation_.targets[i];
-        if (operation_.rollingBack
-            ? !target.rollbackRequired || target.rollbackConfirmation != Confirmation::Pending
-            : target.confirmation != Confirmation::Pending) {
-            continue;
-        }
-        GroupMessage message;
+        if (!target.pending(operation_.rollingBack)) continue;
+        VoyantMessage message;
         message.type = operation_.rollingBack
             ? operation_.scheduled ? MessageType::SeriesAbort : MessageType::SeriesCancel
             : operation_.action == Action::SeriesStop && !operation_.scheduled
@@ -792,10 +500,6 @@ void GroupController::sendOperation() {
             message.type = operation_.recoveryPairing && target.recoveryPairRequired
                 ? MessageType::Pair : MessageType::SeriesAbort;
         }
-        message.targetBoot = target.boot;
-        message.group = operation_.group;
-        message.sequence = operation_.sequence;
-        message.owner = self_;
         if (operation_.action == Action::SeriesPrepare || operation_.action == Action::SeriesCancel
             || operation_.action == Action::SeriesStart
             || operation_.action == Action::SeriesSkipReload
@@ -813,49 +517,28 @@ void GroupController::sendOperation() {
             message.redPercent = ownRedPercent_;
             message.greenPercent = ownGreenPercent_;
         }
-        transmit(target.mac, message);
+        sendRequest(target.mac, target.boot, operation_.group, operation_.sequence, message);
     }
 }
 
-void GroupController::applyAck(size_t index, Result result) {
-    auto& target = operation_.targets[index];
-    if (operation_.rollingBack) {
-        target.rollbackResult = result;
-        target.rollbackConfirmation = result == Result::Ok
-            ? Confirmation::Confirmed : Confirmation::Rejected;
-        return;
-    }
-    target.result = result;
-    target.confirmation = result == Result::Ok ? Confirmation::Confirmed : Confirmation::Rejected;
-    auto* member = roster_.findMember(target.mac);
-    if ((operation_.action == Action::Pair || (operation_.action == Action::SeriesRecover
-        && operation_.recoveryPairing && target.recoveryPairRequired)) && member) {
-        if (result == Result::Ok) {
-            member->paired = true;
-        } else if (!member->paired && operation_.action == Action::Pair) {
-            *member = GroupMember{};
-        }
-    }
-    if ((operation_.action == Action::Unpair || operation_.action == Action::Dissolve) && member
-        && (result == Result::Ok || result == Result::NotMember)) {
-        *member = GroupMember{};
+void VoyantController::applyMembershipAck(const CommandTarget& target) {
+    const bool recovery = operation_.action == Action::SeriesRecover
+        && operation_.recoveryPairing && target.recoveryPairRequired;
+    if (operation_.action == Action::Pair || recovery) {
+        membershipAck(target.mac, target.boot, true, target.result, recovery);
+    } else if (operation_.action == Action::Unpair || operation_.action == Action::Dissolve) {
+        membershipAck(target.mac, target.boot, false, target.result);
     }
 }
 
-void GroupController::finishOperation(uint32_t nowMs) {
+void VoyantController::finishOperation(uint32_t nowMs) {
     if (operation_.action == Action::SeriesRecover) {
         finishSeriesRecovery(nowMs);
         return;
     }
     if (operation_.rollingBack) {
-        bool complete = true;
-        for (size_t i = 0; i < operation_.count; ++i) {
-            const auto& target = operation_.targets[i];
-            if (target.rollbackRequired) {
-                if (target.rollbackConfirmation == Confirmation::Pending) return;
-                if (target.rollbackConfirmation != Confirmation::Confirmed) complete = false;
-            }
-        }
+        if (operation_.pending()) return;
+        const bool complete = operation_.confirmed(true);
         operation_.running = false;
         operation_.rollingBack = false;
         operation_.rollbackComplete = complete;
@@ -897,9 +580,7 @@ void GroupController::finishOperation(uint32_t nowMs) {
             }
         }
     }
-    for (size_t i = 0; i < operation_.count; ++i) {
-        if (operation_.targets[i].confirmation == Confirmation::Pending) return;
-    }
+    if (operation_.pending()) return;
     if (operation_.scheduled && !Deadline{operation_.startAtMs}.reached(nowMs)) return;
     if (operation_.action == Action::SeriesSkipReload) {
         operation_.running = false;
@@ -963,20 +644,13 @@ void GroupController::finishOperation(uint32_t nowMs) {
             operation_.result = operation_.targets[i].result;
         }
     }
-    if (operation_.action == Action::Dissolve) {
-        for (const auto& member : roster_.members) {
-            if (member.used) {
-                return;
-            }
-        }
-        resetMembership(nowMs);
+    if (operation_.action == Action::Dissolve && leaveGroup()) {
+        onGroupLeft(nowMs);
     }
 }
 
-void GroupController::finishSeriesRecovery(uint32_t nowMs) {
-    for (size_t i = 0; i < operation_.count; ++i) {
-        if (operation_.targets[i].confirmation == Confirmation::Pending) return;
-    }
+void VoyantController::finishSeriesRecovery(uint32_t nowMs) {
+    if (operation_.pending()) return;
     for (size_t i = 0; i < operation_.count; ++i) {
         const auto& target = operation_.targets[i];
         if (target.confirmation != Confirmation::Confirmed) {
@@ -1000,7 +674,7 @@ void GroupController::finishSeriesRecovery(uint32_t nowMs) {
         for (size_t i = 1; i < operation_.count; ++i) {
             operation_.targets[i].confirmation = Confirmation::Pending;
         }
-        startOperation(nowMs);
+        sendRound(nowMs);
         return;
     }
     operation_.running = false;
@@ -1009,7 +683,7 @@ void GroupController::finishSeriesRecovery(uint32_t nowMs) {
     uncertainSessionId_ = 0;
 }
 
-void GroupController::startSeriesRollback(uint32_t nowMs) {
+void VoyantController::startSeriesRollback(uint32_t nowMs) {
     seriesPreparedConfirmed_ = false;
     uncertainSessionId_ = operation_.sessionId;
     operation_.rollbackAttempted = true;
@@ -1037,12 +711,10 @@ void GroupController::startSeriesRollback(uint32_t nowMs) {
             target.rollbackConfirmation = Confirmation::Confirmed;
         }
     }
-    operation_.running = true;
     startOperation(nowMs);
-    finishOperation(nowMs);
 }
 
-bool GroupController::abortSeries(uint32_t sessionId, uint32_t nowMs) {
+bool VoyantController::abortSeries(uint32_t sessionId, uint32_t nowMs) {
     if (seriesSession_.state() == SeriesSessionState::Idle) return true;
     if (seriesSession_.sessionId() != sessionId) return false;
     // Une série terminée n'est pas ramenée à l'attente par une récupération : elle reste en rouge.
@@ -1056,7 +728,7 @@ bool GroupController::abortSeries(uint32_t sessionId, uint32_t nowMs) {
     return stopped;
 }
 
-void GroupController::clearPendingSeriesStops(uint32_t sessionId) {
+void VoyantController::clearPendingSeriesStops(uint32_t sessionId) {
     for (auto& pending : pendingSeriesStops_) {
         if (pending.used && (sessionId == 0 || pending.sessionId == sessionId)) {
             pending = PendingSeriesStop{};
@@ -1064,28 +736,24 @@ void GroupController::clearPendingSeriesStops(uint32_t sessionId) {
     }
 }
 
-void GroupController::retryPendingSeriesStops(uint32_t nowMs) {
+void VoyantController::retryPendingSeriesStops(uint32_t nowMs) {
     if (!seriesStopUncertain_) return;
     for (auto& pending : pendingSeriesStops_) {
-        if (!pending.used || nowMs - pending.lastSendMs < stopRetryMs) continue;
+        if (!pending.used || nowMs - pending.lastSendMs < Timing::recoveryRetryMs) continue;
         const auto* member = roster_.findMember(pending.mac);
         if (!member || !member->paired || member->boot != pending.boot
             || !memberReachable(*member, nowMs)) continue;
 
-        GroupMessage message;
+        VoyantMessage message;
         message.type = MessageType::SeriesAbort;
-        message.targetBoot = pending.boot;
-        message.group = pending.group;
-        message.sequence = pending.sequence;
-        message.owner = self_;
         message.sessionId = pending.sessionId;
-        transmit(pending.mac, message);
+        sendRequest(pending.mac, pending.boot, pending.group, pending.sequence, message);
         pending.lastSendMs = nowMs;
     }
 }
 
-void GroupController::resolvePendingSeriesStop(const MacAddress& source,
-                                              const GroupMessage& message, Result result) {
+void VoyantController::resolvePendingSeriesStop(const MacAddress& source,
+                                              const VoyantMessage& message, Result result) {
     for (auto& pending : pendingSeriesStops_) {
         if (!pending.used || pending.mac != source || pending.boot != message.boot
             || pending.group != message.group || pending.sequence != message.sequence) continue;
@@ -1096,26 +764,10 @@ void GroupController::resolvePendingSeriesStop(const MacAddress& source,
         if ((!rollback && operation_.action != Action::SeriesStop) || operation_.sequence != message.sequence
             || operation_.sessionId != sessionId) return;
 
-        for (size_t i = 0; i < operation_.count; ++i) {
-            auto& target = operation_.targets[i];
-            if (target.mac != source || target.boot != message.boot) continue;
-            if (rollback) {
-                target.rollbackResult = result;
-                target.rollbackConfirmation = result == Result::Ok
-                    ? Confirmation::Confirmed : Confirmation::Rejected;
-            } else {
-                target.result = result;
-                target.confirmation = result == Result::Ok
-                    ? Confirmation::Confirmed : Confirmation::Rejected;
-            }
-            break;
-        }
-
-        if (result != Result::Ok) return;
-        for (size_t i = 0; i < operation_.count; ++i) {
-            if ((rollback ? operation_.targets[i].rollbackConfirmation
-                          : operation_.targets[i].confirmation) != Confirmation::Confirmed) return;
-        }
+        auto* target = operation_.findTarget(source, message.boot);
+        if (!target) return;
+        target->settle(rollback, result);
+        if (result != Result::Ok || !operation_.confirmed(rollback)) return;
         if (rollback) operation_.rollbackComplete = true;
         else operation_.result = Result::Ok;
         seriesStopUncertain_ = false;
@@ -1125,66 +777,30 @@ void GroupController::resolvePendingSeriesStop(const MacAddress& source,
     }
 }
 
-Result GroupController::applyRequest(const MacAddress& source, const GroupMessage& message, uint32_t nowMs) {
-    const bool ownLeader = role_ == Role::Follower && owner_ == source
-        && leaderBoot_ == message.boot && group_ == message.group;
-    if (message.protocolVersion != groupProtocolVersion) {
-        return Result::Unavailable;
-    }
+Result VoyantController::applyRequest(const VoyantMessage& message, uint32_t nowMs, bool ownLeader) {
     if (!batteryReady(battery_) && message.type != MessageType::SeriesCancel
         && message.type != MessageType::SeriesStop && message.type != MessageType::SeriesAbort
         && message.type != MessageType::Release && message.type != MessageType::GreenOff) {
         return Result::Unavailable;
     }
-    if (ownLeader && seriesSession_.state() == SeriesSessionState::Finished
-        && message.type != MessageType::SeriesPrepare
+    if (message.type != MessageType::SeriesPrepare
         && message.type != MessageType::SeriesStart
         && message.type != MessageType::SeriesCancel
         && message.type != MessageType::SeriesSkipReload
         && message.type != MessageType::SeriesStop
         && message.type != MessageType::SeriesAbort
-        && message.type != MessageType::ClockSyncRequest) {
-        seriesSession_.reset(seriesSession_.sessionId(), nowMs);
+        && message.type != MessageType::ClockRequest) {
+        if (ownLeader && seriesSession_.state() == SeriesSessionState::Finished)
+            seriesSession_.reset(seriesSession_.sessionId(), nowMs);
+        if (seriesSession_.state() != SeriesSessionState::Idle) return Result::Busy;
     }
-    if (seriesSession_.state() != SeriesSessionState::Idle
-        && message.type != MessageType::SeriesPrepare
-        && message.type != MessageType::SeriesStart
-        && message.type != MessageType::SeriesCancel
-        && message.type != MessageType::SeriesSkipReload
-        && message.type != MessageType::SeriesStop
-        && message.type != MessageType::SeriesAbort
-        && message.type != MessageType::ClockSyncRequest) {
-        return Result::Busy;
-    }
-    if (message.type == MessageType::Pair) {
-        if (message.group == 0) {
-            return Result::Invalid;
-        }
-        if (role_ != Role::Free && !ownLeader) {
-            return Result::Busy;
-        }
-        role_ = Role::Follower;
-        owner_ = source;
-        leaderBoot_ = message.boot;
-        group_ = message.group;
-        lastLeaderMs_ = nowMs;
-        return Result::Ok;
-    }
+    if (message.type == MessageType::Pair || message.type == MessageType::ClockRequest) return Result::Ok;
     if (message.type == MessageType::Identify) {
-        if (!ownLeader && (role_ != Role::Free || message.group != 0)) {
-            return Result::Busy;
-        }
         identifying_ = true;
         identifyStartedMs_ = nowMs;
-        if (ownLeader) {
-            lastLeaderMs_ = nowMs;
-        }
         return Result::Ok;
     }
     if (message.type == MessageType::SeriesPrepare) {
-        if (!ownLeader) {
-            return Result::NotMember;
-        }
         SeriesEngine validator;
         if (!validator.configure(message.seriesConfig)) {
             return Result::Invalid;
@@ -1200,15 +816,9 @@ Result GroupController::applyRequest(const MacAddress& source, const GroupMessag
         return Result::Ok;
     }
     if (message.type == MessageType::SeriesCancel) {
-        if (!ownLeader) {
-            return Result::NotMember;
-        }
         return seriesSession_.cancel(message.sessionId, nowMs) ? Result::Ok : Result::Busy;
     }
     if (message.type == MessageType::SeriesStart) {
-        if (!ownLeader) {
-            return Result::NotMember;
-        }
         if (!Deadline{message.startAtMs}.hasLead(nowMs, seriesStartMinLeadMs)) {
             return Result::Invalid;
         }
@@ -1217,49 +827,26 @@ Result GroupController::applyRequest(const MacAddress& source, const GroupMessag
         }
         output_ = Output::Waiting;
         identifying_ = false;
-        lastLeaderMs_ = nowMs;
         return Result::Ok;
     }
     if (message.type == MessageType::SeriesSkipReload) {
-        if (!ownLeader) {
-            return Result::NotMember;
-        }
         if (!Deadline{message.startAtMs}.hasLead(nowMs, seriesStartMinLeadMs)) return Result::Invalid;
         if (!seriesSession_.scheduleSkipReload(message.sessionId, nowMs, message.startAtMs)) {
             return Result::Busy;
         }
-        lastLeaderMs_ = nowMs;
         return Result::Ok;
     }
     if (message.type == MessageType::SeriesStop) {
-        if (!ownLeader) {
-            return Result::NotMember;
-        }
         if (!Deadline{message.startAtMs}.hasLead(nowMs, seriesStartMinLeadMs)) return Result::Invalid;
         if (!seriesSession_.scheduleStop(message.sessionId, nowMs, message.startAtMs)) return Result::Busy;
-        lastLeaderMs_ = nowMs;
         return Result::Ok;
     }
     if (message.type == MessageType::SeriesAbort) {
-        if (!ownLeader) return Result::NotMember;
         if (!abortSeries(message.sessionId, nowMs)) return Result::Busy;
-        lastLeaderMs_ = nowMs;
         return Result::Ok;
     }
-    if (message.type == MessageType::ClockSyncRequest) {
-        if (!ownLeader) {
-            return Result::NotMember;
-        }
-        lastLeaderMs_ = nowMs;
-        return Result::Ok;
-    }
-    if (!ownLeader) {
-        return Result::NotMember;
-    }
-    lastLeaderMs_ = nowMs;
-    if (message.type == MessageType::Release) {
-        resetMembership(nowMs);
-    } else if (message.type == MessageType::GreenOn || message.type == MessageType::GreenOff) {
+    if (message.type == MessageType::Release) return Result::Ok;
+    if (message.type == MessageType::GreenOn || message.type == MessageType::GreenOff) {
         output_ = message.type == MessageType::GreenOn ? Output::Green : Output::Off;
         identifying_ = false;
     } else {
@@ -1268,120 +855,19 @@ Result GroupController::applyRequest(const MacAddress& source, const GroupMessag
     return Result::Ok;
 }
 
-void GroupController::receive(const MacAddress& source, const GroupMessage& message,
-                              uint32_t nowMs, uint32_t radioReceivedMs) {
-    if (source == self_) {
-        return;
+void VoyantController::onAcknowledgement(const MacAddress& source, const VoyantMessage& message,
+                                         uint32_t nowMs) {
+    if (operation_.overdue(nowMs)) update(nowMs);
+    const auto result = static_cast<Result>(message.value);
+    if (const auto* target = operation_.acknowledge(source, message.boot, message.group, message.sequence, result)) {
+        if (!operation_.rollingBack) applyMembershipAck(*target);
+        finishOperation(nowMs);
+    } else {
+        resolvePendingSeriesStop(source, message, result);
     }
-    if (message.type == MessageType::Announcement) {
-        auto* peer = observe(source, nowMs);
-        if (peer) {
-            peer->boot = message.boot;
-            peer->protocolVersion = message.protocolVersion;
-            peer->compatible = message.protocolVersion == groupProtocolVersion;
-            peer->role = static_cast<Role>(message.value);
-            peer->group = message.group;
-            peer->owner = message.owner;
-            peer->battery = message.battery;
-        }
-        if (role_ == Role::Follower && source == owner_ && message.boot == leaderBoot_
-            && message.group == group_ && message.value == static_cast<uint8_t>(Role::Leader)) {
-            if (message.protocolVersion == groupProtocolVersion) {
-                lastLeaderMs_ = nowMs;
-            } else {
-                resetMembership(nowMs);
-            }
-        }
-        return;
-    }
-    if (message.protocolVersion != groupProtocolVersion) {
-        return;
-    }
-    if (message.targetBoot != boot_) {
-        return;
-    }
-    if (message.type == MessageType::ClockSyncReply) {
-        if (role_ != Role::Leader || message.group != group_) {
-            return;
-        }
-        auto* member = roster_.findMember(source);
-        if (!member || !member->paired || member->boot != message.boot) return;
-        member->clockSync.finish(message.sequence,
-            {message.clockT1Ms, message.clockT2Ms, message.clockT3Ms},
-            message.value == static_cast<uint8_t>(Result::Ok), radioReceivedMs, nowMs, clockIntervals);
-        return;
-    }
-    if (message.type == MessageType::Ack) {
-        if (operation_.running && (operation_.rollingBack || confirmationsPending(operation_))
-            && operation_.confirmations.expired(nowMs, operationTimeoutMs(operation_))) {
-            update(nowMs);
-        }
-        if (operation_.running && message.sequence == operation_.sequence
-            && message.group == operation_.group) {
-            for (size_t i = 0; i < operation_.count; ++i) {
-                const auto& target = operation_.targets[i];
-                const Confirmation confirmation = operation_.rollingBack
-                    ? target.rollbackConfirmation : target.confirmation;
-                if (target.mac == source && target.boot == message.boot
-                    && confirmation == Confirmation::Pending) {
-                    applyAck(i, static_cast<Result>(message.value));
-                    finishOperation(nowMs);
-                    return;
-                }
-            }
-        }
-        resolvePendingSeriesStop(source, message, static_cast<Result>(message.value));
-        return;
-    }
-    if (message.sequence == 0 || message.owner != source) {
-        return;
-    }
-    auto* receipt = receipts_.acquire(source, nowMs, leaseMs, [&](const MacAddress& candidate) {
-        // Only displace an old sequence barrier for a recently observed sender.
-        const auto* peer = roster_.findPeer(source);
-        const bool observed = peer && peer->compatible && peer->boot == message.boot
-            && nowMs - peer->lastSeenMs < peerExpiryMs
-            && (message.type != MessageType::Pair
-                || (peer->role == Role::Leader && peer->group == message.group && peer->owner == source));
-        return observed && canForgetPeer(candidate);
-    });
-    Result result = Result::Full;
-    if (receipt) {
-        const auto state = receipt->classify(message.boot, message.sequence);
-        if (state == network::SequenceState::Replay) {
-            result = receipt->result;
-            if (result == Result::Ok && message.type != MessageType::Release
-                && !(role_ == Role::Follower && owner_ == source
-                    && leaderBoot_ == message.boot && group_ == message.group)
-                && !(message.type == MessageType::Identify && role_ == Role::Free && message.group == 0)) {
-                result = Result::NotMember;
-            }
-        } else if (state == network::SequenceState::Stale) {
-            result = Result::Stale;
-        } else {
-            result = applyRequest(source, message, nowMs);
-            // A refused request from a rebooted master must not erase the old sequence barrier.
-            if (receipt->sequence == 0 || receipt->boot == message.boot || result == Result::Ok) {
-                receipt->record(message.boot, message.sequence, result);
-            }
-        }
-    }
-    GroupMessage ack;
-    ack.type = message.type == MessageType::ClockSyncRequest
-        ? MessageType::ClockSyncReply : MessageType::Ack;
-    ack.value = static_cast<uint8_t>(result);
-    ack.targetBoot = message.boot;
-    ack.group = message.group;
-    ack.sequence = message.sequence;
-    if (message.type == MessageType::ClockSyncRequest) {
-        ack.clockT1Ms = message.clockT1Ms;
-        ack.clockT2Ms = radioReceivedMs;
-        ack.clockT3Ms = nowMs;
-    }
-    transmit(source, ack);
 }
 
-bool GroupController::ledOverride(uint32_t nowMs, uint8_t& red, uint8_t& green) const {
+bool VoyantController::ledOverride(uint32_t nowMs, uint8_t& red, uint8_t& green) const {
     if (identifying_ && nowMs - identifyStartedMs_ < 2000) {
         red = 0;
         green = (nowMs - identifyStartedMs_) % 500 < 250 ? 255 : 0;
@@ -1395,13 +881,13 @@ bool GroupController::ledOverride(uint32_t nowMs, uint8_t& red, uint8_t& green) 
     return true;
 }
 
-void GroupController::setBrightness(uint8_t redPercent, uint8_t greenPercent) {
+void VoyantController::setBrightness(uint8_t redPercent, uint8_t greenPercent) {
     ownRedPercent_ = redPercent;
     ownGreenPercent_ = greenPercent;
 }
 
-void GroupController::ledBrightness(uint8_t& redPercent, uint8_t& greenPercent) const {
-    const bool followed = role_ == Role::Follower && groupBrightnessKnown_;
+void VoyantController::ledBrightness(uint8_t& redPercent, uint8_t& greenPercent) const {
+    const bool followed = role() == Role::Follower && groupBrightnessKnown_;
     redPercent = followed ? groupRedPercent_ : ownRedPercent_;
     greenPercent = followed ? groupGreenPercent_ : ownGreenPercent_;
 }

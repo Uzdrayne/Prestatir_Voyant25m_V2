@@ -11,7 +11,7 @@ COM3 avait été rapproché avant l’essai : pas de conclusion sur la portée.
 **Historique du lot 6 : découverte PND v1 validée sur trois C3, build `20261216T205819Z`.**
 Le voyant importe le dépôt voisin via `symlink://../Prestatir_Network`. Mettre à jour ensemble les deux dépôts.
 Le [socle](../../Prestatir_Network/src/Discovery/Discovery.h) annonce la présence de tous les produits.
-[GroupRadio](../src/Radio/GroupRadio.cpp) conserve les échanges v9, notamment l’annonce d’état
+[GroupRadio](../../Prestatir_Network/src/Radio/GroupRadio.h) gère désormais les échanges PNX, notamment l’annonce d’état
 qui porte le rôle, le groupe et la batterie. Depuis le lot 6.1, le nom est réservé à PND v2. Le capteur emploie PNX v1 pour ses opérations.
 
 Recette du 16 décembre : COM7 et capteur temporaire COM3 se reconnaissent mutuellement

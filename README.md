@@ -16,8 +16,8 @@ Ce projet est en cours de refonte. Les besoins et le plan de travail sont décri
 - `legacy_original/` : ancienne copie de référence, conservée pour ne pas perdre son contenu.
 - `src/App/` et `src/main.cpp` : initialisation et orchestration du prototype.
 - `src/Game/`, `src/Hardware/` : moteur et cycle local de session de série, commande des LED. Horloges et échéances : [Prestatir Network](../Prestatir_Network/src/Sync/).
-- `src/Radio/` : adaptateur radio du voyant (trames v9 et annonces historiques). Le Wi-Fi, le transport ESP-NOW et le registre des voisins et membres viennent de `Prestatir_Network`.
-- `src/Group/` : protocole portable de groupe, confirmations, préparation, départ et commandes de jeu.
+- [GroupRadio](../Prestatir_Network/src/Radio/GroupRadio.h) : pilote ESP-NOW du socle, instancié dans [Application](src/App/Application.h) avec le [profil du voyant](src/App/ProductConfig.h).
+- [Voyant](src/Voyant/) : commandes des LED, séries, luminosité, décisions liées à la batterie et récupération. Le [socle PNX](../Prestatir_Network/src/Group/GroupEndpoint.h) assure les échanges communs du groupe.
 - `src/Web/` : ressources HTTP, diagnostic, portail DNS captif et commandes du voyant. Le [transport WebSocket v1](../Prestatir_Network/src/WebSocket/) et les reçus sont dans le socle.
 - `test/series/` : tests du moteur de série exécutables sur ordinateur.
 - `test/group/` : tests du protocole avec radio simulée, pertes et redémarrages.
@@ -42,7 +42,7 @@ Ce projet est en cours de refonte. Les besoins et le plan de travail sont décri
 
 L'ancienne interface est conservée dans `legacy/web_v7/` (référence de fonctionnement, non embarquée). Les maquettes d'origine sont dans `web/new_web_migration/`.
 
-**Réglages du voyant.** Le nom (20 caractères) et les luminosités rouge/vert (10 à 100 %) sont enregistrés dans la mémoire persistante (NVS) **du voyant maître uniquement**. À chaque préparation de série, le maître transmet ses luminosités aux voyants du groupe (protocole v8) ; un suiveur les applique mais ne les enregistre **jamais** : elles restent en RAM et sont oubliées quand il quitte le groupe. L'aperçu en direct n'agit que sur le maître : cocher le carré rouge et/ou vert allume ces couleurs à la luminosité de leur curseur, tant que la page reste ouverte et la case cochée (la page rafraîchit l'aperçu chaque seconde ; le voyant l'éteint de lui-même 3 s après la dernière trame) ; les suiveurs prennent la nouvelle valeur à la préparation suivante. Les réglages sont refusés pendant une série préparée ou en cours. Rien de tout cela n'est encore validé sur matériel.
+**Réglages du voyant.** Le nom (20 caractères) et les luminosités rouge/vert (10 à 100 %) sont enregistrés dans la mémoire persistante (NVS) **du voyant maître uniquement**. À chaque préparation de série, le maître transmet ses luminosités aux voyants du groupe (`series.prepare`) ; un suiveur les applique mais ne les enregistre **jamais** : elles restent en RAM et sont oubliées quand il quitte le groupe. L'aperçu en direct n'agit que sur le maître : cocher le carré rouge et/ou vert allume ces couleurs à la luminosité de leur curseur, tant que la page reste ouverte et la case cochée (la page rafraîchit l'aperçu chaque seconde ; le voyant l'éteint de lui-même 3 s après la dernière trame) ; les suiveurs prennent la nouvelle valeur à la préparation suivante. Les réglages sont refusés pendant une série préparée ou en cours. Rien de tout cela n'est encore validé sur matériel.
 
 L'interface reprend le principe des cartes de `Prestatir_Server`, sans ses dépendances au centralisateur. Les voyants sont nommés selon leur rang (Maître, Voyant 2, Voyant 3…) et identifiés par les six derniers caractères de leur MAC ; seul le nom du voyant qui héberge la page est connu. Le compteur concerne uniquement les autres voyants libres et compatibles détectés, sans inclure le voyant qui héberge la page. La disponibilité annoncée reste indicative : l'appairage peut être refusé par le voyant. En cas de perte de connexion, la liste est retirée plutôt que présentée comme actuelle, et la page de jeu affiche l'écran « Liaison perdue » avec le dernier état connu, sans compte à rebours extrapolé. Un groupe est créé automatiquement lorsque la connexion radio est prête. Les fichiers CSS, JavaScript et polices sont intégrés comme le HTML lors de la compilation ; aucun accès Internet n'est nécessaire.
 
@@ -70,7 +70,7 @@ Le maître actualise les mesures d'horloge toutes les 500 ms et l'interface indi
 
 Le parcours matériel à effectuer après flash, avec les cas qui attendent le départ synchronisé, est décrit dans [Docs/TESTS_MATERIEL.md](Docs/TESTS_MATERIEL.md).
 
-Le protocole de groupe v9 utilise des trames ESP-NOW de 50 octets ; les annonces v3 à v8 restent visibles mais incompatibles (« mise à jour requise »). Tous les voyants doivent être reflashés ensemble : les octets 34 à 46 des annonces de groupe sont désormais réservés à zéro. Le nom complet est transmis séparément en une seule annonce [PND v2](../Prestatir_Network/src/Discovery/Announcement.h). Il ne sert qu'à l'affichage : les voyants restent identifiés par leur adresse MAC. La puissance maximale Wi-Fi demandée est de 17 dBm.
+Les groupes utilisent [PNX v1 / MessagePack](../Prestatir_Network/src/Protocol/GroupPacket.h) sur ESP-NOW (250 octets maximum, en-tête compris). **Mettre à jour tous les voyants ensemble** : les trames PV2G v3 à v9 sont rejetées, même pour la liste des appareils à associer. Le nom complet est transmis séparément en une annonce [PND v2](../Prestatir_Network/src/Discovery/Announcement.h). Il ne sert qu'à l'affichage : les voyants restent identifiés par leur adresse MAC. La puissance maximale Wi-Fi demandée est de 17 dBm.
 
 La trame `SeriesPrepare` porte les luminosités rouge/vert du maître (octets 47 et 48). Les membres refusent une action programmée reçue avec moins de 50 ms de marge. Les autres commandes gardent leurs délais existants. Chaque ordre porte un numéro, le groupe et un identifiant de démarrage du destinataire ; les doublons ne déplacent pas l'échéance et ne réappliquent pas l'action. La récupération utilise un ordre immédiat `SeriesAbort` avec une nouvelle barrière de séquence. Les annonces expirent après dix secondes. Sans annonce ou commande valide du maître pendant deux minutes, un membre quitte le groupe après la fin de sa série programmée ou en cours et retrouve l'attente. Le maître ne libère pas automatiquement son groupe à la déconnexion du téléphone.
 
@@ -79,6 +79,8 @@ Ce premier groupe est limité aux essais : la demande de libération à un autre
 Les callbacks WebSocket placent les événements dans une file bornée ; seule la boucle applicative interprète les commandes et modifie le groupe et les consignes LED. `GET /api/status` reste disponible pour le diagnostic manuel. L'ancienne route `POST /api/action` répond 405 `use-websocket`.
 
 ### Batterie LiPo 1S
+
+Le [moniteur commun](../Prestatir_Network/Docs/Utilisation/03_Modules_et_suite.md#batterie-lipo-1s) gère l’acquisition et la décision de veille. Une lecture ADC nulle invalide la mesure comme une tension reconstruite supérieure à 4,4 V : il faut à nouveau 25 mesures valides. Les alertes LED et la préparation à la veille restent dans le voyant.
 
 Le PCB final utilise un **ESP32-C3-WROOM-02U (4 Mo)** avec le profil `c3-pcb`. [Première recette sur PCB](Docs/01_SUIVI_AVANCEMENT.md) : mesure et diffusion vérifiées, pas la calibration ni la protection électrique.
 
@@ -107,7 +109,7 @@ Le bandeau commun affiche la batterie locale et les défauts des membres ; la pa
 Test portable du filtrage, de la courbe, du seuil, des délais et des clignotements :
 
 ```powershell
-g++ -std=c++11 -Wall -Wextra -Werror src\Hardware\BatteryMonitor.cpp test\battery\test_battery.cpp -o test_battery.exe
+g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src -Itest\battery\fakes ..\Prestatir_Network\src\Battery\BatteryMonitor.cpp ..\Prestatir_Network\src\Battery\BatteryAdc.cpp test\battery\test_battery.cpp -o test_battery.exe
 .\test_battery.exe
 ```
 
@@ -195,7 +197,7 @@ Ajouter `--profile` au test de latence pour demander les compteurs au premier et
 Tests du journal et du réassemblage, avec un compilateur C++11 :
 
 ```powershell
-g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src ..\Prestatir_Network\src\WebSocket\TextFrame.cpp src\Group\GroupProtocol.cpp test\web\test_web_protocol.cpp -o test_web.exe
+g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src -I.pio\libdeps\c3-test\ArduinoJson\src ..\Prestatir_Network\src\Protocol\*.cpp ..\Prestatir_Network\src\WebSocket\TextFrame.cpp src\Voyant\VoyantProtocol.cpp test\web\test_web_protocol.cpp -o test_web.exe
 .\test_web.exe
 ```
 
@@ -221,7 +223,7 @@ g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src src\Game\SeriesE
 Tests du protocole de groupe, sans ESP32 :
 
 ```powershell
-g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src src\Group\GroupController.cpp src\Group\GroupProtocol.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp ..\Prestatir_Network\src\Sync\ClockSync.cpp ..\Prestatir_Network\src\Sync\ClockExchange.cpp test\group\test_group.cpp -o test_group.exe
+g++ -std=c++11 -Wall -Wextra -Werror -I..\Prestatir_Network\src -I.pio\libdeps\c3-test\ArduinoJson\src ..\Prestatir_Network\src\Protocol\*.cpp src\Voyant\VoyantController.cpp src\Voyant\VoyantProtocol.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp ..\Prestatir_Network\src\Sync\ClockSync.cpp ..\Prestatir_Network\src\Sync\ClockExchange.cpp test\group\test_group.cpp -o test_group.exe
 .\test_group.exe
 ```
 

@@ -65,9 +65,9 @@ test('the voyant owns settings extensions and rejects incomplete or running comp
   assert.equal(handlers.onProductMessage({type: 'unknown'}), false);
   assert.equal(handlers.onProductMessage({type: 'settings-result', seq: 2, error: 'none'}), true);
   assert.throws(() => handlers.onProductMessage({type: 'settings-result', seq: 0, error: ''}), /invalid-settings-result/);
-  assert.throws(() => handlers.onReport({phase: 'completed', requestId: 1,
+  assert.throws(() => handlers.validateReport({phase: 'completed', requestId: 1,
     operation: {result: 'ok', number: 1}}), /invalid-command-report/);
-  assert.throws(() => handlers.onReport({phase: 'completed', requestId: 1,
+  assert.throws(() => handlers.validateReport({phase: 'completed', requestId: 1,
     operation: {...status().operation, requestId: 1, running: true}}), /invalid-command-report/);
 });
 
@@ -221,6 +221,23 @@ test('local low, invalid or warming-up battery blocks new actions, not Stop', ()
     assert.equal(window.prestatir.canCommand('series-start'), false);
     assert.equal(window.prestatir.canCommand('series-stop'), true);
   }
+});
+
+test('group limits apply to members and operation targets when announced', () => {
+  const value = status();
+  value.groupConfig = {enabled: true, canCreateGroup: false, canBeLeader: true,
+    canBeFollower: false, synchronized: true, maxDevices: 7, maxPeers: 16};
+  value.members = Array.from({length: 6}, (_, i) => ({mac: 'AA:BB:CC:DD:EE:0' + (i + 2),
+    paired: true, reachable: true, clockReady: true}));
+  const h = harness(value);
+  assert.equal(h.window.prestatir.status, value);
+  assert.equal(h.window.prestatir.canCommand('create'), false);
+  value.groupConfig.maxDevices = 6;
+  assert.match(harness(value).nodes.get('action-error').textContent, /Réponse de diagnostic invalide/);
+  value.members = [];
+  value.operation.targets = Array.from({length: 7}, () => ({
+    mac: value.self, result: 'ok', confirmation: 'confirmed'}));
+  assert.match(harness(value).nodes.get('action-error').textContent, /Réponse de diagnostic invalide/);
 });
 
 test('malformed battery data is explicitly rejected', () => {

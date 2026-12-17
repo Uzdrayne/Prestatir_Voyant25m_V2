@@ -1,4 +1,4 @@
-#include "../../src/Group/GroupController.h"
+#include "../../src/Voyant/VoyantController.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -7,18 +7,40 @@
 
 using namespace prestatir;
 
+static size_t encode(const VoyantMessage& message, uint8_t (&bytes)[network::packetLimit]) {
+    size_t length;
+    assert(VoyantGroupCodec::encode(message, bytes, length) == network::Result::Ok);
+    assert(length > network::packetHeaderSize && length <= sizeof(bytes));
+    return length;
+}
+
+static VoyantMessage roundTrip(const VoyantMessage& message) {
+    uint8_t bytes[network::packetLimit];
+    const auto length = encode(message, bytes);
+    VoyantMessage decoded;
+    assert(VoyantGroupCodec::decode(bytes, length, decoded));
+    return decoded;
+}
+
+static bool decodeEnvelope(const JsonDocument& doc, VoyantMessage& message) {
+    uint8_t bytes[network::packetLimit];
+    size_t length;
+    assert(network::encodePacket(doc, bytes, length) == network::Result::Ok);
+    return VoyantGroupCodec::decode(bytes, length, message);
+}
+
 struct Frame {
     MacAddress source;
     MacAddress target;
-    GroupMessage message;
+    VoyantMessage message;
 };
 
-struct Link : GroupTransport {
+struct Link : network::GroupTransport<VoyantMessage> {
     MacAddress self;
     std::vector<Frame>& frames;
     Link(MacAddress address, std::vector<Frame>& network) : self(address), frames(network) {}
-    bool send(const MacAddress& target, const GroupMessage& message) override {
-        frames.push_back({self, target, message});
+    bool send(const MacAddress& target, const VoyantMessage& message) override {
+        frames.push_back({self, target, roundTrip(message)});
         return true;
     }
 };
@@ -29,7 +51,7 @@ struct Network {
     MacAddress b{1, 2, 3, 4, 5, 7};
     MacAddress c{1, 2, 3, 4, 5, 8};
     Link al{a, frames}, bl{b, frames}, cl{c, frames};
-    GroupController leader, node, other;
+    VoyantController leader, node, other;
 
     Network() {
         leader.begin(a, 100, al);
@@ -70,13 +92,13 @@ struct Network {
             assert(processed < 100);
             const Frame frame = frames.front();
             frames.erase(frames.begin());
-            if (frame.message.type == MessageType::ClockSyncRequest
+            if (frame.message.type == MessageType::ClockRequest
                 && (frame.target == b || frame.target == c)) {
                 const uint32_t peerReceive = masterSend + forwardMs + offset;
                 const uint32_t peerSend = peerReceive + processingMs + 20;
                 auto& receiver = frame.target == b ? node : other;
                 receiver.receive(frame.source, frame.message, peerSend, peerReceive);
-            } else if (frame.message.type == MessageType::ClockSyncReply && frame.target == a) {
+            } else if (frame.message.type == MessageType::ClockReply && frame.target == a) {
                 const uint32_t masterReceive = masterSend + forwardMs + processingMs + 20 + returnMs;
                 leader.receive(frame.source, frame.message, masterReceive + 15, masterReceive);
             } else {
@@ -138,60 +160,65 @@ void testRosterExpiryAndReboot() {
 }
 
 void testProtocol() {
-    GroupMessage message;
+    VoyantMessage message;
     message.type = MessageType::GreenOn;
     message.boot = 0x12345678;
     message.targetBoot = 200;
     message.group = 10;
     message.sequence = 20;
     message.owner = MacAddress{1, 2, 3, 4, 5, 6};
-    uint8_t bytes[groupPacketSize];
-    encodeGroupMessage(message, bytes);
-    const uint8_t reference[50] = {
-        'P', 'V', '2', 'G', 9, 4, 0, 0,
-        0x78, 0x56, 0x34, 0x12, 200, 0, 0, 0,
-        10, 0, 0, 0, 20, 0, 0, 0, 1, 2, 3, 4, 5, 6
-    };
-    assert(sizeof(bytes) == sizeof(reference) && memcmp(bytes, reference, sizeof(bytes)) == 0);
-    GroupMessage decoded;
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    uint8_t bytes[network::packetLimit];
+    const auto length = encode(message, bytes);
+    JsonDocument doc;
+    assert(network::decodePacket(bytes, length, doc) == network::Result::Ok);
+    assert(doc["action"] == "light.greenOn" && doc["owner"] == "01:02:03:04:05:06");
+    VoyantMessage decoded;
+    assert(VoyantGroupCodec::decode(bytes, length, decoded));
     assert(decoded.boot == message.boot && decoded.owner == message.owner
         && decoded.sequence == 20 && decoded.type == MessageType::GreenOn);
-    assert(bytes[8] == 0x78 && bytes[11] == 0x12);
-    assert(!decodeGroupMessage(bytes, sizeof(bytes) - 1, decoded));
-    bytes[4] = 1;
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    assert(!VoyantGroupCodec::decode(bytes, length - 1, decoded));
+    assert(!VoyantGroupCodec::decode(bytes, length + 1, decoded));
+    bytes[3]++;
+    assert(!VoyantGroupCodec::decode(bytes, length, decoded));
+    doc["product"] = static_cast<uint8_t>(network::Product::Sensor);
+    assert(!decodeEnvelope(doc, decoded));
+    doc["product"] = static_cast<uint8_t>(network::Product::Light);
+    doc["action"] = "light.unknown";
+    assert(!decodeEnvelope(doc, decoded));
+    doc["action"] = "core.pair";
+    doc["request"] = -1;
+    assert(!decodeEnvelope(doc, decoded));
 
     message.type = MessageType::SeriesPrepare;
     message.sessionId = 99;
     message.seriesConfig = {7000, 2000, 3000, 4};
-    encodeGroupMessage(message, bytes);
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    decoded = roundTrip(message);
     assert(decoded.type == MessageType::SeriesPrepare && decoded.sessionId == 99);
     assert(decoded.seriesConfig.reloadMs == 7000 && decoded.seriesConfig.redMs == 2000
         && decoded.seriesConfig.greenMs == 3000 && decoded.seriesConfig.repetitions == 4);
-    bytes[47] = 1;
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    auto largest = message;
+    largest.boot = largest.targetBoot = largest.sequence = largest.group = largest.sessionId = UINT32_MAX;
+    largest.seriesConfig = {UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT8_MAX};
+    const auto largestSize = encode(largest, bytes);
+    printf("Largest PNX preparation: %zu / %zu bytes\n", largestSize, sizeof(bytes));
+    assert(VoyantGroupCodec::decode(bytes, largestSize, decoded) && decoded.sessionId == UINT32_MAX);
 
     message.type = MessageType::SeriesCancel;
     message.seriesConfig = {0, 0, 0, 0};
-    encodeGroupMessage(message, bytes);
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    decoded = roundTrip(message);
     assert(decoded.type == MessageType::SeriesCancel && decoded.sessionId == 99);
 
-    message.type = MessageType::ClockSyncRequest;
+    message.type = MessageType::ClockRequest;
     message.sessionId = 0;
     message.clockT1Ms = 0xfffffff0;
-    encodeGroupMessage(message, bytes);
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
-    assert(decoded.type == MessageType::ClockSyncRequest && decoded.clockT1Ms == 0xfffffff0);
+    decoded = roundTrip(message);
+    assert(decoded.type == MessageType::ClockRequest && decoded.clockT1Ms == 0xfffffff0);
 
-    message.type = MessageType::ClockSyncReply;
+    message.type = MessageType::ClockReply;
     message.value = static_cast<uint8_t>(Result::Ok);
     message.clockT2Ms = 0x10;
     message.clockT3Ms = 0x12;
-    encodeGroupMessage(message, bytes);
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    decoded = roundTrip(message);
     assert(decoded.clockT1Ms == 0xfffffff0 && decoded.clockT2Ms == 0x10
         && decoded.clockT3Ms == 0x12);
 
@@ -199,46 +226,22 @@ void testProtocol() {
     message.sessionId = 99;
     message.startAtMs = 0x10;
     message.clockT1Ms = message.clockT2Ms = message.clockT3Ms = 0;
-    encodeGroupMessage(message, bytes);
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    decoded = roundTrip(message);
     assert(decoded.type == MessageType::SeriesStart && decoded.sessionId == 99
         && decoded.startAtMs == 0x10);
-    bytes[4] = 3;
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
-
-    message.type = MessageType::Announcement;
-    message.sessionId = 0;
-    message.startAtMs = 0;
-    encodeGroupMessage(message, bytes);
-    bytes[4] = 3;
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
-    assert(decoded.protocolVersion == 3 && decoded.type == MessageType::Announcement);
-    bytes[4] = 4;
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
-    assert(decoded.protocolVersion == 4 && decoded.type == MessageType::Announcement);
-    bytes[4] = 5;
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
-    assert(decoded.protocolVersion == 5 && decoded.type == MessageType::Announcement);
-
-    message.protocolVersion = groupProtocolVersion;
     message.type = MessageType::SeriesSkipReload;
     message.sessionId = 99;
     message.startAtMs = 123456;
-    encodeGroupMessage(message, bytes);
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    decoded = roundTrip(message);
     assert(decoded.type == MessageType::SeriesSkipReload && decoded.sessionId == 99
         && decoded.startAtMs == 123456);
     message.type = MessageType::SeriesStop;
-    encodeGroupMessage(message, bytes);
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    decoded = roundTrip(message);
     assert(decoded.type == MessageType::SeriesStop && decoded.sessionId == 99
         && decoded.startAtMs == 123456);
-    bytes[4] = 5;
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
     message.type = MessageType::SeriesAbort;
     message.startAtMs = 0;
-    encodeGroupMessage(message, bytes);
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    decoded = roundTrip(message);
     assert(decoded.type == MessageType::SeriesAbort && decoded.sessionId == 99);
 }
 
@@ -254,25 +257,13 @@ void testPairingAndExclusivity() {
     assert(n.node.operation().result == Result::Busy);
 }
 
-void testOldProtocolIsVisibleButCannotJoin() {
-    Network n;
-    GroupMessage oldAnnouncement;
-    oldAnnouncement.protocolVersion = 3;
-    oldAnnouncement.type = MessageType::Announcement;
-    oldAnnouncement.boot = n.node.boot();
-    oldAnnouncement.value = static_cast<uint8_t>(Role::Free);
-    n.leader.receive(n.b, oldAnnouncement, 1000);
-    assert(n.leader.peers()[0].active);
-    assert(!n.leader.peers()[0].compatible);
-    oldAnnouncement.protocolVersion = 4;
-    n.leader.receive(n.b, oldAnnouncement, 1001);
-    assert(n.leader.peers()[0].active);
-    assert(!n.leader.peers()[0].compatible);
-
-    n.leader.execute(Action::Create, {}, 1, 1000);
-    n.leader.execute(Action::Pair, n.b, 2, 1001);
-    assert(n.leader.operation().result == Result::Unavailable);
-    assert(n.node.role() == Role::Free);
+void testLegacyPacketsRejected() {
+    uint8_t announcement[50] = {'P', 'V', '2', 'G', 9, 0, 0, 0, 200};
+    VoyantMessage decoded;
+    for (uint8_t version = 3; version <= 9; ++version) {
+        announcement[4] = version;
+        assert(!VoyantGroupCodec::decode(announcement, sizeof(announcement), decoded));
+    }
 }
 
 void testIdentifyRestoresAndDoesNotRestartOnRetry() {
@@ -361,14 +352,14 @@ void testOffWithoutConfirmationAndLeaseExpiry() {
     assert(n.leader.operation().targets[0].confirmation == Confirmation::Confirmed);
     assert(n.leader.operation().targets[1].confirmation == Confirmation::Unconfirmed);
     assert(n.node.greenOn() && !n.leader.greenOn());
-    n.node.update(2200 + GroupController::leaseMs);
+    n.node.update(2200 + VoyantController::leaseMs);
     assert(n.node.role() == Role::Free && !n.node.greenOn());
 }
 
 void testRebootAndCapacity() {
     Network n;
     n.pair();
-    GroupController rebooted;
+    VoyantController rebooted;
     rebooted.begin(n.b, 201, n.bl);
     n.leader.execute(Action::GreenOn, {}, 3, 2200);
     const Frame old = n.frames.back();
@@ -381,7 +372,7 @@ void testRebootAndCapacity() {
     assert(!n.leader.members()[0].used);
 
     for (uint8_t i = 0; i < 5; ++i) {
-        GroupMessage announcement;
+        VoyantMessage announcement;
         announcement.boot = 500 + i;
         MacAddress mac{1, 1, 1, 1, 1, i};
         n.leader.receive(mac, announcement, 3000 + i * 4000);
@@ -403,7 +394,7 @@ void testLeaseWrapAndExpiredRetry() {
     const Frame request = n.frames.back();
     n.pump(0xfffff800);
     n.frames.clear();
-    n.node.update(static_cast<uint32_t>(0xfffff800U + GroupController::leaseMs));
+    n.node.update(static_cast<uint32_t>(0xfffff800U + VoyantController::leaseMs));
     assert(n.node.role() == Role::Free && !n.node.greenOn());
     n.node.receive(request.source, request.message, 120000);
     assert(!n.node.greenOn());
@@ -428,7 +419,7 @@ void testReleaseAckLossAndLateAck() {
     n.leader.execute(Action::Unpair, n.b, 5, 6200);
     const Frame release = n.frames.back();
     n.pump(6200);
-    GroupMessage late;
+    VoyantMessage late;
     late.type = MessageType::Ack;
     late.boot = 200;
     late.targetBoot = 100;
@@ -446,7 +437,7 @@ void testRejectedRebootDoesNotResetSequenceBarrier() {
     n.pump(2200);
     n.leader.execute(Action::GreenOff, {}, 4, 2300);
     n.pump(2300);
-    GroupMessage rebootedPair = on.message;
+    VoyantMessage rebootedPair = on.message;
     rebootedPair.type = MessageType::Pair;
     rebootedPair.boot = 101;
     rebootedPair.sequence = 1;
@@ -547,11 +538,11 @@ void testSeriesPreparationRollsBackUncertainTargets() {
     assert(n.leader.operation().running);
     assert(n.node.seriesSession().state() == SeriesSessionState::Prepared);
 
-    n.leader.update(2600 + GroupController::seriesPrepareTimeoutMs);
+    n.leader.update(2600 + VoyantController::seriesPrepareTimeoutMs);
     assert(n.leader.operation().running && n.leader.operation().rollingBack);
     assert(n.leader.operation().rollbackAttempted);
     assert(n.leader.seriesSession().state() == SeriesSessionState::Idle);
-    n.pump(2600 + GroupController::seriesPrepareTimeoutMs);
+    n.pump(2600 + VoyantController::seriesPrepareTimeoutMs);
 
     const auto& operation = n.leader.operation();
     assert(!operation.running && !operation.rollingBack);
@@ -570,7 +561,7 @@ void testSeriesPreparationDoesNotCancelAnotherSession() {
     // Keep the injected request newer than the clock-sync receipt, but older than the next prepare.
     n.leader.execute(Action::Create, {}, 99, 2540);
     assert(n.leader.operation().result == Result::Busy);
-    GroupMessage occupiedSession;
+    VoyantMessage occupiedSession;
     occupiedSession.type = MessageType::SeriesPrepare;
     occupiedSession.boot = n.leader.boot();
     occupiedSession.targetBoot = n.node.boot();
@@ -610,7 +601,7 @@ void testSeriesStartUsesMemberClockOffsetAndFutureDeadline() {
 
     const auto& operation = n.leader.operation();
     assert(operation.running && operation.result == Result::Ok);
-    assert(operation.startAtMs == 2700 + GroupController::seriesStartLeadMs);
+    assert(operation.startAtMs == 2700 + VoyantController::seriesStartLeadMs);
     assert(operation.targets[1].startAtMs == operation.startAtMs + 120);
     assert(n.leader.seriesSession().state() == SeriesSessionState::Scheduled);
     assert(n.node.seriesSession().state() == SeriesSessionState::Scheduled);
@@ -711,7 +702,7 @@ void testRejectedStartCancelsThePreparedMember() {
     n.leader.prepareSeries(701, {1000, 2000, 3000, 2}, 7, 2600);
     n.pump(2600);
     n.leader.startSeries(8, 2700);
-    GroupMessage rejected;
+    VoyantMessage rejected;
     rejected.type = MessageType::Ack;
     rejected.boot = n.node.boot();
     rejected.targetBoot = n.leader.boot();
@@ -760,7 +751,7 @@ void testLateStartAcknowledgementDoesNotConfirmStart() {
     n.leader.startSeries(8, 2700);
     const uint32_t sequence = n.leader.operation().sequence;
     n.pump(2700, true);
-    GroupMessage late;
+    VoyantMessage late;
     late.type = MessageType::Ack;
     late.boot = n.node.boot();
     late.targetBoot = n.leader.boot();
@@ -885,7 +876,7 @@ void testUnconfirmedStopRetriesWhenMemberReturns() {
     n.leader.update(13000);
     n.frames.clear();
     assert(n.leader.seriesUncertain());
-    GroupMessage announcement;
+    VoyantMessage announcement;
     announcement.type = MessageType::Announcement;
     announcement.boot = n.node.boot();
     announcement.value = static_cast<uint8_t>(Role::Follower);
@@ -923,12 +914,12 @@ void testClockSyncExchangeAndQuality() {
     assert(!n.node.synchronizeClocks(2534));
 
     assert(n.leader.synchronizeClocks(2600));
-    const GroupMessage staleRequest = n.frames.back().message;
+    const VoyantMessage staleRequest = n.frames.back().message;
     n.frames.clear();
     assert(!n.leader.synchronizeClocks(2700));
     n.leader.update(3600);
-    GroupMessage lateReply;
-    lateReply.type = MessageType::ClockSyncReply;
+    VoyantMessage lateReply;
+    lateReply.type = MessageType::ClockReply;
     lateReply.value = static_cast<uint8_t>(Result::Ok);
     lateReply.boot = 200;
     lateReply.targetBoot = n.leader.boot();
@@ -1126,7 +1117,7 @@ void testRejectedTimedActionAbortsWithoutWaitingForOtherAcks() {
     n.leader.prepareSeries(703, {60000, 2000, 3000, 1}, 7, 3700);
     n.pump(3700);
     n.leader.startSeries(8, 3800);
-    GroupMessage rejected;
+    VoyantMessage rejected;
     rejected.type = MessageType::Ack;
     rejected.boot = n.other.boot();
     rejected.targetBoot = n.leader.boot();
@@ -1159,7 +1150,7 @@ void testLateRecoveryStopsAnAlreadyStartedSeries() {
 }
 
 void rebootMember(Network& n, uint32_t boot, uint32_t now) {
-    n.node = GroupController{};
+    n.node = VoyantController{};
     n.node.begin(n.b, boot, n.bl);
     n.node.update(now);
     n.pump(now);
@@ -1183,10 +1174,7 @@ void testRecoveryPreservesGroupAndRequiresANewPreparation() {
     assert(n.leader.operation().recoveryPairing);
     for (const auto& frame : n.frames) {
         assert(frame.message.type == MessageType::Pair || frame.message.type == MessageType::SeriesAbort);
-        uint8_t bytes[groupPacketSize];
-        GroupMessage decoded;
-        encodeGroupMessage(frame.message, bytes);
-        assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+        assert(frame.message.targetBoot != 0);
     }
     n.pump(69300);
     assert(!n.leader.operation().running && n.leader.operation().result == Result::Ok);
@@ -1258,7 +1246,7 @@ void testRecoveryRefusesMissingOrForeignMembers() {
         prepareAndStart(n, 2700);
         n.leader.update(3200);
         if (foreign) {
-            GroupMessage announcement;
+            VoyantMessage announcement;
             announcement.boot = 201;
             announcement.value = static_cast<uint8_t>(Role::Follower);
             announcement.group = 99;
@@ -1308,7 +1296,7 @@ void testRefusedRecoveryKeepsTheMemberAndUncertainty() {
     n.discover(3500);
     rebootMember(n, 201, 3501);
     n.leader.recoverSeries(9, 3600);
-    GroupMessage refused;
+    VoyantMessage refused;
     refused.type = MessageType::Ack;
     refused.boot = 201;
     refused.targetBoot = n.leader.boot();
@@ -1325,34 +1313,35 @@ void testRefusedRecoveryKeepsTheMemberAndUncertainty() {
 }
 
 void testBrightnessIsCarriedBySeriesPreparationOnly() {
-    GroupMessage message;
+    VoyantMessage message;
     message.type = MessageType::SeriesPrepare;
     message.boot = 5;
+    message.targetBoot = 6;
     message.group = 9;
     message.sequence = 3;
     message.sessionId = 7;
     message.seriesConfig = {1000, 2000, 3000, 2};
     message.redPercent = 80;
     message.greenPercent = 60;
-    uint8_t bytes[groupPacketSize];
-    encodeGroupMessage(message, bytes);
-    GroupMessage decoded;
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    uint8_t bytes[network::packetLimit];
+    JsonDocument doc;
+    auto decoded = roundTrip(message);
     assert(decoded.redPercent == 80 && decoded.greenPercent == 60);
-    bytes[47] = minBrightnessPercent - 1;
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
-    bytes[47] = 80;
-    bytes[48] = 101;
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
-    bytes[48] = 60;
-    bytes[49] = 1;
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    assert(network::decodePacket(bytes, encode(message, bytes), doc) == network::Result::Ok);
+    doc["params"]["redPercent"] = minBrightnessPercent - 1;
+    assert(!decodeEnvelope(doc, decoded));
+    doc["params"]["redPercent"] = 80;
+    doc["params"]["greenPercent"] = 101;
+    assert(!decodeEnvelope(doc, decoded));
+    doc["params"]["greenPercent"] = 60;
+    doc["params"]["repetitions"] = 256;
+    assert(!decodeEnvelope(doc, decoded));
 
     message.type = MessageType::SeriesCancel;
-    encodeGroupMessage(message, bytes);
-    assert(bytes[47] == 0 && bytes[48] == 0);
-    bytes[47] = 80;
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    assert(network::decodePacket(bytes, encode(message, bytes), doc) == network::Result::Ok);
+    assert(doc["params"].size() == 1 && doc["params"]["session"] == 7);
+    doc["params"]["redPercent"] = 80;
+    assert(!decodeEnvelope(doc, decoded));
 }
 
 void testFollowerAppliesTheLeaderBrightnessAfterPreparation() {
@@ -1384,42 +1373,41 @@ void testFollowerAppliesTheLeaderBrightnessAfterPreparation() {
 }
 
 void testGroupAnnouncementDoesNotCarryNames() {
-    GroupMessage message;
+    VoyantMessage message;
     message.boot = 1;
-    uint8_t bytes[groupPacketSize];
-    encodeGroupMessage(message, bytes);
-    for (size_t i = 34; i < 47; ++i) assert(bytes[i] == 0);
-    bytes[35] = 1;
-    bytes[37] = 'A';
-    GroupMessage decoded;
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    uint8_t bytes[network::packetLimit];
+    JsonDocument doc;
+    assert(network::decodePacket(bytes, encode(message, bytes), doc) == network::Result::Ok);
+    assert(doc["params"]["name"].isNull());
+    doc["params"]["name"] = "A";
+    VoyantMessage decoded;
+    assert(!decodeEnvelope(doc, decoded));
 }
 
-void testBatteryAnnouncementEncodingAndOldVersion() {
-    GroupMessage message;
+void testBatteryAnnouncementEncoding() {
+    VoyantMessage message;
     message.boot = 123;
     message.battery.state = BatteryState::Normal;
     message.battery.millivolts = 3800;
     message.battery.percent = 50;
-    uint8_t bytes[groupPacketSize];
-    encodeGroupMessage(message, bytes);
-    GroupMessage decoded;
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
+    uint8_t bytes[network::packetLimit];
+    JsonDocument doc;
+    assert(network::decodePacket(bytes, encode(message, bytes), doc) == network::Result::Ok);
+    auto decoded = roundTrip(message);
     assert(decoded.battery == message.battery);
-    bytes[33] = 101;
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
-    encodeGroupMessage(message, bytes);
-    bytes[30] = 255;
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
-    encodeGroupMessage(message, bytes);
-    bytes[34] = 1;
-    assert(!decodeGroupMessage(bytes, sizeof(bytes), decoded));
-    message.protocolVersion = 6;
-    encodeGroupMessage(message, bytes);
-    assert(decodeGroupMessage(bytes, sizeof(bytes), decoded));
-    Network n;
-    n.leader.receive(n.b, decoded, 1000);
-    assert(n.leader.peers()[0].active && !n.leader.peers()[0].compatible);
+    doc["params"]["mv"] = 0;
+    doc["params"]["percent"] = 0;
+    assert(!decodeEnvelope(doc, decoded));
+    doc["params"]["state"] = static_cast<uint8_t>(BatteryState::Fault);
+    assert(decodeEnvelope(doc, decoded));
+    assert(decoded.battery.state == BatteryState::Fault && !batteryMeasured(decoded.battery));
+    doc["params"]["state"] = static_cast<uint8_t>(BatteryState::Normal);
+    doc["params"]["mv"] = 3800;
+    doc["params"]["percent"] = 101;
+    assert(!decodeEnvelope(doc, decoded));
+    doc["params"]["percent"] = 50;
+    doc["params"]["state"] = 255;
+    assert(!decodeEnvelope(doc, decoded));
 }
 
 void testCriticalBatteryOnlyStopsTheAffectedIndicator() {
@@ -1452,7 +1440,7 @@ void testCriticalBatteryOnlyStopsTheAffectedIndicator() {
         assert((weakLeader ? n.node : n.leader).seriesSession().engine().state() == SeriesState::Green);
         if (!weakLeader) {
             bool reported = false;
-            for (size_t i = 0; i < GroupController::maxPeers; ++i) {
+            for (size_t i = 0; i < VoyantController::maxPeers; ++i) {
                 if (n.leader.peers()[i].mac == n.b) {
                     reported = n.leader.peers()[i].battery.state == BatteryState::Shutdown;
                 }
@@ -1509,7 +1497,7 @@ void testLowBatteryMasterAllowsMembersToFinishAfterLeaseExpiry() {
     n.leader.setBatteryStatus(critical, 3400);
     n.leader.update(3400);
     n.pump(3400);
-    n.node.update(3400 + GroupController::leaseMs);
+    n.node.update(3400 + VoyantController::leaseMs);
     assert(n.node.role() == Role::Follower);
     assert(n.node.seriesSession().engine().state() == SeriesState::Green);
     const uint32_t finish = memberStart + 60000 + 1000 + 180000;
@@ -1521,24 +1509,24 @@ void testLowBatteryMasterAllowsMembersToFinishAfterLeaseExpiry() {
 
 void testReceiptRotationAfterInactivity() {
     Network n;
-    GroupMessage pair;
+    VoyantMessage pair;
     pair.type = MessageType::Pair;
     pair.targetBoot = 200;
     pair.group = 9;
     pair.sequence = 1;
     uint32_t now = 0xffff0000U;
-    GroupMessage first;
-    for (uint8_t i = 0; i < GroupController::maxPeers + 2; ++i) {
+    VoyantMessage first;
+    for (uint8_t i = 0; i < VoyantController::maxPeers + 2; ++i) {
         pair.owner = MacAddress{2, 1, 2, 3, 4, i};
         pair.boot = 500 + i;
         if (i == 0) first = pair;
-        if (i == GroupController::maxPeers) {
+        if (i == VoyantController::maxPeers) {
             n.node.receive(pair.owner, pair, now);
             assert(n.frames.back().message.value == static_cast<uint8_t>(Result::Full));
-            now += GroupController::leaseMs;
+            now += VoyantController::leaseMs;
             n.node.update(now);
         }
-        GroupMessage announcement;
+        VoyantMessage announcement;
         announcement.boot = pair.boot;
         announcement.group = pair.group;
         announcement.value = static_cast<uint8_t>(Role::Leader);
@@ -1546,7 +1534,7 @@ void testReceiptRotationAfterInactivity() {
         n.node.receive(pair.owner, announcement, now);
         n.node.receive(pair.owner, pair, now);
         assert(n.node.role() == Role::Follower && n.node.owner() == pair.owner);
-        GroupMessage release = pair;
+        VoyantMessage release = pair;
         release.type = MessageType::Release;
         release.sequence++;
         n.node.receive(pair.owner, release, now);
@@ -1555,7 +1543,7 @@ void testReceiptRotationAfterInactivity() {
     }
     n.node.receive(first.owner, first, now);
     assert(n.node.role() == Role::Free);
-    GroupMessage freeAnnouncement;
+    VoyantMessage freeAnnouncement;
     freeAnnouncement.boot = first.boot;
     n.node.receive(first.owner, freeAnnouncement, now);
     n.node.receive(first.owner, first, now);
@@ -1571,11 +1559,11 @@ int main() {
     testFollowerAppliesTheLeaderBrightnessAfterPreparation();
     testLowBatteryMasterAllowsMembersToFinishAfterLeaseExpiry();
     testLowBatteryRejectsPreparationBeforeItsAnnouncement();
-    testBatteryAnnouncementEncodingAndOldVersion();
+    testBatteryAnnouncementEncoding();
     testCriticalBatteryOnlyStopsTheAffectedIndicator();
     testProtocol();
     testPairingAndExclusivity();
-    testOldProtocolIsVisibleButCannotJoin();
+    testLegacyPacketsRejected();
     testIdentifyRestoresAndDoesNotRestartOnRetry();
     testGroupGreenAndRelease();
     testLostAckAndStaleCommand();

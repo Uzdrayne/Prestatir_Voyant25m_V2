@@ -26,7 +26,7 @@ void DiagnosticServer::update() {
 }
 
 #ifdef PRESTATIR_TIMING_DIAGNOSTICS
-void DiagnosticServer::appendDiagnostics(String& frame, const GroupOperation& operation) {
+void DiagnosticServer::appendDiagnostics(String& frame, const VoyantOperation& operation) {
     const auto& probes = operation.probes;
     frame += ",\"blockedPolls\":" + String(probes.blocked)
         + ",\"probeTimeouts\":" + String(probes.timeouts)
@@ -187,7 +187,7 @@ bool DiagnosticServer::changed(const Snapshot& a, const Snapshot& b) const {
         || a.settingsRevision != b.settingsRevision || a.settingsSaveFailed != b.settingsSaveFailed
         || a.settings.redPercent != b.settings.redPercent || a.settings.greenPercent != b.settings.greenPercent
         || strcmp(a.settings.name, b.settings.name) != 0) return true;
-    for (size_t i = 0; i < GroupController::maxPeers; ++i) {
+    for (size_t i = 0; i < VoyantController::maxPeers; ++i) {
         const auto& x = a.devices[i];
         const auto& y = b.devices[i];
         if (x.active != y.active || x.mac != y.mac || x.boot != y.boot
@@ -196,7 +196,7 @@ bool DiagnosticServer::changed(const Snapshot& a, const Snapshot& b) const {
             || strcmp(x.name, y.name) != 0
             || a.batteryFresh[i] != b.batteryFresh[i]) return true;
     }
-    for (size_t i = 0; i < GroupController::maxMembers - 1; ++i) {
+    for (size_t i = 0; i < VoyantController::maxMembers - 1; ++i) {
         const auto& x = a.members[i];
         const auto& y = b.members[i];
         if (x.used != y.used || x.paired != y.paired || x.mac != y.mac || x.boot != y.boot

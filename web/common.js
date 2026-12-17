@@ -30,13 +30,23 @@
     errorElement.textContent = text;
   }
 
-  function validOperation(operation) {
+  function validGroupConfig(config) {
+    if (config === undefined) return true;
+    return config && ['enabled', 'canCreateGroup', 'canBeLeader', 'canBeFollower', 'synchronized']
+      .every(key => typeof config[key] === 'boolean')
+      && (!config.canCreateGroup || (config.enabled && config.canBeLeader))
+      && Number.isSafeInteger(config.maxPeers) && config.maxPeers > 0
+      && Number.isSafeInteger(config.maxDevices) && config.maxDevices >= 2
+      && config.maxDevices - 1 <= config.maxPeers;
+  }
+
+  function validOperation(operation, maxDevices) {
     return operation && Number.isInteger(operation.requestId) && operation.requestId >= 0 && operation.requestId <= 0xffffffff
       && Object.hasOwn(actions, operation.action) && typeof operation.running === 'boolean'
       && (operation.scheduled === undefined || typeof operation.scheduled === 'boolean')
       && (operation.recoveryPairing === undefined || typeof operation.recoveryPairing === 'boolean')
       && Number.isInteger(operation.startAtMs) && operation.startAtMs >= 0 && operation.startAtMs <= 0xffffffff
-      && Object.hasOwn(results, operation.result) && Array.isArray(operation.targets) && operation.targets.length <= 5
+      && Object.hasOwn(results, operation.result) && Array.isArray(operation.targets) && operation.targets.length <= maxDevices
       && (operation.rollbackAttempted === undefined || typeof operation.rollbackAttempted === 'boolean')
       && (operation.rollingBack === undefined || typeof operation.rollingBack === 'boolean')
       && (operation.rollbackComplete === undefined || typeof operation.rollbackComplete === 'boolean')
@@ -120,10 +130,11 @@
         || typeof value.series.uncertain !== 'boolean'
         || (value.series.recoveryAvailable !== undefined && typeof value.series.recoveryAvailable !== 'boolean')
         || !['idle', 'prepared', 'scheduled', 'running', 'finished'].includes(value.series.state)
-        || !Array.isArray(value.devices) || value.devices.length > 16
+        || !validGroupConfig(value.groupConfig)
+        || !Array.isArray(value.devices) || value.devices.length > (value.groupConfig?.maxPeers ?? 16)
         || !value.devices.every(device => device && mac(device.mac) && unsigned(device.ageMs)
           && typeof device.compatible === 'boolean' && roles.includes(device.role))
-        || !Array.isArray(value.members) || value.members.length > 4
+        || !Array.isArray(value.members) || value.members.length >= (value.groupConfig?.maxDevices ?? 5)
         || !value.members.every(member => member && mac(member.mac)
           && typeof member.paired === 'boolean' && typeof member.reachable === 'boolean'
           && typeof member.clockReady === 'boolean')
@@ -132,7 +143,7 @@
         || !value.devices.every(device => validBattery(device.battery)
           && (device.name === undefined || typeof device.name === 'string'))
         || !value.members.every(member => validBattery(member.battery))
-        || !validOperation(value.operation)) {
+        || !validOperation(value.operation, value.groupConfig?.maxDevices ?? 5)) {
       throw new Error('R\u00e9ponse de diagnostic invalide');
     }
     return value;
@@ -153,7 +164,7 @@
     return ['disabled', 'measuring', 'normal', 'low', 'shutdown', 'fault'].includes(battery.state)
       && Number.isInteger(battery.ageMs) && battery.ageMs >= 0 && battery.ageMs <= 0xffffffff
       && (measured
-        ? Number.isInteger(battery.millivolts) && battery.millivolts >= 0 && battery.millivolts <= 4400
+        ? Number.isInteger(battery.millivolts) && battery.millivolts > 0 && battery.millivolts <= 4400
           && Number.isInteger(battery.percent) && battery.percent >= 0 && battery.percent <= 100
         : battery.millivolts === null && battery.percent === null);
   }
@@ -306,6 +317,7 @@
       'session-replaced': 'session ouverte dans un autre onglet. Fermer cet onglet ou recharger pour reprendre la main',
       'queue-full': 'file de commandes satur\u00e9e', 'journal-full': 'trop de sessions actives',
       'invalid-settings': 'r\u00e9glages refus\u00e9s par le voyant',
+      'session-storage-unavailable': 'Stockage de session indisponible. Vérifiez le navigateur puis rechargez la page.',
       'series-active': 'r\u00e9glages impossibles pendant une partie'
     })[code] || code;
   }
@@ -313,10 +325,15 @@
   function command(action, mac, config) {
     if (!window.prestatir.canCommand(action)) return;
     showError('');
-    lastReport = null;
     try {
       link.command(action, {...(mac ? {mac} : {}), ...(config ? {config} : {})});
+      lastReport = null;
     } catch (error) {
+      if (error.message === 'session-storage-unavailable') {
+        showError('Commande non envoyée. ' + errorText(error.message));
+        return;
+      }
+      lastReport = null;
       showError('Envoi non confirm\u00e9 (' + error.message + '). L\u2019ordre a pu \u00eatre appliqu\u00e9 : v\u00e9rifier la derni\u00e8re commande.');
     }
     renderCommon();
@@ -366,6 +383,8 @@
     customName,
     label,
     canCommand: action => Boolean(status && status.discoveryReady && !status.busy
+      && status.groupConfig?.enabled !== false
+      && (action !== 'create' || status.groupConfig?.canCreateGroup !== false)
       && (['series-stop', 'series-recover', 'series-cancel', 'unpair', 'dissolve', 'green-off'].includes(action) || powerReady(status.battery))
       && (!['series-prepare', 'series-start', 'series-skip-reload'].includes(action)
         || status.members.every(member => powerReady(member.battery)))
@@ -397,10 +416,12 @@
           if (code === 'restarted') lastReport = null;
           showError(errorText(code));
         },
-        onReport: report => {
-          if ((report.operation && !validOperation(report.operation))
-              || (report.phase === 'completed' && (report.operation.running
+        validateReport: report => {
+          if ((report.operation && !validOperation(report.operation, status?.groupConfig?.maxDevices ?? (status ? 5 : Infinity)))
+              || (report.phase === 'completed' && (!report.operation || report.operation.running
                 || report.operation.requestId !== report.requestId))) throw new Error('invalid-command-report');
+        },
+        onReport: report => {
           lastReport = report;
           if (report.phase === 'unknown') showError(errorText(report.error) + '. Aucun ordre ne sera r\u00e9p\u00e9t\u00e9 automatiquement.');
           renderCommon();

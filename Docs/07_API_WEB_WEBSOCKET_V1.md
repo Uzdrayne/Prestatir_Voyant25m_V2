@@ -1,6 +1,6 @@
 # Prestatir — API locale HTTP et WebSocket pour Android et iOS
 
-**Contrat observé dans les sources du 15 décembre 2026.** Protocole WebSocket **`v: 1`** ; firmware utilisant le protocole radio **v9**. Ce sont deux versions distinctes. Le téléphone ne parle jamais directement le protocole radio. Cette référence décrit l’existant, pas une API future.
+**Contrat du 17 décembre 2026.** Protocole WebSocket **`v: 1`** ; firmware utilisant le protocole radio **PNX v1**. Les deux versions sont indépendantes. Le téléphone ne parle jamais directement le protocole radio.
 
 ## Sommaire
 
@@ -51,7 +51,7 @@ Notation : `u32` = entier JSON de 0 à 4 294 967 295 inclus, **pas** une chaîne
 Chaque voisin PND v2 expose `mac`, `bootId`, `name`, `productId`, `capabilityMask`, `ageMs`
 ([format et codes](../../Prestatir_Network/README.md#découverte-multi-produit)).
 Cette liste alimente Infos, pas les commandes de groupe : `devices` reste la liste métier
-v9 avec son propre contrôle de compatibilité. Les deux annonces expirent indépendamment.
+PNX du voyant. Les deux annonces expirent indépendamment.
 Le champ `devices[].name` vient de la présence correspondant à la même MAC et au même
 démarrage. Il vaut `""` en l’absence de nom ou de correspondance. Ne jamais identifier un appareil par son nom.
 
@@ -155,10 +155,12 @@ Exemple de structure avec un maître et un membre. Pour `GET /api/status`, ne co
   "v":1,"type":"state","revision":42,
   "status":{
     "ap":"Prestatir-test-000001","discoveryReady":true,
+    "groupConfig":{"enabled":true,"canCreateGroup":true,"canBeLeader":true,
+      "canBeFollower":true,"synchronized":true,"maxDevices":5,"maxPeers":16},
     "self":"02:00:00:00:00:01","role":"leader","owner":"02:00:00:00:00:01",
     "groupId":72,"bootId":3141592653,"green":false,"busy":false,
     "battery":{"state":"disabled","millivolts":null,"percent":null,"ageMs":0},
-    "settings":{"name":"Poste 1","redPercent":80,"greenPercent":70,"revision":3,"saveFailed":false,"firmware":"v0.1.0 · radio v9"},
+    "settings":{"name":"Poste 1","redPercent":80,"greenPercent":70,"revision":3,"saveFailed":false,"firmware":"v0.1.0 · PNX v1"},
     "series":{
       "sessionId":0,"state":"idle","phase":"idle","remainingMs":0,
       "reloadMs":60000,"redMs":7000,"greenMs":10000,"repetitions":1,
@@ -451,7 +453,7 @@ Les profils `PRESTATIR_TIMING_DIAGNOSTICS` ajoutent des données **facultatives*
 |---|---|
 | Wi-Fi et HTTP | [Point d’accès](../../Prestatir_Network/src/Wifi/WifiAccessPoint.cpp), [portail](../../Prestatir_Network/src/Web/WebPortal.cpp), [serveur et JSON](../src/Web/DiagnosticServer.cpp), [ressources](../../Prestatir_Network/tools/embed_web.py) |
 | Transport, validations, erreurs | [Transport et limites](../../Prestatir_Network/src/WebSocket/WebSocketV1.h), [journal](../../Prestatir_Network/src/WebSocket/Journal.h), [commandes du voyant](../src/Web/WebSocketControl.cpp) |
-| Actions et états | [Contrôleur](../src/Group/GroupController.cpp), [libellés](../src/Group/GroupProtocol.cpp), [sessions](../src/Game/SeriesSession.cpp), [moteur](../src/Game/SeriesEngine.cpp), [catalogue](../src/Game/Disciplines.cpp) |
+| Actions et états | [Contrôleur](../src/Voyant/VoyantController.cpp), [libellés](../src/Voyant/VoyantProtocol.cpp), [sessions](../src/Game/SeriesSession.cpp), [moteur](../src/Game/SeriesEngine.cpp), [catalogue](../src/Game/Disciplines.cpp) |
 | Réglages | [Application](../src/App/Application.cpp), [contraintes, validation et conversion PWM](../src/Hardware/HardwareSettings.h) |
 | Client web existant | [Transport](../../Prestatir_Network/web-control/connection.js), [validation](../web/common.js), [Groupe](../web/devices.js), [Discipline](../web/session.js), [Partie](../web/game.js), [Réglages](../web/settings.js) |
 | Tests de référence | [Reconnexion et reçus](../../Prestatir_Network/test/web/test_connection.cjs), [réglages](../test/web/test_settings.cjs), [HTTP en lecture seule](../test/web/check_http.cjs), [latence sans commande](../test/web/check_latency.cjs) |

@@ -9,25 +9,28 @@
 
 namespace prestatir {
 namespace {
-constexpr uint8_t batteryPin = 3;
 constexpr uint8_t waitingLevel = 5;
 constexpr uint8_t activeLevel = 255;
-constexpr uint32_t clockSyncPollIntervalMs = 500;
 constexpr uint32_t previewHoldMs = 3000;
 }
 
 void Application::begin() {
+
     settings_ = store_.load();
     group_.setBrightness(settings_.redPercent, settings_.greenPercent);
-    battery_.begin(PRESTATIR_BATTERY_ENABLED != 0);
+
     if (PRESTATIR_BATTERY_ENABLED) {
-        pinMode(batteryPin, INPUT);
-        analogReadResolution(12);
-        analogSetPinAttenuation(batteryPin, ADC_11db);
-        Serial.println("BATTERY: enabled, GPIO3, divider x2; awaiting 25 samples");
+        if (battery_.beginAdc(batteryPin, batteryDivider)) {
+            Serial.printf("BATTERY: enabled, GPIO%u, divider x%g; awaiting 25 samples\n",
+                          batteryPin, batteryDivider);
+        } else {
+            Serial.println("ERROR: invalid battery ADC configuration");
+        }
     } else {
+        battery_.disable();
         Serial.println("BATTERY: disabled (USB profile); no measurement or automatic shutdown");
     }
+
     ledsReady_ = leds_.begin();
     if (!ledsReady_) {
         Serial.println("ERROR: LED PWM initialization failed.");
@@ -54,22 +57,13 @@ void Application::begin() {
 }
 
 void Application::update() {
+
     updateBattery(millis());
+
     const bool maintenance = webReady_ && !web_.enterLoop();
     if (maintenance && discoveryReady_) discovery_.discardPending();
     if (!maintenance && discoveryReady_) {
         discovery_.update();
-        const uint32_t nowMs = millis();
-        if (group_.role() == Role::Leader) {
-            if (!clockSyncPolling_
-                || nowMs - lastClockSyncPollMs_ >= clockSyncPollIntervalMs) {
-                clockSyncPolling_ = true;
-                lastClockSyncPollMs_ = nowMs;
-                group_.synchronizeClocks(nowMs);
-            }
-        } else {
-            clockSyncPolling_ = false;
-        }
     }
     if (webReady_ && !maintenance) {
         DiagnosticServer::Command command;
@@ -118,24 +112,10 @@ void Application::update() {
 }
 
 void Application::updateBattery(uint32_t nowMs) {
-    if (!PRESTATIR_BATTERY_ENABLED || nowMs - lastBatterySampleMs_ < BatteryMonitor::sampleIntervalMs) return;
-    lastBatterySampleMs_ = nowMs;
-    const BatteryState previous = battery_.status().state;
-    battery_.sample(analogReadMilliVolts(batteryPin), nowMs);
-    if (battery_.status().state != group_.batteryStatus().state
-        || nowMs - lastBatteryPublishMs_ >= 1000) {
-        group_.setBatteryStatus(battery_.status(), nowMs);
-        lastBatteryPublishMs_ = nowMs;
-    }
-    if (previous != battery_.status().state) {
-        Serial.printf("BATTERY: %s, %u mV, estimated %u%%\n",
-            batteryStateName(battery_.status().state), battery_.status().millivolts,
-            battery_.status().percent);
-        if (battery_.status().state == BatteryState::Fault) {
-            Serial.println("ERROR: battery ADC outside 1S range; check GPIO3 and divider");
-        } else if (battery_.status().state == BatteryState::Shutdown) {
-            Serial.println("WARN: low battery confirmed; local series stopped, other indicators continue");
-        }
+    if (!battery_.update(nowMs)) return;
+    group_.setBatteryStatus(battery_.status(), nowMs);
+    if (battery_.status().state == BatteryState::Shutdown) {
+        Serial.println("WARN: low battery confirmed; local series stopped, other indicators continue");
     }
 }
 
@@ -220,7 +200,8 @@ void Application::updateLeds(uint32_t nowMs) {
     }
     group_.ledOverride(nowMs, red, green);
     if (battery_.status().state == BatteryState::Shutdown) {
-        red = battery_.warningRed(nowMs);
+        const uint32_t elapsed = nowMs - battery_.shutdownSinceMs();
+        red = elapsed < 1800 && (elapsed / 300) % 2 == 0 ? 50 : 0;
         green = 0;
     }
     if (displayedRed_ != red || displayedGreen_ != green) {

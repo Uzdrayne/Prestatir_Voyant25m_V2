@@ -8,7 +8,8 @@
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  const MAX_MEMBERS = 4;
+  const maxDevices = s => s.groupConfig?.maxDevices ?? 5;
+  const canCreate = s => s.groupConfig?.enabled !== false && s.groupConfig?.canCreateGroup !== false;
   const CHAIN_MS = 12000;
   const sheet = $('sheet'), sheetBody = $('sheet-body'), toast = $('toast');
   let current = null, sheetKey = '', groupKey = '', nearKey = '', chain = null, lastOp = null, toastTimer = 0;
@@ -78,7 +79,8 @@
   function advanceChain() {
     if (!chain) return;
     const s = api.status;
-    if (Date.now() - chain.since > CHAIN_MS || (ready(s) && s.role === 'follower')) {
+    if (Date.now() - chain.since > CHAIN_MS || (ready(s) && (s.role === 'follower'
+        || (s.role === 'free' && !canCreate(s))))) {
       if (chain.automatic) setSuppressed(true);
       chain = null;
       showToast('Création du groupe non confirmée. Réessayer.', true);
@@ -98,7 +100,7 @@
   }
   function ensureDefaultGroup() {
     const s = api.status;
-    if (!ready(s) || s.role !== 'free' || chain || autoCreateSuppressed) return;
+    if (!ready(s) || !canCreate(s) || s.role !== 'free' || chain || autoCreateSuppressed) return;
     chain = { action: null, mac: '', automatic: true, created: false, since: Date.now() };
     setTimeout(advanceChain, CHAIN_MS + 500);
     advanceChain();
@@ -107,7 +109,7 @@
     const s = api.status;
     if (!ready(s)) return;
     if (s.role === 'leader') { api.command(action, mac); return; }
-    if (s.role !== 'free') return;
+    if (s.role !== 'free' || !canCreate(s)) return;
     if (chain) {
       chain.action = action;
       chain.mac = mac;
@@ -151,16 +153,17 @@
       actions.append(close);
     } else if (current.kind === 'device') {
       const member = s.members.find(m => m.mac === mac), device = s.devices.find(d => d.mac === mac);
-      const full = s.members.length >= MAX_MEMBERS;
+      const full = s.members.length + 1 >= maxDevices(s);
       add(el('h3', '', api.label(mac)), el('p', 'mono', mac));
       if (member) { add(el('p', 'muted', 'Ce voyant fait maintenant partie du groupe.')); actions.append(close); }
       else if (!device) { add(el('p', 'muted', 'Ce voyant n’est plus détecté.')); actions.append(close); }
       else {
         add(el('p', 'muted', 'Le voyant physique clignote en vert pendant deux secondes. Est-ce bien celui que vous voulez ajouter ?'));
-        if (full) add(el('p', 'warn-text', 'Le groupe est complet (5 voyants).'));
+        if (full) add(el('p', 'warn-text', 'Le groupe est complet (' + maxDevices(s) + ' voyants).'));
         actions.append(
           bigButton('Ajouter au groupe', '', () => { closeSheet(); runInGroup('pair', mac); },
-            !api.canCommand() || seriesInProgress(s) || full || !device.compatible || device.role !== 'free' || s.role === 'follower'),
+            !api.canCommand() || seriesInProgress(s) || full || !device.compatible || device.role !== 'free'
+              || (s.role !== 'leader' && !canCreate(s)) || s.role === 'follower'),
           bigButton('Faire clignoter à nouveau', 'secondary', () => identify(mac), !canIdentify(mac)),
           bigButton('Annuler', 'secondary', closeSheet));
       }
@@ -178,7 +181,7 @@
       const free = s.role === 'free';
       add(el('h3', '', 'Ce voyant'), el('p', 'mono', s.self),
         el('p', 'muted', free ? 'Voyant libre : un autre utilisateur peut le prendre.' : 'Maître du groupe.'));
-      if (free) {
+      if (free && canCreate(s)) {
         actions.append(bigButton('Réutiliser dans mon groupe', '', () => {
           closeSheet();
           setSuppressed(false);
@@ -201,7 +204,7 @@
   function computeSheetKey() {
     const s = api.status, mac = current ? current.mac : '';
     const d = s && s.devices.find(x => x.mac === mac);
-    return JSON.stringify([current, ready(s), s && s.role, s && s.green, api.canCommand(), Boolean(chain),
+    return JSON.stringify([current, ready(s), s && s.role, s?.groupConfig, s && s.green, api.canCommand(), Boolean(chain),
       s && s.members.map(x => [x.mac, x.paired, x.reachable]), d && [d.compatible, d.role],
       $('operation-state').textContent, $('operation-targets').textContent]);
   }
@@ -258,7 +261,7 @@
 
   function renderGroup(s, ok) {
     const isLeader = ok && s.role === 'leader';
-    const isCreating = ok && s.role === 'free' && !autoCreateSuppressed;
+    const isCreating = ok && s.role === 'free' && canCreate(s) && !autoCreateSuppressed;
     const members = isLeader ? s.members : [];
     const states = members.map(memberState);
     const own = ok ? selfState(s, isLeader, isCreating) : 'off';
@@ -277,10 +280,11 @@
     heading.textContent = text;
     heading.dataset.tone = tone;
 
-    $('group-count').textContent = isLeader ? total + ' / 5' : isCreating ? 'Création…' : '—';
+    $('group-count').textContent = isLeader ? total + ' / ' + maxDevices(s) : isCreating ? 'Création…' : '—';
     $('group-state').textContent = !ok ? 'Groupe inconnu : connexion ou radio indisponible.'
       : isLeader && members.length ? 'Touchez un voyant du groupe pour l’identifier, le retenter ou le retirer.'
       : isCreating ? 'Création automatique du groupe…'
+      : !isLeader && !canCreate(s) ? 'Création de groupe désactivée sur ce voyant.'
       : autoCreateSuppressed ? 'Voyant libéré : un autre utilisateur peut le prendre. Touchez-le pour le réutiliser.'
       : 'Touchez un voyant à proximité pour l’ajouter à votre groupe.';
 
@@ -328,6 +332,7 @@
     }
     if (s.role !== 'leader') {
       state.textContent = s.role === 'follower' ? 'Ce voyant est piloté par le maître.'
+        : !canCreate(s) ? 'Création de groupe désactivée sur ce voyant.'
         : autoCreateSuppressed ? 'Voyant libéré ; le réutiliser ou ajouter un voyant le remet dans votre groupe.'
         : 'Création automatique du groupe…';
       return;
@@ -442,8 +447,9 @@
     pill.dataset.state = ok ? 'ok' : 'warn';
     $('follower').hidden = !follower;
     $('group-section').hidden = follower;
-    $('near-section').hidden = follower;
-    $('bottombar').hidden = follower;
+    const cannotLead = ok && s.role === 'free' && !canCreate(s);
+    $('near-section').hidden = follower || cannotLead;
+    $('bottombar').hidden = follower || cannotLead;
     if (follower) {
       $('follower-text').textContent = 'Piloté par le maître ' + api.label(s.owner) + '. Utiliser son Wi-Fi.';
       closeSheet();

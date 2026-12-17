@@ -37,19 +37,19 @@ bool DiagnosticServer::begin(const IPAddress& address, const char* ssid, bool di
     return true;
 }
 
-void DiagnosticServer::publish(const GroupController& group, const network::Discovery& discovery, uint32_t nowMs) {
+void DiagnosticServer::publish(const VoyantController& group, const network::Discovery& discovery, uint32_t nowMs) {
 #ifdef PRESTATIR_TIMING_DIAGNOSTICS
     const uint32_t startedUs = micros();
 #endif
     Snapshot next;
-    for (size_t i = 0; i < GroupController::maxPeers; ++i) {
+    for (size_t i = 0; i < VoyantController::maxPeers; ++i) {
         auto& device = next.devices[i];
         static_cast<GroupPeer&>(device) = group.peers()[i];
         if (!device.active) continue;
         next.batteryFresh[i] = nowMs - device.lastSeenMs < 3000;
         if (device.compatible) strcpy(device.name, discovery.nameFor(device.mac, device.boot));
     }
-    for (size_t i = 0; i < GroupController::maxMembers - 1; ++i) {
+    for (size_t i = 0; i < VoyantController::maxMembers - 1; ++i) {
         const auto& member = group.members()[i];
         if (!member.used) continue;
         next.members[i].used = true;
@@ -58,10 +58,7 @@ void DiagnosticServer::publish(const GroupController& group, const network::Disc
         next.members[i].paired = member.paired;
         next.reachable[i] = group.memberReachable(member, nowMs);
         ClockQuality quality{};
-        next.clockReady[i] = next.reachable[i]
-            && group.clockQuality(member.mac, nowMs, clockReadinessMaxAgeMs,
-                                  clockReadinessMaxRoundTripMs,
-                                  clockReadinessMaxUncertaintyMs, quality);
+        next.clockReady[i] = group.clockQuality(member, nowMs, quality);
         if (next.clockReady[i]) {
             next.clockRttMs[i] = quality.roundTripMs;
             next.clockUncertaintyMs[i] = quality.uncertaintyMs;
@@ -117,12 +114,27 @@ void DiagnosticServer::publish(const GroupController& group, const network::Disc
 }
 
 void DiagnosticServer::appendStatus(String& json, const Snapshot& snapshot, bool includeNeighbors) {
-    size_t capacity = json.length() + 1664;
+    size_t capacity = json.length() + 1824;
     for (const auto& device : snapshot.devices) if (device.active) capacity += 200;
     for (const auto& member : snapshot.members) if (member.used) capacity += 256;
     if (!json.reserve(capacity)) Serial.println("WARN: status buffer preallocation failed");
     json += "{\"ap\":\"" + ssid_ + "\",\"discoveryReady\":";
     json += discoveryReady_ ? "true" : "false";
+    json += ",\"groupConfig\":{\"enabled\":";
+    json += VoyantGroupConfig::enabled ? "true" : "false";
+    json += ",\"canCreateGroup\":";
+    json += VoyantController::canCreate ? "true" : "false";
+    json += ",\"canBeLeader\":";
+    json += VoyantGroupConfig::enabled && VoyantGroupConfig::canBeLeader ? "true" : "false";
+    json += ",\"canBeFollower\":";
+    json += VoyantController::canFollow ? "true" : "false";
+    json += ",\"synchronized\":";
+    json += VoyantGroupConfig::enabled && VoyantGroupConfig::synchronized ? "true" : "false";
+    json += ",\"maxDevices\":";
+    json += String(VoyantController::maxMembers);
+    json += ",\"maxPeers\":";
+    json += String(VoyantController::maxPeers);
+    json += '}';
     json += ",\"self\":\"" + macText(snapshot.self) + "\",\"role\":\"";
     json += roleName(snapshot.role);
     json += "\",\"owner\":\"" + macText(snapshot.owner) + "\",\"groupId\":";
@@ -150,7 +162,7 @@ void DiagnosticServer::appendStatus(String& json, const Snapshot& snapshot, bool
         + ",\"greenPercent\":" + String(snapshot.settings.greenPercent)
         + ",\"revision\":" + String(snapshot.settingsRevision)
         + ",\"saveFailed\":" + String(snapshot.settingsSaveFailed ? "true" : "false")
-        + ",\"firmware\":\"v" + OtaUpdate::version() + " \\u00b7 radio v" + String(groupProtocolVersion) + "\"}";
+        + ",\"firmware\":\"v" + OtaUpdate::version() + " \\u00b7 PNX v" + String(network::packetVersion) + "\"}";
     json += ",\"series\":{\"sessionId\":";
     json += String(snapshot.seriesSessionId);
     json += ",\"state\":\"";
@@ -181,7 +193,7 @@ void DiagnosticServer::appendStatus(String& json, const Snapshot& snapshot, bool
     json += ",\"members\":[";
     bool first = true;
     const uint32_t nowMs = millis();
-    for (size_t i = 0; i < GroupController::maxMembers - 1; ++i) {
+    for (size_t i = 0; i < VoyantController::maxMembers - 1; ++i) {
         const auto& member = snapshot.members[i];
         if (!member.used) {
             continue;
@@ -202,7 +214,7 @@ void DiagnosticServer::appendStatus(String& json, const Snapshot& snapshot, bool
         const GroupPeer* peer = nullptr;
         for (const auto& device : snapshot.devices) {
             if (device.mac == member.mac && device.boot == member.boot
-                && device.protocolVersion == groupProtocolVersion) {
+                && device.compatible) {
                 peer = &device;
                 break;
             }
@@ -258,7 +270,7 @@ void DiagnosticServer::appendBattery(String& json, const BatteryStatus& battery,
     json += '}';
 }
 
-void DiagnosticServer::appendOperation(String& json, const GroupOperation& operation) {
+void DiagnosticServer::appendOperation(String& json, const VoyantOperation& operation) {
     json += "{\"requestId\":";
     json += String(operation.requestId);
     json += ",\"action\":\"";

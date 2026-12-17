@@ -82,6 +82,22 @@ const member = (mac, fields) => ({
 });
 const idle = {state: 'idle', uncertain: false};
 
+test('a follower-only profile never requests creation or offers pairing', () => {
+  const h = harness(idle, {role: 'free', groupConfig: {enabled: true, canCreateGroup: false}});
+  h.advance(15000);
+  assert.deepEqual(h.commands, []);
+  assert.equal(h.node('near-section').hidden, true);
+  assert.match(h.node('readiness-state').textContent, /désactivée/);
+});
+
+test('the advertised capacity includes the local voyant', () => {
+  const h = harness(idle, {groupConfig: {maxDevices: 2}, members: [member('AA:BB:CC:DD:EE:02')],
+    devices: [{mac: 'AA:BB:CC:DD:EE:03', compatible: true, role: 'free'}]});
+  assert.equal(h.node('group-count').textContent, '2 / 2');
+  h.node('near').children[0].children[2].click();
+  assert.equal(h.node('sheet-body').children.at(-1).children[0].disabled, true);
+});
+
 test('group heading counts voyants ready and flags synchronisation in progress', () => {
   const h = harness(idle, {members: [member('AA:BB:CC:DD:EE:02'), member('AA:BB:CC:DD:EE:03', {clockReady: false})]});
   assert.equal(h.node('group-heading').textContent, 'Synchronisation · 2 sur 3');

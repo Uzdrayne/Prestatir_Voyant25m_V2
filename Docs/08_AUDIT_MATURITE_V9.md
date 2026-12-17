@@ -36,7 +36,7 @@ Statuts : **validé** = résultat observé dans le périmètre indiqué ; **à c
 
 ### Sources permettant de reprendre l’audit
 
-- [Contrôleur et bail](../src/Group/GroupController.cpp), [capacités](../src/Group/GroupController.h), [affichage et sauvegarde](../src/App/Application.cpp), [batterie](../src/Hardware/BatteryMonitor.h).
+- [Contrôleur et bail](../src/Voyant/VoyantController.cpp), [capacités](../src/Voyant/VoyantController.h), [affichage et sauvegarde](../src/App/Application.cpp), [batterie](../../Prestatir_Network/src/Battery/BatteryMonitor.h).
 - [Point d’accès](../src/Radio/WifiAccessPoint.cpp), [commandes](../src/Web/WebSocketControl.cpp), [routes](../src/Web/DiagnosticServer.cpp), [profils](../platformio.ini).
 - [Groupe](../web/devices.js), [Jeu](../web/game.js), [Réglages](../web/settings.html), [styles](../web/styles.css), [tests web](../test/web/).
 

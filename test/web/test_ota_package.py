@@ -1,4 +1,3 @@
-import base64
 import hashlib
 from pathlib import Path
 import sys
@@ -8,17 +7,33 @@ from unittest.mock import Mock, patch
 from types import SimpleNamespace
 
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from ota_package import encrypt_existing_key, load_key, load_public_key, prompt_passphrase
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "Prestatir_Network" / "tools"))
+from ota_keys import init_key, load_key, load_public_key, private_path
 from ota_format import package
 from platformio_ota import configure
 
 
 class BuildTests(unittest.TestCase):
+    @patch.dict("os.environ", {"PRESTATIR_OTA_PACKAGE": "0"})
+    def test_override_disables_private_key_and_export(self):
+        with tempfile.TemporaryDirectory() as folder:
+            env = Mock()
+            env.subst.side_effect = {"$PROJECT_DIR": folder, "$BUILD_DIR": folder,
+                                     "$PIOENV": "c3"}.__getitem__
+            env.GetProjectOption.side_effect = {"custom_ota_product": "sensor",
+                                                "custom_version": "1.0.0",
+                                                "custom_ota_package": "1"}.get
+            with patch("platformio_ota.load_public_key", return_value=ec.generate_private_key(
+                    ec.SECP256R1()).public_key()) as public, patch("platformio_ota.load_key") as private:
+                configure(env)
+            public.assert_called_once_with(Path(folder))
+            private.assert_not_called()
+            env.AddPostAction.assert_not_called()
+            self.assertTrue((Path(folder) / "OtaBuild.h").is_file())
+
     @patch.dict("os.environ", {"PRESTATIR_OTA_PACKAGE": "1"})
     def test_export_requires_current_image_and_uses_product_identity(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -27,7 +42,15 @@ class BuildTests(unittest.TestCase):
                                      "$PIOENV": "c3"}.__getitem__
             env.GetProjectOption.side_effect = {"custom_ota_product": "sensor", "custom_version": "1.0.0"}.get
             key = ec.generate_private_key(ec.SECP256R1())
-            configure(env, key.public_key, lambda: key)
+            with patch("platformio_ota.load_public_key", return_value=key.public_key()), \
+                    patch("platformio_ota.load_key", return_value=key) as private:
+                private.return_value = ec.generate_private_key(ec.SECP256R1())
+                with self.assertRaisesRegex(ValueError, "does not match"):
+                    configure(env)
+                private.assert_called_once_with(Path(folder), "sensor")
+                env.AddPostAction.assert_not_called()
+                private.return_value = key
+                configure(env)
             export = env.AddPostAction.call_args.args[1]
             image = Path(folder) / "firmware.bin"
             target = [SimpleNamespace(get_abspath=lambda: str(image))]
@@ -81,69 +104,28 @@ class OtaPackageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Invalid OTA product"):
                 package(self.key, product, "esp32", "0.1.0", "20261215T142531Z", self.image)
 
-    def test_encrypted_repository_key_loads_with_environment_password(self):
-        encrypted = self.key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.BestAvailableEncryption(b"test-only-passphrase"))
-        with patch("ota_package.REPOSITORY_KEY") as repository_key, \
-                patch("ota_package.KEY"), \
-                patch.dict("os.environ", {"PRESTATIR_OTA_KEY_PASSWORD": "test-only-passphrase"}):
-            repository_key.is_file.return_value = True
-            repository_key.read_bytes.return_value = encrypted
-            loaded = load_key()
-        self.assertEqual(loaded.public_key().public_numbers(), self.key.public_key().public_numbers())
-
-    def test_encrypted_repository_key_rejects_wrong_password(self):
-        encrypted = self.key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.BestAvailableEncryption(b"test-only-passphrase"))
-        with patch("ota_package.REPOSITORY_KEY") as repository_key, \
-                patch("ota_package.KEY"), \
-                patch.dict("os.environ", {"PRESTATIR_OTA_KEY_PASSWORD": "wrong-passphrase"}):
-            repository_key.is_file.return_value = True
-            repository_key.read_bytes.return_value = encrypted
-            with self.assertRaises(ValueError):
-                load_key()
-
-    def test_public_key_loads_without_private_key(self):
-        encoded = self.key.public_key().public_bytes(
-            serialization.Encoding.DER,
-            serialization.PublicFormat.SubjectPublicKeyInfo)
-        with patch("ota_package.PUBLIC_KEY") as public_key:
-            public_key.is_file.return_value = True
-            public_key.read_bytes.return_value = encoded
-            loaded = load_public_key()
-        self.assertEqual(loaded.public_numbers(), self.key.public_key().public_numbers())
-
-    def test_existing_key_is_encrypted_without_changing_its_identity(self):
-        source = self.key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption())
-        with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / "ota-signing-key.pem"
-            with patch("ota_package.KEY") as local_key, \
-                    patch("ota_package.REPOSITORY_KEY", target), \
-                    patch("ota_package.prompt_passphrase",
-                          side_effect=["test-only-passphrase-16", "test-only-passphrase-16"]):
-                local_key.is_file.return_value = True
-                local_key.read_bytes.return_value = source
-                encrypt_existing_key()
-            self.assertTrue(target.read_bytes().startswith(b"-----BEGIN ENCRYPTED PRIVATE KEY-----"))
-            encrypted_key = serialization.load_pem_private_key(
-                target.read_bytes(), password=b"test-only-passphrase-16")
-            self.assertEqual(encrypted_key.public_key().public_numbers(),
-                             self.key.public_key().public_numbers())
-
-    def test_windows_prompt_returns_secret_without_echoing_it(self):
-        phrase = "a-private-passphrase"
-        result = SimpleNamespace(stdout=base64.b64encode(phrase.encode()).decode("ascii"))
-        with patch("ota_package.os.name", "nt"), \
-                patch("ota_package.subprocess.run", return_value=result) as run:
-            self.assertEqual(prompt_passphrase("Passphrase"), phrase)
-        self.assertNotIn(phrase, str(run.call_args))
+    @patch.dict("os.environ", {"PRESTATIR_OTA_KEY_PASSWORD": "test-only-passphrase"})
+    def test_product_key_is_encrypted_isolated_and_never_replaced(self):
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(Path, "home", return_value=Path(directory)), \
+                patch("ota_keys.getpass.getpass", return_value="test-only-passphrase"):
+            root = Path(directory) / "project"
+            init_key(root, "sensor")
+            public = load_public_key(root)
+            self.assertEqual(load_key(root, "sensor").public_key().public_numbers(),
+                             public.public_numbers())
+            with self.assertRaises(FileExistsError):
+                init_key(root, "sensor")
+            with self.assertRaises(FileNotFoundError):
+                load_key(root, "other")
+            with patch.dict("os.environ", {"PRESTATIR_OTA_KEY_PASSWORD": "wrong"}):
+                with self.assertRaises(ValueError):
+                    load_key(root, "sensor")
+            legacy = root / "tools" / "ota-signing-key.pem"
+            legacy.parent.mkdir()
+            private_path("sensor").rename(legacy)
+            self.assertEqual(load_key(root, "sensor").public_key().public_numbers(),
+                             public.public_numbers())
 
 
 if __name__ == "__main__":

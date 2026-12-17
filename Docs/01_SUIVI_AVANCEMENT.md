@@ -1,6 +1,6 @@
 # Suivi d'avancement et reprise du projet
 
-**Prochaine session : [feuille de route du 17 décembre](11_FEUILLE_DE_ROUTE_PRESTATIR_NETWORK.md)** — commencer par les scripts OTA, puis la batterie commune avant de reprendre le lot web.
+**Prochaine session : [feuille de route du 17 décembre](11_FEUILLE_DE_ROUTE_PRESTATIR_NETWORK.md)** — groupes PNX/MessagePack uniquement. Mettre à jour toutes les cartes avant la recette radio ; les essais PV2G ci-dessous sont historiques.
 
 Dernière mise à jour : **16 décembre 2026**. Cette synthèse couvre les travaux et essais depuis le 2 décembre.
 
@@ -58,7 +58,7 @@ Dernière mise à jour : **16 décembre 2026**. Cette synthèse couvre les trava
 ### Étape précédente : batterie intégrée dans les sources, non flashée
 
 - Décisions confirmées : LiPo 1S 4,2 V max, GPIO 3 via diviseur par deux ; profils USB explicitement désactivés ; seuil 3,5 V filtré confirmé cinq secondes ; **seul le voyant faible s'arrête**, les autres continuent.
-- Module portable [BatteryMonitor](../src/Hardware/BatteryMonitor.cpp) : 25 mesures espacées de 200 ms, courbe non linéaire indicative, détection de mesure hors plage, avertissement rouge non bloquant (trois fois 300 ms ON/OFF puis 500 ms éteint), sommeil profond sans réveil programmé. Ni pourcentage calibré ni coupure électrique matérielle garantis.
+- Module portable [BatteryMonitor](../../Prestatir_Network/src/Battery/BatteryMonitor.cpp) : 25 mesures espacées de 200 ms, courbe non linéaire indicative, détection de mesure hors plage. Le [voyant](../src/App/Application.cpp) conserve l’avertissement rouge non bloquant (trois fois 300 ms ON/OFF puis 500 ms éteint) et le sommeil profond sans réveil programmé. Ni pourcentage calibré ni coupure électrique matérielle garantis.
 - Le bail de perte du maître est différé pendant une série programmée/en cours : un maître éteint sur batterie faible n'interrompt plus les membres au bout de deux minutes. La phase de libération rouge cinq secondes et la demande de libération restent à terminer.
 - Protocole **v7**, toujours 50 octets : batterie dans les annonces existantes, sans nouvelle interrogation radio. Versions v3 à v6 visibles mais incompatibles. JSON HTTP/WebSocket local/membres/voisins, pourcentage estimé, tension, état et âge ; avertissement de péremption après trois secondes sans annonce. Le bandeau commun et les listes présentent les informations et incidents.
 - Profils `esp32-c3-devkitm-1` et `esp32-c3-timing` : mesure/protection désactivées. Profil `esp32-c3-battery` : activées, uniquement pour le PCB câblé et vérifié. Voir le [README](../README.md#batterie-lipo-1s) et M-14 du [plan matériel](TESTS_MATERIEL.md).
@@ -182,7 +182,7 @@ Un voyant isolé ne peut pas recevoir un arrêt. Un Stop non confirmé reste exp
 | --- | --- | --- |
 | [App](../src/App/) et [main](../src/main.cpp) | Orchestration de préparation, départ, passage du rechargement et arrêt ; les sorties LED lisent l'engine de la session pilotée par le groupe. Protection batterie locale dans les sources v7. | LED v6 observées sur deux cartes ; timings non mesurés. Protection batterie non validée électriquement. |
 | [Game](../src/Game/) | Moteur à échéances absolues et `SeriesSession` : préparation idempotente, départ programmé, temps restant par phase, passage du rechargement, arrêt et nouvelle préparation après une session terminée. | Précision et transitions LED non mesurées physiquement. |
-| [Group](../src/Group/) et [GroupRadio](../src/Radio/GroupRadio.cpp) | Lancer/Passer/Stop utilisateur programmés à +500 ms avec horloges qualifiées ; retry ciblé à 100 ms, récupération immédiate à 250 ms ou sur refus. Annulation de préparation immédiate ; arrêts non confirmés retentés à la reconnexion. Protocole v9 distinct de la présence PND. | Pertes radio réelles, atomicité et synchronisation des LED à valider sur cartes. |
+| [Voyant](../src/Voyant/) et [GroupRadio](../../Prestatir_Network/src/Radio/GroupRadio.h) | Lancer/Passer/Stop utilisateur programmés à +500 ms avec horloges qualifiées ; retry ciblé à 100 ms, récupération immédiate à 250 ms ou sur refus. Annulation de préparation immédiate ; arrêts non confirmés retentés à la reconnexion. Protocole PNX distinct de la présence PND. | Pertes radio réelles, atomicité et synchronisation des LED à valider sur cartes. |
 | [Disciplines](../src/Game/Disciplines.cpp) | Huit préréglages et configuration personnalisée sur [session.html](../web/session.html), avec rechargement par défaut de 60 s. La page Jeu propose Passer pendant le rechargement, Stop pendant une partie, puis Recommencer la même discipline en re-préparant sans départ automatique. | Parcours v6 essayé sur deux cartes ; réglages de luminosité et libération définitive restent à terminer. |
 | [Sync](../../Prestatir_Network/src/Sync/) | Échanges d'horloge lancés automatiquement par le maître ; qualité affichée par membre après au moins trois mesures récentes. Seuil provisoire d'indication : âge ≤ 2 s, RTT ≤ 20 ms, incertitude ≤ 8 ms. | Seuils non validés sur carte et pas de suivi continu de dérive ; cet état indique la qualité mesurée, pas une garantie de simultanéité. |
 | [Hardware](../src/Hardware/) | Sorties LED PWM : GPIO 5 rouge, GPIO 6 vert. Attente provisoire : 5/255 sur les deux sorties ; test vert ON : rouge 0, vert 255. Batterie LiPo 1S filtrée, estimation non linéaire et protection locale dans le profil batterie v7. | Pas de réglage utilisateur des luminosités ni de mesure optique ; batterie non validée électriquement. |
@@ -193,7 +193,7 @@ Si Lancer, Passer ou Stop échoue, le maître annule/arrête immédiatement tout
 
 ### 3.3 Wi-Fi et serveur embarqué
 
-Les modules [Radio](../src/Radio/) et [Web](../src/Web/) assurent :
+Les modules [Radio du socle](../../Prestatir_Network/src/Radio/) et [Web](../src/Web/) assurent :
 
 - Un point d'accès ouvert `Prestatir-test-<suffixe MAC>` sur le canal 1.
 - L'accès manuel `http://192.168.4.1/`.
@@ -204,7 +204,7 @@ Les modules [Radio](../src/Radio/) et [Web](../src/Web/) assurent :
 
 ### 3.4 Découverte, groupes et identification
 
-Le [contrôleur de groupe](../src/Group/) et le [transport ESP-NOW](../../Prestatir_Network/src/EspNow/EspNowTransport.cpp) implémentent :
+Le [contrôleur du voyant](../src/Voyant/), le [routage de groupe](../../Prestatir_Network/src/Group/GroupEndpoint.h) et le [transport ESP-NOW](../../Prestatir_Network/src/EspNow/EspNowTransport.cpp) implémentent :
 
 - Rôles libre / maître / membre ; découverte, disponibilité indicative, anciennes annonces reconnues comme incompatibles.
 - Création de groupe, appairage exclusif, libération individuelle et dissolution.
@@ -379,12 +379,12 @@ if ($LASTEXITCODE -ne 0) { throw "Compilation moteur échouée" }
 & .\.pio\native-tests\test_series.exe
 if ($LASTEXITCODE -ne 0) { throw "Tests moteur échoués" }
 
-cl /nologo /EHsc /std:c++14 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /I..\Prestatir_Network\src /Fe:.pio\native-tests\test_group.exe /Fo:.pio\native-tests\ test\group\test_group.cpp src\Group\GroupController.cpp src\Group\GroupProtocol.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp ..\Prestatir_Network\src\Sync\ClockSync.cpp ..\Prestatir_Network\src\Sync\ClockExchange.cpp
+cl /nologo /EHsc /std:c++14 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /I..\Prestatir_Network\src /I.pio\libdeps\c3-test\ArduinoJson\src /Fe:.pio\native-tests\test_group.exe /Fo:.pio\native-tests\ ..\Prestatir_Network\src\Protocol\*.cpp test\group\test_group.cpp src\Voyant\VoyantController.cpp src\Voyant\VoyantProtocol.cpp src\Game\SeriesEngine.cpp src\Game\SeriesSession.cpp ..\Prestatir_Network\src\Sync\ClockSync.cpp ..\Prestatir_Network\src\Sync\ClockExchange.cpp
 if ($LASTEXITCODE -ne 0) { throw "Compilation groupe échouée" }
 & .\.pio\native-tests\test_group.exe
 if ($LASTEXITCODE -ne 0) { throw "Tests groupe échoués" }
 
-cl /nologo /EHsc /std:c++14 /W4 /WX /I..\Prestatir_Network\src /Fe:.pio\native-tests\test_web.exe /Fo:.pio\native-tests\ test\web\test_web_protocol.cpp ..\Prestatir_Network\src\WebSocket\TextFrame.cpp src\Group\GroupProtocol.cpp
+cl /nologo /EHsc /std:c++14 /W4 /WX /I..\Prestatir_Network\src /I.pio\libdeps\c3-test\ArduinoJson\src /Fe:.pio\native-tests\test_web.exe /Fo:.pio\native-tests\ ..\Prestatir_Network\src\Protocol\*.cpp test\web\test_web_protocol.cpp ..\Prestatir_Network\src\WebSocket\TextFrame.cpp src\Voyant\VoyantProtocol.cpp
 if ($LASTEXITCODE -ne 0) { throw "Compilation WebSocket échouée" }
 & .\.pio\native-tests\test_web.exe
 if ($LASTEXITCODE -ne 0) { throw "Tests WebSocket échoués" }

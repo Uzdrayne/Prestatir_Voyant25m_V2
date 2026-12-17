@@ -4,14 +4,14 @@
 #include <ESPAsyncWebServer.h>
 #include <PrestatirNetwork.h>
 
-#include "../Group/GroupController.h"
+#include "../Voyant/VoyantController.h"
 #include "../Hardware/HardwareSettings.h"
 #include "WebCommand.h"
 #include <Ota/OtaUpdate.h>
 
 namespace prestatir {
 
-class DiagnosticServer : private network::WebSocketV1<WebCommand, GroupOperation> {
+class DiagnosticServer : private network::WebSocketV1<WebCommand, VoyantOperation> {
 public:
     using Command = WebCommand;
     using WebSocketV1::takeCommand;
@@ -27,7 +27,7 @@ public:
     };
 
     bool begin(const IPAddress& address, const char* ssid, bool discoveryReady);
-    void publish(const GroupController& group, const network::Discovery& discovery, uint32_t nowMs);
+    void publish(const VoyantController& group, const network::Discovery& discovery, uint32_t nowMs);
     void setSettings(const DeviceSettings& settings, uint32_t revision, bool saveFailed);
     bool takeSettings(SettingsRequest& request);
     void sendSettingsResult(const SettingsRequest& request, const char* error);
@@ -48,14 +48,14 @@ private:
         char name[maxDeviceNameBytes + 1]{};
     };
     struct Snapshot {
-        DeviceSnapshot devices[GroupController::maxPeers]{};
-        bool batteryFresh[GroupController::maxPeers]{};
-        MemberSnapshot members[GroupController::maxMembers - 1]{};
-        bool reachable[GroupController::maxMembers - 1]{};
-        bool clockReady[GroupController::maxMembers - 1]{};
-        uint32_t clockRttMs[GroupController::maxMembers - 1]{};
-        uint32_t clockUncertaintyMs[GroupController::maxMembers - 1]{};
-        GroupOperation operation;
+        DeviceSnapshot devices[VoyantController::maxPeers]{};
+        bool batteryFresh[VoyantController::maxPeers]{};
+        MemberSnapshot members[VoyantController::maxMembers - 1]{};
+        bool reachable[VoyantController::maxMembers - 1]{};
+        bool clockReady[VoyantController::maxMembers - 1]{};
+        uint32_t clockRttMs[VoyantController::maxMembers - 1]{};
+        uint32_t clockUncertaintyMs[VoyantController::maxMembers - 1]{};
+        VoyantOperation operation;
         BatteryStatus battery;
         DeviceSettings settings;
         uint32_t settingsRevision = 0;
@@ -83,10 +83,10 @@ private:
     void sendStatus(AsyncWebServerRequest* request);
     void sendDisciplines(AsyncWebServerRequest* request);
     void appendStatus(String& json, const Snapshot& snapshot, bool includeNeighbors = false);
-    void appendOperation(String& json, const GroupOperation& operation) override;
+    void appendOperation(String& json, const VoyantOperation& operation) override;
     void appendState(String& frame) override { appendStatus(frame, snapshot_); }
 #ifdef PRESTATIR_TIMING_DIAGNOSTICS
-    void appendDiagnostics(String& frame, const GroupOperation& operation) override;
+    void appendDiagnostics(String& frame, const VoyantOperation& operation) override;
 #endif
     void appendBattery(String& json, const BatteryStatus& battery, uint32_t ageMs);
     bool changed(const Snapshot& left, const Snapshot& right) const;

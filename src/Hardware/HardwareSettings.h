@@ -5,6 +5,9 @@
 
 namespace prestatir {
 
+constexpr uint8_t batteryPin = 3;
+constexpr float batteryDivider = 2.0f; // Vbatterie / Vadc
+
 constexpr uint8_t minBrightnessPercent = 10;
 constexpr uint8_t maxBrightnessPercent = 100;
 

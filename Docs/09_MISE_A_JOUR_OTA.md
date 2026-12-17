@@ -42,15 +42,15 @@ firmware/c3-test/Prestatir-voyant25m-v2-c3-test-v0.1.0-20261216T210000Z.bin
 
 `20261216T210000Z` = 16 décembre 2026, 21:00 UTC. Vérifier l’heure du PC : le voyant exige un **build strictement plus récent** que celui installé, indépendamment de la version produit. Une correction peut donc être testée sans changer `0.1.0`. Ne pas lancer deux compilations du même profil dans la même seconde. Recompiler d’anciennes sources avec une date nouvelle ne constitue pas une garantie contre une régression fonctionnelle.
 
-La version radio `v9`, la version WebSocket `v:1` et la version produit `0.1.0` sont indépendantes. Une mise à jour OTA ne rend pas compatibles deux protocoles radio différents.
+La version radio `PNX v1`, la version WebSocket `v:1` et la version produit `0.1.0` sont indépendantes. Mettre à jour tous les voyants du groupe : les trames PV2G ne sont plus acceptées.
 
 ## Compiler et retrouver les fichiers
 
-Le poste initial est déjà configuré. Les scripts [platformio_ota.py](../tools/platformio_ota.py) et [ota_package.py](../tools/ota_package.py) utilisent Python PlatformIO avec `cryptography`. Utiliser **Build** dans PlatformIO ou, depuis la racine sous Windows :
+Le [configurateur OTA](../../Prestatir_Network/tools/platformio_ota.py) et la [gestion des clés](../../Prestatir_Network/tools/ota_keys.py) sont chargés par la bibliothèque, sans `extra_scripts`. Vérifier avec `pio system info` que le Python de PlatformIO dispose de `cryptography`. Pour demander un export depuis la racine sous Windows :
 
 ```powershell
 $env:PRESTATIR_OTA_PACKAGE = "1"
-try { & "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -e c3-test }
+try { pio run -e c3-test }
 finally { Remove-Item Env:\PRESTATIR_OTA_PACKAGE }
 ```
 
@@ -63,20 +63,11 @@ Le chemin du paquet est affiché après `OTA:`. Le dossier `firmware/` est ignor
 
 ### Clé de signature
 
-**La clé privée est la capacité de signer des mises à jour acceptées par les voyants.** Le firmware embarque uniquement la clé publique. La clé privée locale d’origine se trouve dans `%USERPROFILE%\.prestatir\ota-signing.pem` et n’est pas chiffrée. Après conversion, le dépôt privé contient `tools/ota-signing-key.pem`, chiffrée avec une phrase de passe d’au moins 16 caractères. La phrase de passe ne doit être ni committée, ni inscrite dans le dépôt, ni envoyée aux utilisateurs.
+Le firmware embarque uniquement [la clé publique](../keys/ota-signing-public.der), copie exacte du DER historique. Ne jamais recréer la paire du voyant.
 
-Pour transformer une flotte existante, depuis la racine du dépôt, exécuter une fois dans un terminal :
+Sauvegarder la clé chiffrée historique `tools/ota-signing-key.pem` hors Git, avec la phrase de passe séparée dans un gestionnaire de mots de passe. Sur un poste de signature, restaurer la copie chiffrée sous `%USERPROFILE%\.prestatir\voyant25m-v2\ota-signing-key.pem` avec des droits restreints. En son absence uniquement, l’export utilise le fichier chiffré historique. L’ancienne clé locale en clair n’est plus utilisée. Ne pas supprimer les originaux pendant la migration.
 
-```powershell
-& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" -B tools\ota_package.py --export-public-key
-& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" -B tools\ota_package.py --encrypt-existing-key
-```
-
-La première commande exporte uniquement la clé publique DER vers `tools/ota-signing-public.der`, nécessaire pour compiler sans clé privée. La seconde demande deux fois une phrase de passe sans l’afficher (via l’invite sécurisée Windows), lit la clé existante et refuse d’écraser un fichier chiffré déjà présent. Elle ne génère pas une nouvelle clé et ne modifie pas la clé locale d’origine. Ajouter au dépôt `tools/ota-signing-public.der` et `tools/ota-signing-key.pem` (chiffrée), jamais le mot de passe ni la clé locale. Transférer et sauvegarder la phrase de passe via un gestionnaire de mots de passe, séparément du dépôt.
-
-Une fois le fichier chiffré récupéré depuis le dépôt sur chaque PC, un build PlatformIO demande la phrase de passe dans le terminal. Pour un build non interactif, la fournir dans `PRESTATIR_OTA_KEY_PASSWORD` dans l’environnement du processus ; ne jamais écrire la valeur littéralement dans un script versionné. Si le build est lancé depuis un outil qui ne peut pas présenter cette invite, utiliser le terminal intégré avec la commande PlatformIO documentée ci-dessus.
-
-Pour un build avant l’ajout de la clé chiffrée, le script conserve la compatibilité avec la clé locale existante. Si aucune clé ne peut être chargée, le build échoue explicitement plutôt que de changer la clé en silence. En cas de perte simultanée de la clé ou de sa phrase de passe, une nouvelle clé ne sera pas reconnue par les voyants en service ; prévoir leur réinstallation par USB. Une clé en clair dans l’historique Git reste exposée même après suppression du fichier : le caractère privé du dépôt limite les lecteurs, mais ne remplace pas le chiffrement.
+Seul un export demande la phrase de passe, dans le terminal ou via `PRESTATIR_OTA_KEY_PASSWORD` dans l’environnement du processus. Ne jamais l’inscrire dans Git. Une clé absente, illisible ou incompatible avec le DER bloque l’export. En cas de perte de la clé ou du mot de passe sans sauvegarde, prévoir une réinstallation USB.
 
 ### Build de débogage sans paquet OTA
 
@@ -84,19 +75,13 @@ Le paquet `.bin` signé n’est nécessaire que pour une mise à jour par Wi-Fi.
 
 ```powershell
 $env:PRESTATIR_OTA_PACKAGE = "0"
-& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -e c3-test
-Remove-Item Env:\PRESTATIR_OTA_PACKAGE
+try { pio run -e c3-test }
+finally { Remove-Item Env:\PRESTATIR_OTA_PACKAGE }
 ```
 
 Par défaut `custom_ota_package = 0` : seule la clé publique est nécessaire. La variable `PRESTATIR_OTA_PACKAGE` est prioritaire. Seul un export activé charge la clé privée. Le `.bin` brut de `.pio/build` n’est pas un paquet OTA installable. Les anciens exports sont conservés.
 
-Uniquement pour une **nouvelle flotte indépendante**, sans clé existante :
-
-```powershell
-& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" -B tools\ota_package.py --init-key
-```
-
-Le script refuse d’écraser un fichier existant. Vérifier les droits du fichier sur tout nouveau PC. Pour les tests logiciels, les tests de signature créent une clé temporaire en mémoire.
+Pour une **nouvelle flotte indépendante**, suivre le [guide du socle](../../Prestatir_Network/Docs/Utilisation/03_Modules_et_suite.md). Les tests logiciels utilisent uniquement des clés temporaires.
 
 ### GitHub
 
